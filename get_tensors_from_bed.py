@@ -7,36 +7,71 @@ Original file is located at
     https://colab.research.google.com/drive/1NtUeqcfazfoRgM4PVtk9t5Cv_AOXiQRn
 """
 
-pip install pyranges
 
 import pyranges as pr
 import pandas as pd
 import numpy as np
-import torch
+
+
 # add scores
 # convert Fasta to tensor
 # original bed has no seq, need to add sequence col from fasta file
 
-bed_file = pr.read_bed("synthetic_data_chr1.bed", as_df=True)
+DEBUG=False
 
-print(bed_file)
+def read_bed_file(filename):
+  return pr.read_bed(filename, as_df=True)
+
+
+
+def bed_to_tensors(bed_file):
+  '''creates tensors from bed file
+  args:
+    bed_file: bed file as pandas dataframe
+    
+  returns:
+    list of (tensor, scores) tuple or list of tensors,
+    dependeing on whether the bed file is labeled
+  '''
+  pass
+
+
+
+def bed_to_tensors_OLD(bed_file):
+  seq_scores = get_seq_score(bed_file)
+  scores = get_score(bed_file)
+  seqs = get_seq(bed_file)
+
+  tensors = []
+  # Loop through list of sequences of length L and convert into one-hot-encoded tensor(L,4)
+  for seq in sq:
+    tensor = get_hot_encoded_seq(sq)
+    if DEBUG:
+      print("Sequence", seq, "corresponds to tensor:\n", tensor)
+    tensors.append(tensor)
+
+  return tensors
 
 # Working with LABELED bed files (containing sequence Name AND Score)
 def get_seq_score(file):
   '''takes bed file and returns list of tuples (sequence, score) '''
+  if DEBUG:
+    print('Getting sequences and scores from Labeled bed file...')
   seq_score = []
   for i in range(len(file)):
     tup = (file['Name'][i], file['Score'][i])
     seq_score.append(tup)
+  
+  if DEBUG:
+    print(ss)
   return seq_score
 
-ss = get_seq_score(bed_file)
-print('Getting sequences and scores from Labeled bed file:')
-print(ss)
 
 # Get Labels (tensor of scores)
 def get_score(file):
   '''function takes Labeled bed file and returns tensor of scores'''
+  if DEBUG:
+    print('Getting scores from labeled bed file...')
   score= []
   for i in range(len(file)):
     scores = file['Score'][i]
@@ -45,23 +80,24 @@ def get_score(file):
     score.append(scores_list_int)
   # convert list of scores to vectors
   score = torch.FloatTensor(score)
-  return score
 
-sc = get_score(bed_file)
-print("Getting scores from labeled bed file:")
-print(sc)
+  if DEBUG:
+    print(score)
+  return score
 
 # Working with UNLABELED bed files (sequence Name but NO Score)
 def get_seq(file):
   '''function takes bed file and returns list sequences'''
+  if DEBUG:
+    print('Getting sequences from unlabeled bed file...')
   seq= []
   for i in range(len(file)):
     seq.append(file['Name'][i])
-  return seq
 
-sq = get_seq(bed_file)
-print('Getting sequences from unlabeled bed file:')
-print(sq)
+  if DEBUG:
+    print seq
+
+  return seq
 
 # One Hot Encoding:
 # Convert a 4 base letter sequence (A,T,C,G) to sequence length L-row 4-cols hot encoded sequence
@@ -81,8 +117,9 @@ def get_hot_encoded_seq(seq):
   # return one-hot-encoded tensor of shape (L,4)
   return hotsequence
 
-# Loop through list of sequences of length L and convert into one-hot-encoded tensor(L,4)
-for seq in sq:
-  tensor = get_hot_encoded_seq(sq)
-  print("Sequence", seq, "corresponds to tensor:")
-  print(tensor)
+
+if __name__=='__main__':
+  DEBUG=True
+  bed_file = read_bed_file('synthetic_data_chr1.bed.txt')
+  bed_to_tensors(bed_file)
+
