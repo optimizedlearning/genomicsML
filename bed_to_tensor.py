@@ -32,7 +32,7 @@ def read_bed_coords(bed_file):
     seqs_coords = []
     for line in open(bed_file):
         a = line.split()
-        chrm = get_hot_coded_seq(a[index])
+        chrm = get_hot_coded_seq(a[index]) #index argument 
         seqs_coords.append(chrm)
     return seqs_coords 
 
