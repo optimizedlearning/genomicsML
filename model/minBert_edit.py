@@ -37,7 +37,10 @@ class BERTConfig:
     n_attention_layer = 12
     n_cnn_layer = 5
     n_head = 8 #12
-    n_embd = 728 #768 
+
+    n_embd_prev = 728 #768 
+    n_embd = 688
+   
     n_intermediate = None # will default to 4*n_embd
     initializer_range = 0.02
 
@@ -208,10 +211,10 @@ class BERT(nn.Module):
         self.config = config
 
         # input embedding stem
-        self.tok_emb = nn.Embedding(config.vocab_size, config.n_embd)
+        self.tok_emb = nn.Embedding(config.vocab_size, config.n_embd_prev)
 
         self.pos_emb = nn.Parameter(torch.zeros(
-            1, config.block_size, config.n_embd))
+            1, config.block_size, config.n_embd_prev))
         self.drop = nn.Dropout(config.embd_pdrop)
         # transformer
         self.blocks = nn.Sequential(*[Block(config)
