@@ -7,17 +7,16 @@ from torch.utils.data.dataloader import DataLoader
 class TrainerConfig:
     # optimization parameters
     max_epochs = 1
-    batch_size = 1
     learning_rate = 3e-4
     betas = (0.9, 0.95)
     grad_norm_clip = 1.0
-    #weight_decay = 0.1 # only applied on matmul weights
-    # learning rate decay params: linear warmup followed by cosine decay to 10% of original
+
+#For DATALOADER 
+    batch_size = 1
+    num_workers = 0 # for DataLoader
     lr_decay = False
     warmup_tokens = 375e6 # these two numbers come from the GPT-3 paper, but may not be good defaults elsewhere
     final_tokens = 260e9 # (at what point we reach 10% of original LR)
-    # checkpoint settings
-    #ckpt_path = None
     num_workers = 0 # for DataLoader
 
     def __init__(self, **kwargs):
@@ -28,36 +27,55 @@ class TrainerConfig:
 class Trainer: 
     def __init__(self, model, train_dataset, config):
         self.model = model
-        self.train_dataset = train_dataset
-        #self.test_dataset = test_dataset
-    
+        self.train_dataset = train_dataset    
         #Check Points Code go here - NOT IMPLEMENTED
-    def train(self, progress_bar=True):
-        model, config = self.model, self.config
-        optimizer = optim.AdamW(lr=config.learning_rate, betas=config.betas)
 
-        def run_epoch(split):
-            model = model.train
+    def train(self):
+        model, config = self.model, self.config
+        #Link the optimizer to the model 
+        optimizer = optim.AdamW(lr=config.learning_rate, betas=config.betas)
+        #Mean Squared Error Loss
+        loss_function = torch.nn.MSELoss()
+
+        def run_epoch():
+            model.train
             data = self.train_dataset
             loader = DataLoader(data, batch_size=config.batch_size, num_workers=config.num_workers)
 
             losses = []
+            #Assuming progress bar is always TRUE
             pbar = tqdm(enumerate(loader), total=len(loader)) 
             running_loss = 0.0
-            for it, (x) in pbar:
 
+            for it , x in pbar:
                 # place data on the correct device
                 x = x.to(self.device)
-                #y = y.to(self.device)
 
                 # forward the model
-                with torch.set_grad_enabled(model):
-                    logits= model(x)
-                    loss = loss.mean() # collapse all losses if they are scattered on multiple gpus
-                    losses.append(loss.item())
+                with torch.set_grad_enabled(True):
+                    #logits = model(x)
+                    logits = model(x)
+                    loss = loss_function(x, logits)
+                    losses.append(loss.item()) #return this and plot it a some point at the end 
 
-                    # backprop and update the parameters
-                    model.zero_grad()
+                    #loss = loss.mean() # collapse all losses if they are scattered on multiple gpus
+                    
+    #Backprop and update the parameters
+                    #Zero all of the gradients for the variables it will update
+                    optimizer.zero_grad() #Should this be like this or model.zero_grad()
+                    #BackwardPass: compute gradient of the loss with respect to model
                     loss.backward()
+                    #gradient clipping 
                     torch.nn.utils.clip_grad_norm_(model.parameters(), config.grad_norm_clip)
-                    optimizer.step()
+                    #update the parameters  of the optimizer
+                    optimizer.step() 
+
+                    lr = config.learning_rate
+                    #Returns the looses 
+                    running_loss += (loss.item() - running_loss)/min(it+1.0, 1000.0)
+                    pbar.set_description(f"epoch {epoch+1} iter {it}: train loss {loss.item():.5f}. lr {lr:e}, running loss {running_loss:0.5f}")
+
+        for epoch in range(config.max_epochs):
+            run_epoch
+
+
