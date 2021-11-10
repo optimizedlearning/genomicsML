@@ -65,19 +65,18 @@ class Pre_Attention_CNN(nn.Module):
         self.cnn1 = nn.Conv1d(in_channels=config.n_embd, out_channels=100, kernel_size=3, stride=1, padding = 1) 
         self.cnn2 = nn.Conv1d(in_channels=100, out_channels=100, kernel_size=3, stride=1, padding = 1)
         self.cnn3 = nn.Conv1d(in_channels=100, out_channels=config.n_embd, kernel_size=3, stride=1, padding = 1)
-        self.relu_act = nn.ReLU()
 
     def forward(self, x):
 
         x = x.transpose(1, 2)
         x = self.cnn1(x)
-        x = self.relu_act(x)
+        x = F.relu(x)
         x = self.cnn2(x)
-        x = self.relu_act(x)
+        x = F.relu(x)
         x = self.cnn2(x)
-        x = self.relu_act(x)
+        x = F.relu(x)
         x = self.cnn3(x)
-        x = self.relu_act(x)
+        x = F.relu(x)
         return x.transpose(1, 2)
 
 
