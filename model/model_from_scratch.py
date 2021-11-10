@@ -1,6 +1,6 @@
 """
 
-I'm writing it line by line this time.
+I'm writing it line by line this time. Hmmm some are by batch
 
 """
 
@@ -33,6 +33,8 @@ class BERTConfig:
     n_embd= 768
     block_size =10000
     n_head = 12
+
+    n_intermediate = None
     
     def __init__(self, n_val, **kwargs):
         #self.vocab_size = vocab_size
@@ -129,9 +131,27 @@ class SelfAttention(nn.Module):
 
 class Block(nn.Module):
     def __init__(self, config):
-        pass
+        super().__init__()
+        self.ln1 = nn.LayerNorm(config.n_embd)
+        self.ln2 = nn.LayerNorm(config.n_embd)
+        self.attn = SelfAttention(config)
+
+        n_intermediate = config.n_intermediate
+        if n_intermediate is None:
+            n_intermediate = 4 *config.n_embd
+
+        self.mlp = nn.Sequential(
+            nn.Linear(config.n_embd, n_intermediate),
+            nn.GELU(),
+            nn.Linear(n_intermediate, config.n_embd),
+            nn.Dropout(config.resid_pdrop),
+        )
+
     def forward(self, x):
-        pass
+        # Not using residual at all
+        x = x + self.attn(self.ln1(x))
+        x = x + self.mlp(self.ln2(x))
+        return x
 
 
 class BERT(nn.Module):
@@ -142,5 +162,4 @@ class BERT(nn.Module):
         pass
     def forward(self, idx, targets=None, mask=None):
         pass
-
 
