@@ -1,18 +1,8 @@
+
 import torch
-#TESTING
-class SimpleModel(torch.nn.Module):
-  def __init__(self,inputs, output_classes):
-    super().__init__()
-    # inputs should be BxKx4, outputs have 100 tracks
-    self.linear = torch.nn.Linear(inputs, output_classes)
-
-  def forward(self, x):
-    return self.linear(x)
-
-dna = torch.tensor([[0,1,0,0],[1,0,0,0]],dtype=torch.float32)
-labels = torch.tensor([[0.4],[10.0]])
-model = SimpleModel(4,1)
-model(dna)
+from tqdm import tqdm
+import torch.optim as optim
+from torch.utils.data.dataloader import DataLoader
 
 class TrainerConfig:
     # optimization parameters
@@ -34,75 +24,40 @@ class TrainerConfig:
         for k,v in kwargs.items():
             setattr(self, k,v)
 
-#test
-config = TrainerConfig(dna="ATTCG")
 
 class Trainer: 
-    def __init__(self, model, dna, labels, config):
+    def __init__(self, model, train_dataset, config):
         self.model = model
-        self.dna = dna
-        self.config = config
-
-    def train(self):
+        self.train_dataset = train_dataset
+        #self.test_dataset = test_dataset
+    
+        #Check Points Code go here - NOT IMPLEMENTED
+    def train(self, progress_bar=True):
         model, config = self.model, self.config
-        optimizer = optim.AdamW(optim_groups, lr=config.learning_rate, betas=config.betas)
+        optimizer = optim.AdamW(lr=config.learning_rate, betas=config.betas)
 
         def run_epoch(split):
-            is_train = split == 'train'
-            model.train(is_train)
-            data = self.dna if is_train else self.labels
+            model = model.train
+            data = self.train_dataset
             loader = DataLoader(data, batch_size=config.batch_size, num_workers=config.num_workers)
 
             losses = []
-            pbar = tqdm(enumerate(loader), total=len(loader)) if is_train else enumerate(loader)
-            for it, (x, y) in pbar:
+            pbar = tqdm(enumerate(loader), total=len(loader)) 
+            running_loss = 0.0
+            for it, (x) in pbar:
 
                 # place data on the correct device
                 x = x.to(self.device)
-                y = y.to(self.device)
+                #y = y.to(self.device)
 
                 # forward the model
-                with torch.set_grad_enabled(is_train):
-                    logits, loss = model(x, y)
+                with torch.set_grad_enabled(model):
+                    logits= model(x)
                     loss = loss.mean() # collapse all losses if they are scattered on multiple gpus
                     losses.append(loss.item())
-
-                if is_train:
 
                     # backprop and update the parameters
                     model.zero_grad()
                     loss.backward()
                     torch.nn.utils.clip_grad_norm_(model.parameters(), config.grad_norm_clip)
                     optimizer.step()
-
-                    # decay the learning rate based on our progress
-                    if config.lr_decay:
-                        self.tokens += (y >= 0).sum() # number of tokens processed this step (i.e. label is not -100)
-                        if self.tokens < config.warmup_tokens:
-                            # linear warmup
-                            lr_mult = float(self.tokens) / float(max(1, config.warmup_tokens))
-                        else:
-                            # cosine learning rate decay
-                            progress = float(self.tokens - config.warmup_tokens) / float(max(1, config.final_tokens - config.warmup_tokens))
-                            lr_mult = max(0.1, 0.5 * (1.0 + math.cos(math.pi * progress)))
-                        lr = config.learning_rate * lr_mult
-                        for param_group in optimizer.param_groups:
-                            param_group['lr'] = lr
-                    else:
-                        lr = config.learning_rate
-
-                    # report progress
-                    pbar.set_description(f"epoch {epoch+1} iter {it}: train loss {loss.item():.5f}. lr {lr:e}")
-
-            if not is_train:
-                logger.info("test loss: %f", np.mean(losses))
-
-        self.tokens = 0 # counter used for learning rate decay
-        for epoch in range(config.max_epochs):
-
-            run_epoch('train')
-            if self.labels is not None:
-                run_epoch('test')
-                
-Trainer(model,dna,labels,"ATTCG")
-
