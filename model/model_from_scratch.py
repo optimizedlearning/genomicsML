@@ -26,10 +26,13 @@ CONFIG_KEY_DEFAULT="config"
 class BERTConfig:
     
     """Consider what variables to be added with value and what other to be chose by user"""
+    embd_pdrop = 0.1
+    resid_pdrop = 0.1
+    attn_pdrop = 0.1
+
     n_embd= 768
     block_size =10000
-    embd_pdrop = 0.1
-
+    n_head = 12
     
     def __init__(self, n_val, **kwargs):
         #self.vocab_size = vocab_size
@@ -88,18 +91,43 @@ class Pre_Attention_CNN(nn.Module):
 class SelfAttention(nn.Module):
     def __init__(self, config):
         super().__init__()
+        assert config.n_embd % config.n_head == 0
+        # key, query, value projections for all heads
+        self.key = nn.Linear(config.n_embd, config.n_embd)
+        self.query = nn.Linear(config.n_embd, config.n_embd)
+        self.value = nn.Linear(config.n_embd, config.n_embd)
+        # regularization
+        self.attn_drop = nn.Dropout(config.attn_pdrop)
+        self.resid_drop = nn.Dropout(config.resid_pdrop)
+        # output projection
+        self.proj = nn.Linear(config.n_embd, config.n_embd)
+        self.n_head = config.n_head
+
     def forward(self, x, layer_past=None):
-        # these things are after position and token embedding
         B, T, C = x.size()
+
+        # calculate query, key, values for all heads in batch and move head forward to be the batch dim
+        k = self.key(x).view(B, T, self.n_head, C //
+                             self.n_head).transpose(1, 2)  # (B, nh, T, hs)
+        q = self.query(x).view(B, T, self.n_head, C //
+                               self.n_head).transpose(1, 2)  # (B, nh, T, hs)
+        v = self.value(x).view(B, T, self.n_head, C //
+                               self.n_head).transpose(1, 2)  # (B, nh, T, hs)
+
+        # bi-directional self-attention; Self-attend: (B, nh, T, hs) x (B, nh, hs, T) -> (B, nh, T, T)
+        att = (q @ k.transpose(-2, -1)) * (1.0 / math.sqrt(k.size(-1)))
+        att = F.softmax(att, dim=-1)
+        att = self.attn_drop(att)
+        y = att @ v  # (B, nh, T, T) x (B, nh, T, hs) -> (B, nh, T, hs)
+        # re-assemble all head outputs side by side
+        y = y.transpose(1, 2).contiguous().view(B, T, C)
+
+        # output projection
+        y = self.resid_drop(self.proj(y))
+        return y
         
 
 class Block(nn.Module):
-    def __init__(self, config):
-        pass
-    def forward(self, x):
-        pass
-
-class pre_Attention_CNN(nn.Module):
     def __init__(self, config):
         pass
     def forward(self, x):
@@ -114,4 +142,5 @@ class BERT(nn.Module):
         pass
     def forward(self, idx, targets=None, mask=None):
         pass
+
 
