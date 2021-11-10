@@ -38,8 +38,7 @@ class BERTConfig:
     n_intermediate = None
     
     def __init__(self, n_input_val, n_output, **kwargs):
-        #self.vocab_size = vocab_size
-        #self.block_size = block_size
+       
         self.n_input_val = n_input_val
         self.n_output = n_output
 
@@ -54,17 +53,10 @@ class Embeddings(nn.Module):
 
     def forward(self, tensor):
         b, seq_len,n_input_val = tensor.size() # t must be sequence length  # I doubt b is the bs
-        print("shape of tensor: ", tensor.size())
-        print("shape of tensor: ", tensor)
+        
         position_embeddings = self.pos_emb[:,:seq_len,:]
-        print("shape of position embedding: ", position_embeddings.size())
-        print("position embedding: ", position_embeddings)
         tensor= self.tok_emb(tensor)
-
-        print("x: ", tensor.size())
-        print("x:",tensor)
         tensor = self.drop(tensor + position_embeddings)
-        #tensor = self.drop(tensor)
         return tensor
 
 class Pre_Attention_CNN(nn.Module):
@@ -75,14 +67,11 @@ class Pre_Attention_CNN(nn.Module):
         self.cnn3 = nn.Conv1d(in_channels=100, out_channels=config.n_embd, kernel_size=3, stride=1, padding = 1)
         self.relu_act = nn.ReLU()
 
-    def forward(self, x, layer_past=None):
+    def forward(self, x):
 
-        print("pre-transpose ", x.size() )
         x = x.transpose(1, 2)
-        print("pre-cnn1 ", x.size() )
         x = self.cnn1(x)
         x = self.relu_act(x)
-        print("pre-cnn2 ", x.size() )
         x = self.cnn2(x)
         x = self.relu_act(x)
         x = self.cnn2(x)
@@ -107,7 +96,7 @@ class SelfAttention(nn.Module):
         self.proj = nn.Linear(config.n_embd, config.n_embd)
         self.n_head = config.n_head
 
-    def forward(self, x, layer_past=None):
+    def forward(self, x,):
         B, T, C = x.size()
 
         # calculate query, key, values for all heads in batch and move head forward to be the batch dim
@@ -137,7 +126,6 @@ class Block(nn.Module):
         self.ln1 = nn.LayerNorm(config.n_embd)
         self.ln2 = nn.LayerNorm(config.n_embd)
         self.attn = SelfAttention(config)
-        
 
         n_intermediate = config.n_intermediate
         if n_intermediate is None:
@@ -171,18 +159,20 @@ class BERT(nn.Module):
 
     
     def get_features(self, idx):
-
+        
+        print("Initial shape: ", idx.size())
         x = self.aembd(idx)
-        print("after embedding ", x.size())
+        print("After embedding: ", x.size())
         x = self.acnn(x)
-        print("after cnn ", x.size())
+        print("After cnn: ", x.size())
         x = self.blocks(x)
-        print("after block ", x.size())
+        print("After block: ", x.size())
         x = self.norm(x)
-        print("norm ", x.size())
+        print("After norm: ", x.size())
         return x
     def forward(self, idx):
         features = self.get_features(idx)
         output = self.head(features)
+        print("Output size: ", output.size())
         return output
 
