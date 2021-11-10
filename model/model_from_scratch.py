@@ -1,6 +1,5 @@
 """
 
-Can't really understand what a sequence of adjustments can be. I really wanna cry. 
 I'm writing it line by line this time.
 
 """
@@ -61,7 +60,29 @@ class Embeddings(nn.Module):
         #tensor = self.drop(tensor)
         return tensor
 
+class Pre_Attention_CNN(nn.Module):
+    def __init__(self, config):
+        super().__init__()
+        self.cnn1 = nn.Conv1d(in_channels=config.n_embd, out_channels=100, kernel_size=3, stride=1, padding = 1) 
+        self.cnn2 = nn.Conv1d(in_channels=100, out_channels=100, kernel_size=3, stride=1, padding = 1)
+        self.cnn3 = nn.Conv1d(in_channels=100, out_channels=config.n_embd, kernel_size=3, stride=1, padding = 1)
+        self.relu_act = nn.ReLU()
 
+    def forward(self, x, layer_past=None):
+
+        print("pre-transpose ", x.size() )
+        x = x.transpose(1, 2)
+        print("pre-cnn1 ", x.size() )
+        x = self.cnn1(x)
+        x = self.relu_act(x)
+        print("pre-cnn2 ", x.size() )
+        x = self.cnn2(x)
+        x = self.relu_act(x)
+        x = self.cnn2(x)
+        x = self.relu_act(x)
+        x = self.cnn3(x)
+        x = self.relu_act(x)
+        return x.transpose(1, 2)
 
 
 class SelfAttention(nn.Module):
