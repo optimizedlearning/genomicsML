@@ -33,25 +33,27 @@ class BERTConfig:
     n_embd= 768
     block_size =10000
     n_head = 12
+    n_attention_layer = 12
 
     n_intermediate = None
     
-    def __init__(self, n_val, **kwargs):
+    def __init__(self, n_input_val, n_output, **kwargs):
         #self.vocab_size = vocab_size
         #self.block_size = block_size
-        self.n_val = n_val
+        self.n_input_val = n_input_val
+        self.n_output = n_output
 
 
 class Embeddings(nn.Module):
     def __init__(self, config):
         super().__init__()
         self.pos_emb= nn.Parameter(torch.zeros(1, config.block_size, config.n_embd))
-        self.tok_emb= nn.Linear(config.n_val, config.n_embd)
+        self.tok_emb= nn.Linear(config.n_input_val, config.n_embd)
         self.drop = nn.Dropout(config.embd_pdrop)
     
 
     def forward(self, tensor):
-        b, seq_len,n_val = tensor.size() # t must be sequence length  # I doubt b is the bs
+        b, seq_len,n_input_val = tensor.size() # t must be sequence length  # I doubt b is the bs
         print("shape of tensor: ", tensor.size())
         print("shape of tensor: ", tensor)
         position_embeddings = self.pos_emb[:,:seq_len,:]
@@ -135,6 +137,7 @@ class Block(nn.Module):
         self.ln1 = nn.LayerNorm(config.n_embd)
         self.ln2 = nn.LayerNorm(config.n_embd)
         self.attn = SelfAttention(config)
+        
 
         n_intermediate = config.n_intermediate
         if n_intermediate is None:
@@ -158,8 +161,28 @@ class BERT(nn.Module):
     
     def __init__(self, config):
         super().__init__()
+        self.aembd = Embeddings(config)
+        self.acnn = Pre_Attention_CNN(config)
+        self.ablock = Block(config)
+        self.blocks = nn.Sequential(*[Block(config)
+                      for _ in range(config.n_attention_layer)])
+        self.norm = nn.LayerNorm(config.n_embd)
+        self.head = nn.Linear(config.n_embd, config.n_output, bias=True)
+
+    
     def get_features(self, idx):
-        pass
-    def forward(self, idx, targets=None, mask=None):
-        pass
+
+        x = self.aembd(idx)
+        print("after embedding ", x.size())
+        x = self.acnn(x)
+        print("after cnn ", x.size())
+        x = self.blocks(x)
+        print("after block ", x.size())
+        x = self.norm(x)
+        print("norm ", x.size())
+        return x
+    def forward(self, idx):
+        features = self.get_features(idx)
+        output = self.head(features)
+        return output
 
