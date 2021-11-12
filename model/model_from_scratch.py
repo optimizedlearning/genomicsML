@@ -1,7 +1,5 @@
 """
-
 I'm writing it line by line this time. Hmmm some are by batch
-
 """
 
 import math
@@ -34,7 +32,7 @@ class BERTConfig:
     block_size =10000
     n_head = 12
     n_attention_layer = 12
-
+    n_channel_cnn = 64
     n_intermediate = None
     
     def __init__(self, n_input_val, n_output, **kwargs):
@@ -62,9 +60,12 @@ class Embeddings(nn.Module):
 class Pre_Attention_CNN(nn.Module):
     def __init__(self, config):
         super().__init__()
-        self.cnn1 = nn.Conv1d(in_channels=config.n_embd, out_channels=100, kernel_size=3, stride=1, padding = 1) 
-        self.cnn2 = nn.Conv1d(in_channels=100, out_channels=100, kernel_size=3, stride=1, padding = 1)
-        self.cnn3 = nn.Conv1d(in_channels=100, out_channels=config.n_embd, kernel_size=3, stride=1, padding = 1)
+        n_channel_cnn = config.n_channel_cnn
+        kernel_size = 3
+        self.cnn1 = nn.Conv1d(in_channels=config.n_embd, out_channels=n_channel_cnn, kernel_size=kernel_size, stride=1, padding = (kernel_size-1)//2) 
+        self.cnn2 = nn.Conv1d(in_channels=n_channel_cnn, out_channels=n_channel_cnn, kernel_size=kernel_size, stride=1, padding = (kernel_size-1)//2)
+        self.cnn3 = nn.Conv1d(in_channels=n_channel_cnn, out_channels=n_channel_cnn, kernel_size=kernel_size, stride=1, padding = (kernel_size-1)//2)
+        self.cnn4 = nn.Conv1d(in_channels=n_channel_cnn, out_channels=config.n_embd, kernel_size=kernel_size, stride=1, padding = (kernel_size-1)//2)
 
     def forward(self, x):
 
@@ -73,9 +74,9 @@ class Pre_Attention_CNN(nn.Module):
         x = F.relu(x)
         x = self.cnn2(x)
         x = F.relu(x)
-        x = self.cnn2(x)
-        x = F.relu(x)
         x = self.cnn3(x)
+        x = F.relu(x)
+        x = self.cnn4(x)
         x = F.relu(x)
         return x.transpose(1, 2)
 
@@ -159,19 +160,13 @@ class BERT(nn.Module):
     
     def get_features(self, idx):
         
-        print("Initial shape: ", idx.size())
+        
         x = self.aembd(idx)
-        print("After embedding: ", x.size())
         x = self.acnn(x)
-        print("After cnn: ", x.size())
         x = self.blocks(x)
-        print("After block: ", x.size())
         x = self.norm(x)
-        print("After norm: ", x.size())
         return x
     def forward(self, idx):
         features = self.get_features(idx)
         output = self.head(features)
-        print("Output size: ", output.size())
         return output
-
