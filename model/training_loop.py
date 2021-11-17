@@ -43,20 +43,20 @@ class Trainer:
         Tie together the loss function and model param by updating the model in response to the output of the loss
         line 85
         """
-        #optimizer = optim.AdamW(model.named_parameters(), lr=config.learning_rate, betas=config.betas)
+        optimizer = optim.AdamW(model.parameters(), lr=config.learning_rate, betas=config.betas)
 
-        no_decay = ["bias", "LayerNorm.weight"]
+        #no_decay = ["bias", "LayerNorm.weight"]
         #raw_model = model.module 
         #optimizer = raw_model.configure_optimizers(config)
 
-        params_decay = [p for n, p in model.named_parameters() if not any(nd in n for nd in no_decay)]
-        params_nodecay = [p for n, p in model.named_parameters() if any(nd in n for nd in no_decay)]
-        optim_groups = [
-            {"params": params_decay, "weight_decay": config.weight_decay},
-            {"params": params_nodecay, "weight_decay": 0.0},
-            ]
-        if config.optimizer == 'adamw':
-            optimizer = optim.AdamW(optim_groups, lr=config.learning_rate, betas=config.betas)
+        #params_decay = [p for n, p in model.named_parameters() if not any(nd in n for nd in no_decay)]
+        #params_nodecay = [p for n, p in model.named_parameters() if any(nd in n for nd in no_decay)]
+        #optim_groups = [
+        #    {"params": params_decay, "weight_decay": config.weight_decay},
+        #    {"params": params_nodecay, "weight_decay": 0.0},
+        #    ]
+        #if config.optimizer == 'adamw':
+        #    optimizer = optim.AdamW(optim_groups, lr=config.learning_rate, betas=config.betas)
         
     
         """
