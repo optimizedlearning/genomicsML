@@ -7,9 +7,13 @@ from torch.utils.data.dataloader import DataLoader
 class TrainerConfig:
     # optimization parameters
     max_epochs = 1
-    learning_rate = 3e-4
-    betas = (0.9, 0.95)
+    learning_rate = 3e-4 #default: 1e-3
+    betas = (0.9, 0.95) #defaul (0.9, 0.999)
     grad_norm_clip = 1.0
+    optimizer = 'adamw'
+    weight_decay = 0.1 # only applied on matmul weights
+
+
 
 #For DATALOADER 
     batch_size = 1
@@ -17,7 +21,6 @@ class TrainerConfig:
     lr_decay = False
     warmup_tokens = 375e6 # these two numbers come from the GPT-3 paper, but may not be good defaults elsewhere
     final_tokens = 260e9 # (at what point we reach 10% of original LR)
-    num_workers = 0 # for DataLoader
 
     def __init__(self, **kwargs):
         for k,v in kwargs.items():
@@ -32,9 +35,38 @@ class Trainer:
 
     def train(self):
         model, config = self.model, self.config
+       
+        """ 
         #Link the optimizer to the model 
-        optimizer = optim.AdamW(lr=config.learning_rate, betas=config.betas)
-        #Mean Squared Error Loss
+
+        Adam Optimization Algorithm
+        Tie together the loss function and model param by updating the model in response to the output of the loss
+        line 85
+        """
+        #optimizer = optim.AdamW(model.named_parameters(), lr=config.learning_rate, betas=config.betas)
+
+        no_decay = ["bias", "LayerNorm.weight"]
+        #raw_model = model.module 
+        #optimizer = raw_model.configure_optimizers(config)
+
+        params_decay = [p for n, p in model.named_parameters() if not any(nd in n for nd in no_decay)]
+        params_nodecay = [p for n, p in model.named_parameters() if any(nd in n for nd in no_decay)]
+        optim_groups = [
+            {"params": params_decay, "weight_decay": config.weight_decay},
+            {"params": params_nodecay, "weight_decay": 0.0},
+            ]
+        if config.optimizer == 'adamw':
+            optimizer = optim.AdamW(optim_groups, lr=config.learning_rate, betas=config.betas)
+        
+    
+        """
+        Mean Squared Error Loss: 
+            1. Difference between model's prediction and ground truth
+            2. Square it 
+            3. Take the average 
+        Input: any number of dimensions.
+        Target: same shape as the input.
+        """
         loss_function = torch.nn.MSELoss()
 
         def run_epoch():
@@ -54,8 +86,8 @@ class Trainer:
                 # forward the model
                 with torch.set_grad_enabled(True):
                     #logits = model(x)
-                    logits = model(x)
-                    loss = loss_function(x, logits)
+                    logits = model(x) #Logits: output of the model
+                    loss = loss_function(logits, x)#(input,output)
                     losses.append(loss.item()) #return this and plot it a some point at the end 
 
                     #loss = loss.mean() # collapse all losses if they are scattered on multiple gpus
@@ -63,14 +95,17 @@ class Trainer:
     #Backprop and update the parameters
                     #Zero all of the gradients for the variables it will update
                     optimizer.zero_grad() #Should this be like this or model.zero_grad()
+                    
                     #BackwardPass: compute gradient of the loss with respect to model
                     loss.backward()
+                    
                     #gradient clipping 
                     torch.nn.utils.clip_grad_norm_(model.parameters(), config.grad_norm_clip)
-                    #update the parameters  of the optimizer
-                    optimizer.step() 
+                    
+                    optimizer.step()  #update the parameters 
 
                     lr = config.learning_rate
+
                     #Returns the looses 
                     running_loss += (loss.item() - running_loss)/min(it+1.0, 1000.0)
                     pbar.set_description(f"epoch {epoch+1} iter {it}: train loss {loss.item():.5f}. lr {lr:e}, running loss {running_loss:0.5f}")
