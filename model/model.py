@@ -10,7 +10,6 @@ sys.path.append('path_to_venv/lib/python3.8/site-packages')
 import torch
 import torch.nn as nn
 from torch.nn import functional as F
-from minBert.clipreduction import clipreduction
 
 # What is this?
 logger = logging.getLogger(__name__)

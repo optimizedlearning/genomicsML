@@ -3,13 +3,25 @@ import torch
 import torch.nn as nn
 from torch.nn import functional as F
 
+import sys
 
 #from human_pretraining.seqdataset import SeqDataset #
-import minBert.model
-import minBert.trainer
+import model.model as model
+import model.training_loop as trainer
+import loader.get_tensors_from_bed as bed_loader
+import loader.classdataset as bed_dataset
 
 # Model part 
 # Extract class
+
+bed_path = 'loader/synthetic_data_chr1.bed.txt'
+
+
+bed_df = bed_loader.read_bed_file(bed_path)
+bed_list = bed_loader.bed_to_tensors(bed_df)
+train_dataset = bed_dataset.encodedDataset(bed_list)
+
+
 
 # Creat instantiation
 """
@@ -25,28 +37,27 @@ train_dataset = SeqDataset(args.genome_file,
 
 # Model part 
 # Extract class
-BERT = minBert.model.BERT
-BERTConfig = minBert.model.BERTConfig
+BERT = model.BERT
+BERTConfig = model.BERTConfig
 
 # Creat instantiation
-n_input_val = 5
-n_output_val = 4
+n_input_val = 4
+n_output_val = 1
 mconf = BERTConfig(n_input_val,n_output_val)
 model = BERT(mconf)
 
 
 # Trainer part 
 # Extract class
-Trainer = minBert.trainer.Trainer
-TrainerConfig = minBert.trainer.TrainerConfig
+Trainer = trainer.Trainer
+TrainerConfig = trainer.TrainerConfig
 
 # Creat instantiation
 tconf = TrainerConfig()
-trainer = Trainer(model, train_dataset, None, tconf)
-
+trainer = Trainer(model, train_dataset, tconf)
 
 # Train
-trainer.train(progress_bar=True)
+trainer.train()
 
 
 

@@ -1,3 +1,7 @@
+import random
+from torch.utils.data import Dataset
+
+
 class encodedDataset(Dataset):
 
     def __init__(self, list):

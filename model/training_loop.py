@@ -30,6 +30,7 @@ class TrainerConfig:
 class Trainer: 
     def __init__(self, model, train_dataset, config):
         self.model = model
+        self.config = config
         self.train_dataset = train_dataset    
         #Check Points Code go here - NOT IMPLEMENTED
 
@@ -68,7 +69,7 @@ class Trainer:
         Target: same shape as the input.
         """
         loss_function = torch.nn.MSELoss()
-
+        print("before run epoch")
         def run_epoch():
             model.train
             data = self.train_dataset
@@ -79,15 +80,18 @@ class Trainer:
             pbar = tqdm(enumerate(loader), total=len(loader)) 
             running_loss = 0.0
 
-            for it , x in pbar:
+            for it , example in pbar:
+                x = example[0].float()
+                y = example[1]
                 # place data on the correct device
-                x = x.to(self.device)
+                #x = x.to(self.device)
+                #y = y.to(self.device)
 
                 # forward the model
                 with torch.set_grad_enabled(True):
                     #logits = model(x)
                     logits = model(x) #Logits: output of the model
-                    loss = loss_function(logits, x)#(input,output)
+                    loss = loss_function(logits, y)#(input,output)
                     losses.append(loss.item()) #return this and plot it a some point at the end 
 
                     #loss = loss.mean() # collapse all losses if they are scattered on multiple gpus
@@ -111,6 +115,6 @@ class Trainer:
                     pbar.set_description(f"epoch {epoch+1} iter {it}: train loss {loss.item():.5f}. lr {lr:e}, running loss {running_loss:0.5f}")
 
         for epoch in range(config.max_epochs):
-            run_epoch
+            run_epoch()
 
 
