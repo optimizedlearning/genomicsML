@@ -6,9 +6,9 @@ class encodedDataset(Dataset):
         self.shuffled_list = random.sample(list, k=len(list))
     
     def __len__(self):
-      """Compute length of suffled list"""
-      return len(self.shuffled_list)
+        """Compute length of suffled list"""
+        return len(self.shuffled_list)
 
     def __getitem__(self, i):
-      """Return the i'th element of shuffled list """
-      return self.shuffled_list[i]
+        """Return the i'th element of shuffled list """
+        return self.shuffled_list[i]
