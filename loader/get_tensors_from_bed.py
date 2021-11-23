@@ -95,7 +95,7 @@ def get_hot_encoded_seq(seq):
         hotsequence[i,1] = 1
       elif seq[i] == 'G' or seq[i] == 'g':
         hotsequence[i,2] = 1
-      elif seq[i] == 'T' seq[i] == 't':
+      elif seq[i] == 'T' or seq[i] == 't':
         hotsequence[i,3] = 1
     # return one-hot-encoded tensor of shape (L,4)
     if DEBUG:
