@@ -33,6 +33,13 @@ class Trainer:
         self.config = config
         self.train_dataset = train_dataset    
         #Check Points Code go here - NOT IMPLEMENTED
+        
+        self.device = 'cpu'
+        if torch.cuda.is_available():
+            self.device = torch.cuda.current_device()
+            self.model = torch.nn.DataParallel(self.model).to(self.device)
+
+
 
     def train(self):
         model, config = self.model, self.config
@@ -81,8 +88,12 @@ class Trainer:
             running_loss = 0.0
 
             for it , example in pbar:
-                x = example[0].float()
-                y = example[1]
+                x = x.to(self.device)
+                # x = example[0].float()
+
+                y = y.to(self.device)
+               # y = example[1]
+               
                 # place data on the correct device
                 #x = x.to(self.device)
                 #y = y.to(self.device)
