@@ -62,17 +62,14 @@ def get_score(file):
     scores_list_str = scores.split (",")
     scores_list_float = [float(num) for num in scores_list_str]
     score.append(scores_list_float)
-  # convert list of scores to vectors
-  score = torch.FloatTensor(score)
   if DEBUG:
     print(score)
   return score
 
-# Working with UNLABELED bed files (sequence Name but NO Score)
 def get_seq(file):
   '''function takes bed file and returns list sequences'''
   if DEBUG:
-    print('Getting list of sequences from unlabeled bed file...')
+    print('Getting list of sequences...')
   seq= []
   for i in range(len(file)):
     seq.append(file['Name'][i])
