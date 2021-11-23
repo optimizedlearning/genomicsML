@@ -45,9 +45,9 @@ def get_seq_score(file):
     tup = (list_one_hot_encoded_seq[i], list_score_tensor[i])
     seq_score.append(tup)
     if DEBUG:
-      print("Sequence", print(file['Name'][i]), "corresponds to tensor:\n", print(list_one_hot_encoded_seq[i]))
+      print("Sequence", file['Name'][i], "corresponds to tensor:\n", list_one_hot_encoded_seq[i])
       print("\n")
-      print("Score", print(file['Score'][i]), "corresponds to tensor:\n", print(list_score_tensor[i]))
+      print("Score", file['Score'][i], "corresponds to tensor:\n", list_score_tensor[i])
 
   return seq_score
 
@@ -65,7 +65,7 @@ def get_score(file):
   # convert list of scores to vectors
   score = torch.FloatTensor(score)
   if DEBUG:
-    print(print(score))
+    print(score)
   return score
 
 # Working with UNLABELED bed files (sequence Name but NO Score)
@@ -89,17 +89,17 @@ def get_hot_encoded_seq(seq):
     hotsequence = np.zeros((len(seq),4))
     # set hot encode to 1 according to nucleotide
     for i in range(len(seq)):
-      if seq[i] == 'A':
+      if seq[i] == 'A' or seq[i] == 'a':
         hotsequence[i,0] = 1
-      elif seq[i] == 'C':
+      elif seq[i] == 'C' or seq[i] == 'c':
         hotsequence[i,1] = 1
-      elif seq[i] == 'G':
+      elif seq[i] == 'G' or seq[i] == 'g':
         hotsequence[i,2] = 1
-      elif seq[i] == 'T':
+      elif seq[i] == 'T' seq[i] == 't':
         hotsequence[i,3] = 1
     # return one-hot-encoded tensor of shape (L,4)
     if DEBUG:
-      print("Sequence: ", print(seq), " corresponds to one-hot-encode:\n", print(hotsequence))
+      print("Sequence: ", seq, " corresponds to one-hot-encode:\n", hotsequence)
     return hotsequence
 
 def get_seq_tensor(file):
@@ -112,7 +112,7 @@ def get_seq_tensor(file):
     one_hot = get_hot_encoded_seq(seq)
     list_encoded_sequence.append(one_hot) 
     if DEBUG:
-      print("Sequence", print(seq), "corresponds to:\n", print(one_hot))
+      print("Sequence", seq, "corresponds to:\n", one_hot)
   return list_encoded_sequence
 
 if __name__=='__main__':
