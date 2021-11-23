@@ -60,7 +60,7 @@ def get_score(file):
   for i in range(len(file)):
     scores = file['Score'][i]
     scores_list_str = scores.split (",")
-    scores_list_int = [int(num) for num in scores_list_str]
+    scores_list_int = [float(num) for num in scores_list_str]
     score.append(scores_list_int)
   # convert list of scores to vectors
   score = torch.FloatTensor(score)
