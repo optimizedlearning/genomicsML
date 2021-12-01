@@ -14,7 +14,7 @@ import loader.classdataset as bed_dataset
 # Model part 
 # Extract class
 
-bed_path = 'loader/synthetic_data_chr1.bed.txt'
+bed_path = 'data/test_data1.bed'
 
 
 bed_df = bed_loader.read_bed_file(bed_path)

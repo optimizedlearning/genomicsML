@@ -101,7 +101,9 @@ class Trainer:
                 # forward the model
                 with torch.set_grad_enabled(True):
                     #logits = model(x)
-                    logits = model(x) #Logits: output of the model
+                    logits = model(x).flatten()#Logits: output of the model
+                    length = logits.size()[1]
+                    y = y[len(y)/2 - length/2: len(y)/2 + length/2]
                     loss = loss_function(logits, y)#(input,output)
                     losses.append(loss.item()) #return this and plot it a some point at the end 
 
