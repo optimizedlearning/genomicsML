@@ -28,11 +28,12 @@ class BERTConfig:
     attn_pdrop = 0.1
 
     n_embd= 768
-    block_size =10000
+    block_size =100000
     n_head = 12
     n_attention_layer = 12
     n_channel_cnn = 64
     n_intermediate = None
+    seq_len=100000
     
     def __init__(self, n_input_val, n_output, **kwargs):
        
@@ -60,24 +61,49 @@ class Pre_Attention_CNN(nn.Module):
     def __init__(self, config):
         super().__init__()
         n_channel_cnn = config.n_channel_cnn
-        kernel_size = 3
+        seq_len=config.seq_len
+        if seq_len<=1000:
+            kernel_size=3
+            stride=2
+        else:
+        
+            gap=seq_len/1000
+            stride= int(gap**(1/3))
+            kernel_size = stride+10
+
+
         self.cnn1 = nn.Conv1d(in_channels=config.n_embd, out_channels=n_channel_cnn, kernel_size=kernel_size, stride=1, padding = (kernel_size-1)//2) 
+        self.pool1 = nn.MaxPool1d(kernel_size, stride=stride)
+        
         self.cnn2 = nn.Conv1d(in_channels=n_channel_cnn, out_channels=n_channel_cnn, kernel_size=kernel_size, stride=1, padding = (kernel_size-1)//2)
+        self.pool2 = nn.MaxPool1d(kernel_size, stride=stride)
+        
         self.cnn3 = nn.Conv1d(in_channels=n_channel_cnn, out_channels=n_channel_cnn, kernel_size=kernel_size, stride=1, padding = (kernel_size-1)//2)
+        self.pool3 = nn.MaxPool1d(kernel_size, stride=stride)
+
         self.cnn4 = nn.Conv1d(in_channels=n_channel_cnn, out_channels=config.n_embd, kernel_size=kernel_size, stride=1, padding = (kernel_size-1)//2)
+        self.pool4 = nn.MaxPool1d(kernel_size, stride=stride)
 
     def forward(self, x):
-
         x = x.transpose(1, 2)
         x = self.cnn1(x)
         x = F.relu(x)
+        x = self.pool1(x)
+
         x = self.cnn2(x)
         x = F.relu(x)
+        x = self.pool2(x)
+
         x = self.cnn3(x)
         x = F.relu(x)
+        x = self.pool3(x)
+
         x = self.cnn4(x)
         x = F.relu(x)
+        x = self.pool4(x)
+
         return x.transpose(1, 2)
+
 
 
 class SelfAttention(nn.Module):
@@ -116,6 +142,7 @@ class SelfAttention(nn.Module):
 
         # output projection
         y = self.resid_drop(self.proj(y))
+        
         return y
         
 
