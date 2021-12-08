@@ -6,7 +6,7 @@ from torch.utils.data.dataloader import DataLoader
 
 class TrainerConfig:
     # optimization parameters
-    max_epochs = 1
+    max_epochs = 1000
     learning_rate = 3e-4 #default: 1e-3
     betas = (0.9, 0.95) #defaul (0.9, 0.999)
     grad_norm_clip = 1.0
@@ -15,7 +15,7 @@ class TrainerConfig:
 
 
 
-#For DATALOADER 
+#For DATALOADER
     batch_size = 1
     num_workers = 0 # for DataLoader
     lr_decay = False
@@ -27,13 +27,13 @@ class TrainerConfig:
             setattr(self, k,v)
 
 
-class Trainer: 
+class Trainer:
     def __init__(self, model, train_dataset, config):
         self.model = model
         self.config = config
-        self.train_dataset = train_dataset    
+        self.train_dataset = train_dataset
         #Check Points Code go here - NOT IMPLEMENTED
-        
+
         self.device = 'cpu'
         if torch.cuda.is_available():
             self.device = torch.cuda.current_device()
@@ -43,9 +43,9 @@ class Trainer:
 
     def train(self):
         model, config = self.model, self.config
-       
-        """ 
-        #Link the optimizer to the model 
+
+        """
+        #Link the optimizer to the model
 
         Adam Optimization Algorithm
         Tie together the loss function and model param by updating the model in response to the output of the loss
@@ -54,7 +54,7 @@ class Trainer:
         optimizer = optim.AdamW(model.parameters(), lr=config.learning_rate, betas=config.betas)
 
         #no_decay = ["bias", "LayerNorm.weight"]
-        #raw_model = model.module 
+        #raw_model = model.module
         #optimizer = raw_model.configure_optimizers(config)
 
         #params_decay = [p for n, p in model.named_parameters() if not any(nd in n for nd in no_decay)]
@@ -65,13 +65,13 @@ class Trainer:
         #    ]
         #if config.optimizer == 'adamw':
         #    optimizer = optim.AdamW(optim_groups, lr=config.learning_rate, betas=config.betas)
-        
-    
+
+
         """
-        Mean Squared Error Loss: 
+        Mean Squared Error Loss:
             1. Difference between model's prediction and ground truth
-            2. Square it 
-            3. Take the average 
+            2. Square it
+            3. Take the average
         Input: any number of dimensions.
         Target: same shape as the input.
         """
@@ -84,16 +84,18 @@ class Trainer:
 
             losses = []
             #Assuming progress bar is always TRUE
-            pbar = tqdm(enumerate(loader), total=len(loader)) 
+            pbar = tqdm(enumerate(loader), total=len(loader))
             running_loss = 0.0
 
             for it , example in pbar:
+                x = example[0].float()
                 x = x.to(self.device)
                 # x = example[0].float()
 
+                y = torch.tensor(example[1]).float()
                 y = y.to(self.device)
                # y = example[1]
-               
+
                 # place data on the correct device
                 #x = x.to(self.device)
                 #y = y.to(self.device)
@@ -101,29 +103,32 @@ class Trainer:
                 # forward the model
                 with torch.set_grad_enabled(True):
                     #logits = model(x)
-                    logits = model(x).flatten()#Logits: output of the model
+                    logits = model(x)#Logits: output of the model
+                    #print('logits size: ',logits.size())
                     length = logits.size()[1]
-                    y = y[len(y)/2 - length/2: len(y)/2 + length/2]
+                    logits = logits.flatten()
+                    #print('length: ',length)
+                    y = y[int(len(y)/2 - length/2): int(len(y)/2 + length/2)]
                     loss = loss_function(logits, y)#(input,output)
-                    losses.append(loss.item()) #return this and plot it a some point at the end 
+                    losses.append(loss.item()) #return this and plot it a some point at the end
 
                     #loss = loss.mean() # collapse all losses if they are scattered on multiple gpus
-                    
+
     #Backprop and update the parameters
                     #Zero all of the gradients for the variables it will update
                     optimizer.zero_grad() #Should this be like this or model.zero_grad()
-                    
+
                     #BackwardPass: compute gradient of the loss with respect to model
                     loss.backward()
-                    
-                    #gradient clipping 
+
+                    #gradient clipping
                     torch.nn.utils.clip_grad_norm_(model.parameters(), config.grad_norm_clip)
-                    
-                    optimizer.step()  #update the parameters 
+
+                    optimizer.step()  #update the parameters
 
                     lr = config.learning_rate
 
-                    #Returns the looses 
+                    #Returns the looses
                     running_loss += (loss.item() - running_loss)/min(it+1.0, 1000.0)
                     pbar.set_description(f"epoch {epoch+1} iter {it}: train loss {loss.item():.5f}. lr {lr:e}, running loss {running_loss:0.5f}")
 

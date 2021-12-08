@@ -11,10 +11,10 @@ import model.training_loop as trainer
 import loader.get_tensors_from_bed as bed_loader
 import loader.classdataset as bed_dataset
 
-# Model part 
+# Model part
 # Extract class
 
-bed_path = 'data/test_data1.bed'
+bed_path = 'data/tiny_test_data1.bed'
 
 
 bed_df = bed_loader.read_bed_file(bed_path)
@@ -25,7 +25,7 @@ train_dataset = bed_dataset.encodedDataset(bed_list)
 
 # Creat instantiation
 """
-train_dataset = SeqDataset(args.genome_file, 
+train_dataset = SeqDataset(args.genome_file,
                            prob_blank=args.prob_blank,
                            prob_random=args.prob_random,
                            numlines=args.numlines,
@@ -35,7 +35,7 @@ train_dataset = SeqDataset(args.genome_file,
                            token_size=args.token_size)
 """
 
-# Model part 
+# Model part
 # Extract class
 BERT = model.BERT
 BERTConfig = model.BERTConfig
@@ -43,11 +43,11 @@ BERTConfig = model.BERTConfig
 # Creat instantiation
 n_input_val = 4
 n_output_val = 1
-mconf = BERTConfig(n_input_val,n_output_val)
+mconf = BERTConfig(n_input_val,n_output_val, block_size=393216, seq_len=393216)
 model = BERT(mconf)
 
 
-# Trainer part 
+# Trainer part
 # Extract class
 Trainer = trainer.Trainer
 TrainerConfig = trainer.TrainerConfig

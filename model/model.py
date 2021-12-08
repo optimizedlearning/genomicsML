@@ -19,9 +19,9 @@ STATE_DICT_KEY_DEFAULT="state_dict"
 CONFIG_KEY_DEFAULT="config"
 
 
-# First we define a configuration class. 
+# First we define a configuration class.
 class BERTConfig:
-    
+
     """Consider what variables to be added with value and what other to be chose by user"""
     embd_pdrop = 0.1
     resid_pdrop = 0.1
@@ -34,11 +34,13 @@ class BERTConfig:
     n_channel_cnn = 64
     n_intermediate = None
     seq_len=100000
-    
+
     def __init__(self, n_input_val, n_output, **kwargs):
-       
+
         self.n_input_val = n_input_val
         self.n_output = n_output
+        for k,v in kwargs.items():
+            setattr(self, k ,v)
 
 
 class Embeddings(nn.Module):
@@ -47,11 +49,11 @@ class Embeddings(nn.Module):
         self.pos_emb= nn.Parameter(torch.zeros(1, config.block_size, config.n_embd))
         self.tok_emb= nn.Linear(config.n_input_val, config.n_embd)
         self.drop = nn.Dropout(config.embd_pdrop)
-    
+
 
     def forward(self, tensor):
         b, seq_len,n_input_val = tensor.size() # t must be sequence length  # I doubt b is the bs
-        
+
         position_embeddings = self.pos_emb[:,:seq_len,:]
         tensor= self.tok_emb(tensor)
         tensor = self.drop(tensor + position_embeddings)
@@ -66,18 +68,18 @@ class Pre_Attention_CNN(nn.Module):
             kernel_size=3
             stride=2
         else:
-        
+
             gap=seq_len/1000
-            stride= int(gap**(1/3))
+            stride= int(gap**(1/4))+1
             kernel_size = stride+10
 
 
-        self.cnn1 = nn.Conv1d(in_channels=config.n_embd, out_channels=n_channel_cnn, kernel_size=kernel_size, stride=1, padding = (kernel_size-1)//2) 
+        self.cnn1 = nn.Conv1d(in_channels=config.n_embd, out_channels=n_channel_cnn, kernel_size=kernel_size, stride=1, padding = (kernel_size-1)//2)
         self.pool1 = nn.MaxPool1d(kernel_size, stride=stride)
-        
+
         self.cnn2 = nn.Conv1d(in_channels=n_channel_cnn, out_channels=n_channel_cnn, kernel_size=kernel_size, stride=1, padding = (kernel_size-1)//2)
         self.pool2 = nn.MaxPool1d(kernel_size, stride=stride)
-        
+
         self.cnn3 = nn.Conv1d(in_channels=n_channel_cnn, out_channels=n_channel_cnn, kernel_size=kernel_size, stride=1, padding = (kernel_size-1)//2)
         self.pool3 = nn.MaxPool1d(kernel_size, stride=stride)
 
@@ -142,9 +144,9 @@ class SelfAttention(nn.Module):
 
         # output projection
         y = self.resid_drop(self.proj(y))
-        
+
         return y
-        
+
 
 class Block(nn.Module):
     def __init__(self, config):
@@ -172,7 +174,7 @@ class Block(nn.Module):
 
 
 class BERT(nn.Module):
-    
+
     def __init__(self, config):
         super().__init__()
         self.aembd = Embeddings(config)
@@ -183,10 +185,10 @@ class BERT(nn.Module):
         self.norm = nn.LayerNorm(config.n_embd)
         self.head = nn.Linear(config.n_embd, config.n_output, bias=True)
 
-    
+
     def get_features(self, idx):
-        
-        
+
+
         x = self.aembd(idx)
         x = self.acnn(x)
         x = self.blocks(x)
