@@ -6,7 +6,7 @@ from torch.utils.data.dataloader import DataLoader
 
 class TrainerConfig:
     # optimization parameters
-    max_epochs = 1000
+    max_epochs = 1
     learning_rate = 3e-4 #default: 1e-3
     betas = (0.9, 0.95) #defaul (0.9, 0.999)
     grad_norm_clip = 1.0
@@ -88,11 +88,18 @@ class Trainer:
             running_loss = 0.0
 
             for it , example in pbar:
+                print("example len: ",len(example))
+                print("example[0] len: ", len(example[0]))
+                print("example[0][0] len: ",len(example[0][0]))
+                print("example[0][0][0] len: ", len(example[0][0][0]))
+                print("example[1] len: ",len(example[1]))
+                print("example[1][0] len:",len(example[1][0]))
                 x = example[0].float()
                 x = x.to(self.device)
                 # x = example[0].float()
-
-                y = torch.tensor(example[1]).float()
+                #print("example[1]: ",example[1])
+                y = torch.tensor(example[1])
+                y = y.float()
                 y = y.to(self.device)
                # y = example[1]
 
@@ -102,14 +109,28 @@ class Trainer:
 
                 # forward the model
                 with torch.set_grad_enabled(True):
-                    #logits = model(x)
-                    logits = model(x)#Logits: output of the model
-                    #print('logits size: ',logits.size())
-                    length = logits.size()[1]
-                    logits = logits.flatten()
+                    #predictions = model(x)
+                    predictions = model(x)#Logits: output of the model
+                    length = predictions.size()[1]
+
+                    #predictions = predictions.flatten()
+                    predictions = predictions.squeeze()
+                    print('predictions size: ',predictions.size())
                     #print('length: ',length)
-                    y = y[int(len(y)/2 - length/2): int(len(y)/2 + length/2)]
-                    loss = loss_function(logits, y)#(input,output)
+                    print("y size: ",y.size())
+                    b, s = y.size()
+                    y = y[:, int(s/2 - length/2): int(s/2 + length/2)]
+                    print("y new shape: ",y.size())
+
+                    #loss_by_bp  = 0.5*torch.square(predictions - y)
+                    #print("shape loss: ",loss_by_bp.shape())
+                    #loss_by_pb = loss_by_bp.view(b, -1)
+                    #print("shape loss: ",loss_by_bp.shape())
+
+                    #loss = torch.mean(loss_by_bp)
+
+
+                    loss = loss_function(predictions, y)#(input,output)
                     losses.append(loss.item()) #return this and plot it a some point at the end
 
                     #loss = loss.mean() # collapse all losses if they are scattered on multiple gpus

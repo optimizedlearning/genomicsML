@@ -21,7 +21,7 @@ def bed_to_tensors(bed_file):
   '''creates tensors from bed file
   args:
     bed_file: bed file as pandas dataframe
-    
+
   returns:
     list of (tensor, scores) tuple or list of tensors,
     dependeing on whether the bed file is labeled
@@ -39,10 +39,10 @@ def get_seq_score(file):
   seq_score = []
   if DEBUG:
     print("Getting list of tuple (one-hot-encoded sequence, score tensor) from Labeled bed file")
-  list_one_hot_encoded_seq = get_seq_tensor(file) # gets list of one-hot-encoded sequences 
-  list_score_tensor = get_score(file) # gets list of scores (as tensors) 
+  list_one_hot_encoded_seq = get_seq_tensor(file) # gets list of one-hot-encoded sequences
+  list_score_tensor = get_score(file) # gets list of scores (as tensors)
   for i in range(len(file)):
-    tup = (list_one_hot_encoded_seq[i], list_score_tensor[i])
+    tup = (list_one_hot_encoded_seq[i], torch.tensor(list_score_tensor[i]))
     seq_score.append(tup)
     if DEBUG:
       print("Sequence", file['Name'][i], "corresponds to tensor:\n", list_one_hot_encoded_seq[i])
@@ -107,7 +107,7 @@ def get_seq_tensor(file):
   list_encoded_sequence = []
   for seq in list_sequences:
     one_hot = get_hot_encoded_seq(seq)
-    list_encoded_sequence.append(one_hot) 
+    list_encoded_sequence.append(one_hot)
     if DEBUG:
       print("Sequence", seq, "corresponds to:\n", one_hot)
   return list_encoded_sequence

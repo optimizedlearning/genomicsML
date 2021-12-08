@@ -14,11 +14,15 @@ import loader.classdataset as bed_dataset
 # Model part
 # Extract class
 
-bed_path = 'data/tiny_test_data1.bed'
+bed_path = 'data/small_test_data1.bed'
 
 
 bed_df = bed_loader.read_bed_file(bed_path)
 bed_list = bed_loader.bed_to_tensors(bed_df)
+print("bed list len: ", len(bed_list))
+print("bed list[0] len: ",len(bed_list[0]))
+print("bed list[0][0] len: ",len(bed_list[0][0]))
+print("bed list[0][1] len: ", len(bed_list[0][1]))
 train_dataset = bed_dataset.encodedDataset(bed_list)
 
 
@@ -53,7 +57,7 @@ Trainer = trainer.Trainer
 TrainerConfig = trainer.TrainerConfig
 
 # Creat instantiation
-tconf = TrainerConfig()
+tconf = TrainerConfig(batch_size=1)
 trainer = Trainer(model, train_dataset, tconf)
 
 # Train
