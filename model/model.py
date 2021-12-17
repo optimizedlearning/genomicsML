@@ -1,7 +1,3 @@
-"""
-I'm writing it line by line this time. Hmmm some are by batch
-"""
-
 import math
 import logging
 import sys
@@ -64,12 +60,12 @@ class Pre_Attention_CNN(nn.Module):
         super().__init__()
         n_channel_cnn = config.n_channel_cnn
         seq_len=config.seq_len
-        if seq_len<=1000:
+        if seq_len<=100:
             kernel_size=3
             stride=2
         else:
 
-            gap=seq_len/1000
+            gap=seq_len/100
             stride= int(gap**(1/4))+1
             kernel_size = stride+10
 
@@ -190,9 +186,13 @@ class BERT(nn.Module):
 
 
         x = self.aembd(idx)
+        print("before everything",x.size())
         x = self.acnn(x)
+        print("after cnn",x.size())
         x = self.blocks(x)
+        print("after attention",x.size())
         x = self.norm(x)
+        print("final",x.size())
         return x
     def forward(self, idx):
         features = self.get_features(idx)
