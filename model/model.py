@@ -23,13 +23,13 @@ class BERTConfig:
     resid_pdrop = 0.1
     attn_pdrop = 0.1
 
-    n_embd= 768
+    n_embd= 12 #768
     block_size =100000
     n_head = 12
     n_attention_layer = 12
     n_channel_cnn = 64
     n_intermediate = None
-    seq_len=100000
+    max_short_seq_len=1000
 
     def __init__(self, n_input_val, n_output, **kwargs):
 
@@ -38,39 +38,22 @@ class BERTConfig:
         for k,v in kwargs.items():
             setattr(self, k ,v)
 
-
-class Embeddings(nn.Module):
-    def __init__(self, config):
-        super().__init__()
-        self.pos_emb= nn.Parameter(torch.zeros(1, config.block_size, config.n_embd))
-        self.tok_emb= nn.Linear(config.n_input_val, config.n_embd)
-        self.drop = nn.Dropout(config.embd_pdrop)
-
-
-    def forward(self, tensor):
-        b, seq_len,n_input_val = tensor.size() # t must be sequence length  # I doubt b is the bs
-
-        position_embeddings = self.pos_emb[:,:seq_len,:]
-        tensor= self.tok_emb(tensor)
-        tensor = self.drop(tensor + position_embeddings)
-        return tensor
-
-class Pre_Attention_CNN(nn.Module):
+class Conv_Embedding(nn.Module):
     def __init__(self, config):
         super().__init__()
         n_channel_cnn = config.n_channel_cnn
         seq_len=config.seq_len
-        if seq_len<=100:
+        if seq_len<=1000:
             kernel_size=3
             stride=2
         else:
 
-            gap=seq_len/100
+            gap=seq_len/1000
             stride= int(gap**(1/4))+1
             kernel_size = stride+10
 
 
-        self.cnn1 = nn.Conv1d(in_channels=config.n_embd, out_channels=n_channel_cnn, kernel_size=kernel_size, stride=1, padding = (kernel_size-1)//2)
+        self.cnn1 = nn.Conv1d(in_channels=config.n_input_val, out_channels=n_channel_cnn, kernel_size=kernel_size, stride=1, padding = (kernel_size-1)//2)
         self.pool1 = nn.MaxPool1d(kernel_size, stride=stride)
 
         self.cnn2 = nn.Conv1d(in_channels=n_channel_cnn, out_channels=n_channel_cnn, kernel_size=kernel_size, stride=1, padding = (kernel_size-1)//2)
@@ -99,10 +82,25 @@ class Pre_Attention_CNN(nn.Module):
         x = self.cnn4(x)
         x = F.relu(x)
         x = self.pool4(x)
+        print("x.size()", x.size())
 
-        return x.transpose(1, 2)
+        return x.transpose(1, 2)# x.size[2] is useful
 
 
+class Postion_Embeddings(nn.Module):
+    def __init__(self, config):
+        super().__init__()
+        self.pos_emb= nn.Parameter(torch.zeros(1, config.max_short_seq_len, config.n_embd))
+        #self.tok_emb= nn.Linear(config.n_input_val, config.n_embd)
+        self.drop = nn.Dropout(config.embd_pdrop)
+
+    def forward(self, tensor):
+        b, seq_len,n_input_val = tensor.size() # t must be sequence length  # I doubt b is the bs
+
+        position_embeddings = self.pos_emb[:,:seq_len,:]
+        #tensor= self.tok_emb(tensor)
+        tensor = self.drop(tensor + position_embeddings)
+        return tensor
 
 class SelfAttention(nn.Module):
     def __init__(self, config):
@@ -173,8 +171,8 @@ class BERT(nn.Module):
 
     def __init__(self, config):
         super().__init__()
-        self.aembd = Embeddings(config)
-        self.acnn = Pre_Attention_CNN(config)
+        self.acnn = Conv_Embedding(config)
+        self.aembd = Postion_Embeddings(config)
         self.ablock = Block(config)
         self.blocks = nn.Sequential(*[Block(config)
                       for _ in range(config.n_attention_layer)])
@@ -183,18 +181,19 @@ class BERT(nn.Module):
 
 
     def get_features(self, idx):
-
-
-        x = self.aembd(idx)
-        print("before everything",x.size())
-        x = self.acnn(x)
-        print("after cnn",x.size())
+        
+        #print("before everything",idx.size())
+        x = self.acnn(idx)
+        #print("after cnn",x.size())
+        x = self.aembd(x)
+        #print("after embd",x.size())
         x = self.blocks(x)
-        print("after attention",x.size())
+        #print("after attention",x.size())
         x = self.norm(x)
-        print("final",x.size())
+        #print("after norm",x.size())
         return x
     def forward(self, idx):
         features = self.get_features(idx)
         output = self.head(features)
+        #print("final", output.size())
         return output
