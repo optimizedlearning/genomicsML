@@ -195,5 +195,8 @@ class BERT(nn.Module):
     def forward(self, idx):
         features = self.get_features(idx)
         output = self.head(features)
-        #print("final", output.size())
+        
+        print("\tIn Model: input size", idx.size(),
+              "output size", output.size())
+
         return output
