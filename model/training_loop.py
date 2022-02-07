@@ -3,6 +3,11 @@ import torch
 from tqdm import tqdm
 import torch.optim as optim
 from torch.utils.data.dataloader import DataLoader
+from torch.utils.tensorboard import SummaryWriter
+
+
+
+
 
 class TrainerConfig:
     # optimization parameters
@@ -12,7 +17,7 @@ class TrainerConfig:
     grad_norm_clip = 1.0
     optimizer = 'adamw'
     weight_decay = 0.1 # only applied on matmul weights
-
+    logdir = './runs' #DO WE NEED THIS? directory you will create data to visualize
 
 
 #For DATALOADER
@@ -83,6 +88,8 @@ class Trainer:
             loader = DataLoader(data, batch_size=config.batch_size, num_workers=config.num_workers)
 
             losses = []
+            #TENSORBOARD
+            writer = SummaryWriter(config.logdir)
             #Assuming progress bar is always TRUE
             pbar = tqdm(enumerate(loader), total=len(loader))
             running_loss = 0.0
@@ -148,6 +155,9 @@ class Trainer:
                     optimizer.step()  #update the parameters
 
                     lr = config.learning_rate
+
+                    writer.add_scalar('Loss', loss, it)
+                    writer.add_scalar('lr',lr, it)
 
                     #Returns the looses
                     running_loss += (loss.item() - running_loss)/min(it+1.0, 1000.0)
