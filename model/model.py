@@ -30,11 +30,13 @@ class BERTConfig:
     n_channel_cnn = 64
     n_intermediate = None
     max_short_seq_len=1000
+    seq_len=100000
 
-    def __init__(self, n_input_val, n_output, **kwargs):
+    def __init__(self, n_input_val, n_output, seq_len,**kwargs):
 
         self.n_input_val = n_input_val
         self.n_output = n_output
+        self.seq_len=seq_len
         for k,v in kwargs.items():
             setattr(self, k ,v)
 
@@ -66,25 +68,30 @@ class Conv_Embedding(nn.Module):
         self.pool4 = nn.MaxPool1d(kernel_size, stride=stride)
 
     def forward(self, x):
-        x = x.transpose(1, 2)
+        #print("in model x size ", x.size())
+        #x = x.transpose(1, 2)
+        #batch_size,seq_len=x.size()
+        #print("after trasnpose", x.size())
+        #print("x.view(2,1,50",x.view(batch_size,1,seq_len).size())
+        #x = self.cnn1(x.view(batch_size,1,seq_len))
         x = self.cnn1(x)
         x = F.relu(x)
         x = self.pool1(x)
-
+        #print("pool1", x.size())
         x = self.cnn2(x)
         x = F.relu(x)
         x = self.pool2(x)
-
+        #print("pool2", x.size())
         x = self.cnn3(x)
         x = F.relu(x)
         x = self.pool3(x)
-
+        #print("pool3", x.size())
         x = self.cnn4(x)
         x = F.relu(x)
         x = self.pool4(x)
-        print("x.size()", x.size())
-
-        return x.transpose(1, 2)# x.size[2] is useful
+        #print("pool4", x.size())
+        x = x.transpose(1, 2)
+        return x # x.size[2] is useful
 
 
 class Postion_Embeddings(nn.Module):
@@ -178,6 +185,8 @@ class BERT(nn.Module):
                       for _ in range(config.n_attention_layer)])
         self.norm = nn.LayerNorm(config.n_embd)
         self.head = nn.Linear(config.n_embd, config.n_output, bias=True)
+        self.seq_len=config.seq_len
+        
 
 
     def get_features(self, idx):
@@ -195,8 +204,10 @@ class BERT(nn.Module):
     def forward(self, idx):
         features = self.get_features(idx)
         output = self.head(features)
+        b, len,_= output.size()
+        head2=nn.Linear(len, self.seq_len, bias=True)
+        output = head2(output.view(b,len))
         
-        print("\tIn Model: input size", idx.size(),
-              "output size", output.size())
+        print("\tIn Model: input size", idx.size(),"output size", output.size())
 
         return output
