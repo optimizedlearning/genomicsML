@@ -44,6 +44,7 @@ class Trainer:
             self.device = torch.cuda.current_device()
             self.model = torch.nn.DataParallel(self.model).to(self.device)
 
+        self.reg_or_classify = 'classify'
 
 
     def train(self):
@@ -80,7 +81,14 @@ class Trainer:
         Input: any number of dimensions.
         Target: same shape as the input.
         """
-        loss_function = torch.nn.MSELoss()
+        #loss_function = torch.nn.MSELoss()
+        
+        if self.reg_or_classify=='classify':
+            loss_function= torch.nn.CrossEntropyLoss()
+        else :
+            loss_function= torch.nn.MSELoss()
+        
+        
         print("before run epoch")
         def run_epoch():
             model.train
@@ -165,5 +173,8 @@ class Trainer:
 
         for epoch in range(config.max_epochs):
             run_epoch()
+
+        torch.save(model, 'trained_model/test_model_20line.model')
+
 
 
