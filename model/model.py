@@ -32,6 +32,8 @@ class BERTConfig:
     max_short_seq_len=1000
     seq_len=100000
 
+
+
     def __init__(self, n_input_val, n_output, seq_len,**kwargs):
 
         self.n_input_val = n_input_val
@@ -184,10 +186,12 @@ class BERT(nn.Module):
         self.blocks = nn.Sequential(*[Block(config)
                       for _ in range(config.n_attention_layer)])
         self.norm = nn.LayerNorm(config.n_embd)
-        self.head = nn.Linear(config.n_embd, config.n_output, bias=True)
-        self.seq_len=config.seq_len
-        
+        self.head1 = nn.Linear(config.n_embd, config.n_output, bias=True)
+        self.head2 = nn.Linear(config.n_embd, 4, bias=True)
 
+        self.change_dimension1 = nn.Linear(config.n_output, 500, bias=True)
+
+        self.seq_len=config.seq_len
 
     def get_features(self, idx):
         
@@ -203,11 +207,25 @@ class BERT(nn.Module):
         return x
     def forward(self, idx):
         features = self.get_features(idx)
-        output = self.head(features)
-        b, len,_= output.size()
-        head2=nn.Linear(len, self.seq_len, bias=True)
-        output = head2(output.view(b,len))
+        #output = self.head(features)
+        b, seq_len, h= features.size()
         
-        print("\tIn Model: input size", idx.size(),"output size", output.size())
+        change_dimension = self.head2(features)
+
+        output = nn.Linear(seq_len, 100000, bias=True)(change_dimension.view(b,4, seq_len))
+        #print("output Size", output.size())
+        #output = head2(output.view(b,len))
+        
+        #print("\tIn Model: input size", idx.size(),"output size", output.size())
 
         return output
+
+
+    def get_save_dict(self, config_key=CONFIG_KEY_DEFAULT, state_dict_key=STATE_DICT_KEY_DEFAULT):
+        return {
+            config_key: self.config,
+            state_dict_key: self.state_dict()
+        }
+
+    def save_to_checkpoint(self, checkpoint_path, config_key=CONFIG_KEY_DEFAULT, state_dict_key=STATE_DICT_KEY_DEFAULT):
+        torch.save(self.get_save_dict(config_key, state_dict_key), checkpoint_path)
