@@ -40,6 +40,7 @@ class Trainer:
 
         self.device = 'cpu'# if no GPU then it is cpu 
         if torch.cuda.is_available():
+<<<<<<< HEAD
             print("Let's use", torch.cuda.device_count(), "GPUs!")
             self.device = torch.cuda.current_device() # if there is GPU then use GPU 
             self.model = torch.nn.DataParallel(self.model).to(self.device) 
@@ -48,18 +49,57 @@ class Trainer:
             # 2. self.model.to(device)
         
         
+=======
+            self.device = torch.cuda.current_device()
+            self.model = torch.nn.DataParallel(self.model).to(self.device)
+
+        self.reg_or_classify = 'classify'
+
+>>>>>>> 6e927ffcf3bc7df335a2d16fa86797a6b9d45d55
 
     def train(self):
         model, config = self.model, self.config
 
         optimizer = optim.AdamW(model.parameters(), lr=config.learning_rate, betas=config.betas)
 
+<<<<<<< HEAD
+=======
+        #no_decay = ["bias", "LayerNorm.weight"]
+        #raw_model = model.module
+        #optimizer = raw_model.configure_optimizers(config)
+
+        #params_decay = [p for n, p in model.named_parameters() if not any(nd in n for nd in no_decay)]
+        #params_nodecay = [p for n, p in model.named_parameters() if any(nd in n for nd in no_decay)]
+        #optim_groups = [
+        #    {"params": params_decay, "weight_decay": config.weight_decay},
+        #    {"params": params_nodecay, "weight_decay": 0.0},
+        #    ]
+        #if config.optimizer == 'adamw':
+        #    optimizer = optim.AdamW(optim_groups, lr=config.learning_rate, betas=config.betas)
+
+
+        """
+        Mean Squared Error Loss:
+            1. Difference between model's prediction and ground truth
+            2. Square it
+            3. Take the average
+        Input: any number of dimensions.
+        Target: same shape as the input.
+        """
+        #loss_function = torch.nn.MSELoss()
+        
+>>>>>>> 6e927ffcf3bc7df335a2d16fa86797a6b9d45d55
         if self.reg_or_classify=='classify':
             loss_function= torch.nn.CrossEntropyLoss()
         else :
             loss_function= torch.nn.MSELoss()
         
+<<<<<<< HEAD
 
+=======
+        
+        print("before run epoch")
+>>>>>>> 6e927ffcf3bc7df335a2d16fa86797a6b9d45d55
         def run_epoch():
             model.train
             data = self.train_dataset
@@ -151,7 +191,15 @@ class Trainer:
 
         for epoch in range(config.max_epochs):
             run_epoch()
+<<<<<<< HEAD
             
         
         # Eventually, final model 
         torch.save(model, 'trained_model/test_model_20line.model')
+=======
+
+        torch.save(model, 'trained_model/test_model_20line.model')
+
+
+
+>>>>>>> 6e927ffcf3bc7df335a2d16fa86797a6b9d45d55
