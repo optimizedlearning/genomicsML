@@ -40,7 +40,6 @@ class Trainer:
 
         self.device = 'cpu'# if no GPU then it is cpu 
         if torch.cuda.is_available():
-<<<<<<< HEAD
             print("Let's use", torch.cuda.device_count(), "GPUs!")
             self.device = torch.cuda.current_device() # if there is GPU then use GPU 
             self.model = torch.nn.DataParallel(self.model).to(self.device) 
@@ -49,21 +48,17 @@ class Trainer:
             # 2. self.model.to(device)
         
         
-=======
             self.device = torch.cuda.current_device()
             self.model = torch.nn.DataParallel(self.model).to(self.device)
 
         self.reg_or_classify = 'classify'
 
->>>>>>> 6e927ffcf3bc7df335a2d16fa86797a6b9d45d55
 
     def train(self):
         model, config = self.model, self.config
 
         optimizer = optim.AdamW(model.parameters(), lr=config.learning_rate, betas=config.betas)
 
-<<<<<<< HEAD
-=======
         #no_decay = ["bias", "LayerNorm.weight"]
         #raw_model = model.module
         #optimizer = raw_model.configure_optimizers(config)
@@ -88,18 +83,14 @@ class Trainer:
         """
         #loss_function = torch.nn.MSELoss()
         
->>>>>>> 6e927ffcf3bc7df335a2d16fa86797a6b9d45d55
         if self.reg_or_classify=='classify':
             loss_function= torch.nn.CrossEntropyLoss()
         else :
             loss_function= torch.nn.MSELoss()
         
-<<<<<<< HEAD
 
-=======
         
         print("before run epoch")
->>>>>>> 6e927ffcf3bc7df335a2d16fa86797a6b9d45d55
         def run_epoch():
             model.train
             data = self.train_dataset
@@ -152,8 +143,15 @@ class Trainer:
                     loss = loss_function(predictions, y.view(b, s))#(input,output)
                     
                     losses.append(loss.item()) #return this and plot it a some point at the end
+                    print('Prediction Size', predictions.size())
+                    print('y Size', y.size())
 
-                    
+                    #Accuracy 
+                    total = torch.sum(y.view(-1) != -100)
+                    print(total.size())
+                    #predictions = model(x)
+                    correct = (predictions).sum()
+                    accuracy = correct/ (total+0.0000001)
                     #Backprop and update the parameters
                     #Zero all of the gradients for the variables it will update
                     optimizer.zero_grad() #Should this be like this or model.zero_grad()
@@ -182,6 +180,7 @@ class Trainer:
                     writer.add_scalar('Loss', loss, it)
                     writer.add_scalar('Learning Rate',lr, it)
                     writer.add_scalar('Iteration/second', 1.0/delta_time, it)
+                    writer.add_scalar('Accuracy', accuracy, it)
                     #writer.add_scalar('Total#ofExamples', total, it)
 
 
@@ -191,15 +190,7 @@ class Trainer:
 
         for epoch in range(config.max_epochs):
             run_epoch()
-<<<<<<< HEAD
             
         
         # Eventually, final model 
         torch.save(model, 'trained_model/test_model_20line.model')
-=======
-
-        torch.save(model, 'trained_model/test_model_20line.model')
-
-
-
->>>>>>> 6e927ffcf3bc7df335a2d16fa86797a6b9d45d55
