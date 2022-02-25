@@ -186,12 +186,16 @@ class BERT(nn.Module):
         self.blocks = nn.Sequential(*[Block(config)
                       for _ in range(config.n_attention_layer)])
         self.norm = nn.LayerNorm(config.n_embd)
-        self.head1 = nn.Linear(config.n_embd, config.n_output, bias=True)
-        self.head2 = nn.Linear(config.n_embd, 4, bias=True)
+        self.head1 = nn.Linear(config.n_embd, 1, bias=True)
+        self.head2 = nn.Linear(386, 4, bias=True)
+        self.head3 = nn.Linear(1, 100000, bias=True)
+        #self.head4 = nn.Linear(384, 4, bias=True)
+        self.seq_len=config.seq_len
 
+        #self.head3 = nn.Linear(self.seq_len, 100000, bias=True)
         self.change_dimension1 = nn.Linear(config.n_output, 500, bias=True)
 
-        self.seq_len=config.seq_len
+        
 
     def get_features(self, idx):
         
@@ -207,18 +211,23 @@ class BERT(nn.Module):
         return x
     def forward(self, idx):
         features = self.get_features(idx)
-        #output = self.head(features)
+        #print("features shape", features.size())
         b, seq_len, h= features.size()
         
-        change_dimension = self.head2(features)
+        output1 = self.head1(features)
+        #print("output1 shape", output1.size())
+        
+        b, small_seq_len, h = output1.size()
+        output2 = self.head2(output1.view(b, small_seq_len))
+        #print("output2 shape", output2.size())
 
-        output = nn.Linear(seq_len, 100000, bias=True)(change_dimension.view(b,4, seq_len))
-        #print("output Size", output.size())
-        #output = head2(output.view(b,len))
+        output2_1, output2_2 = output2.size()
+        output3 = self.head3(output2.view(output2_1, output2_2 ,1))
+        #print("output3 shape", output3.size())
         
         #print("\tIn Model: input size", idx.size(),"output size", output.size())
 
-        return output
+        return output3
 
 
     def get_save_dict(self, config_key=CONFIG_KEY_DEFAULT, state_dict_key=STATE_DICT_KEY_DEFAULT):
