@@ -7,6 +7,7 @@ import torch
 import torch.nn as nn
 from torch.nn import functional as F
 
+
 # What is this?
 logger = logging.getLogger(__name__)
 
@@ -23,13 +24,13 @@ class BERTConfig:
     resid_pdrop = 0.1
     attn_pdrop = 0.1
 
-    n_embd= 12 #768
+    n_embd= 8 #768
     block_size =100000
-    n_head = 12
+    n_head = 8
     n_attention_layer = 12
     n_channel_cnn = 64
     n_intermediate = None
-    max_short_seq_len=1000
+    max_short_seq_len=1250
     seq_len=100000
 
 
@@ -50,45 +51,47 @@ class Conv_Embedding(nn.Module):
         if seq_len<=1000:
             kernel_size=3
             stride=2
+        
         else:
 
             gap=seq_len/1000
             stride= int(gap**(1/4))+1
-            kernel_size = stride+10
+            print("stride", stride)
+            kernel_size = stride+10+1
+            print("kernel_size", kernel_size)
 
+        self.cnn1 = nn.Conv1d(in_channels=config.n_input_val, out_channels=n_channel_cnn, kernel_size=kernel_size, stride=1, padding = int((kernel_size-1)/2))
+        self.pool1 = nn.MaxPool1d(kernel_size, stride=stride, padding = (kernel_size-1)//2)
 
-        self.cnn1 = nn.Conv1d(in_channels=config.n_input_val, out_channels=n_channel_cnn, kernel_size=kernel_size, stride=1, padding = (kernel_size-1)//2)
-        self.pool1 = nn.MaxPool1d(kernel_size, stride=stride)
+        self.cnn2 = nn.Conv1d(in_channels=n_channel_cnn, out_channels=n_channel_cnn, kernel_size=kernel_size, stride=1, padding = int((kernel_size-1)/2))
+        self.pool2 = nn.MaxPool1d(kernel_size, stride=stride, padding = (kernel_size-1)//2)
 
-        self.cnn2 = nn.Conv1d(in_channels=n_channel_cnn, out_channels=n_channel_cnn, kernel_size=kernel_size, stride=1, padding = (kernel_size-1)//2)
-        self.pool2 = nn.MaxPool1d(kernel_size, stride=stride)
+        self.cnn3 = nn.Conv1d(in_channels=n_channel_cnn, out_channels=n_channel_cnn, kernel_size=kernel_size, stride=1, padding = int((kernel_size-1)/2))
+        self.pool3 = nn.MaxPool1d(kernel_size, stride=5, padding = (kernel_size-1)//2)
 
-        self.cnn3 = nn.Conv1d(in_channels=n_channel_cnn, out_channels=n_channel_cnn, kernel_size=kernel_size, stride=1, padding = (kernel_size-1)//2)
-        self.pool3 = nn.MaxPool1d(kernel_size, stride=stride)
-
-        self.cnn4 = nn.Conv1d(in_channels=n_channel_cnn, out_channels=config.n_embd, kernel_size=kernel_size, stride=1, padding = (kernel_size-1)//2)
-        self.pool4 = nn.MaxPool1d(kernel_size, stride=stride)
+        self.cnn4 = nn.Conv1d(in_channels=n_channel_cnn, out_channels=config.n_embd, kernel_size=kernel_size, stride=1, padding = int((kernel_size-1)/2))
+        self.pool4 = nn.MaxPool1d(8, stride=5, padding = (8-1)//2)
 
     def forward(self, x):
-        #print("in model x size ", x.size())
-        #x = x.transpose(1, 2)
-        #batch_size,seq_len=x.size()
-        #print("after trasnpose", x.size())
-        #print("x.view(2,1,50",x.view(batch_size,1,seq_len).size())
-        #x = self.cnn1(x.view(batch_size,1,seq_len))
+        
+        #print("before cnn1", x.size())
         x = self.cnn1(x)
+        #print("cnn1", x.size())
         x = F.relu(x)
         x = self.pool1(x)
         #print("pool1", x.size())
         x = self.cnn2(x)
+        #print("cnn2", x.size())
         x = F.relu(x)
         x = self.pool2(x)
         #print("pool2", x.size())
         x = self.cnn3(x)
+        #print("cnn3", x.size())
         x = F.relu(x)
         x = self.pool3(x)
         #print("pool3", x.size())
         x = self.cnn4(x)
+        #print("cnn4", x.size())
         x = F.relu(x)
         x = self.pool4(x)
         #print("pool4", x.size())
@@ -186,17 +189,11 @@ class BERT(nn.Module):
         self.blocks = nn.Sequential(*[Block(config)
                       for _ in range(config.n_attention_layer)])
         self.norm = nn.LayerNorm(config.n_embd)
-        self.head1 = nn.Linear(config.n_embd, 1, bias=True)
-        self.head2 = nn.Linear(386, 4, bias=True)
-        self.head3 = nn.Linear(1, 100000, bias=True)
-        #self.head4 = nn.Linear(384, 4, bias=True)
+
         self.seq_len=config.seq_len
 
-        #self.head3 = nn.Linear(self.seq_len, 100000, bias=True)
-        self.change_dimension1 = nn.Linear(config.n_output, 500, bias=True)
-
+        self.expand_layer = nn.Linear(config.n_embd, 4*400, bias=True)
         
-
     def get_features(self, idx):
         
         #print("before everything",idx.size())
@@ -212,22 +209,13 @@ class BERT(nn.Module):
     def forward(self, idx):
         features = self.get_features(idx)
         #print("features shape", features.size())
-        b, seq_len, h= features.size()
         
-        output1 = self.head1(features)
-        #print("output1 shape", output1.size())
+        expand = self.expand_layer(features)
+        b, small_seq_len, w = expand.size()
+        unroll = expand.view(b,100000,4)
+        #print("output", unroll.size())
         
-        b, small_seq_len, h = output1.size()
-        output2 = self.head2(output1.view(b, small_seq_len))
-        #print("output2 shape", output2.size())
-
-        output2_1, output2_2 = output2.size()
-        output3 = self.head3(output2.view(output2_1, output2_2 ,1))
-        #print("output3 shape", output3.size())
-        
-        #print("\tIn Model: input size", idx.size(),"output size", output.size())
-
-        return output3
+        return unroll
 
 
     def get_save_dict(self, config_key=CONFIG_KEY_DEFAULT, state_dict_key=STATE_DICT_KEY_DEFAULT):
