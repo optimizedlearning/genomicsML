@@ -64,13 +64,13 @@ class Conv_Embedding(nn.Module):
         self.pool1 = nn.MaxPool1d(kernel_size, stride=stride, padding = (kernel_size-1)//2)
 
         self.cnn2 = nn.Conv1d(in_channels=n_channel_cnn, out_channels=n_channel_cnn, kernel_size=kernel_size, stride=1, padding = int((kernel_size-1)/2))
-        self.pool2 = nn.MaxPool1d(kernel_size, stride=stride, padding = (kernel_size-1)//2)
+        self.pool2 = nn.MaxPool1d(kernel_size, stride=5, padding = (kernel_size-1)//2)
 
         self.cnn3 = nn.Conv1d(in_channels=n_channel_cnn, out_channels=n_channel_cnn, kernel_size=kernel_size, stride=1, padding = int((kernel_size-1)/2))
         self.pool3 = nn.MaxPool1d(kernel_size, stride=5, padding = (kernel_size-1)//2)
 
         self.cnn4 = nn.Conv1d(in_channels=n_channel_cnn, out_channels=config.n_embd, kernel_size=kernel_size, stride=1, padding = int((kernel_size-1)/2))
-        self.pool4 = nn.MaxPool1d(8, stride=5, padding = (8-1)//2)
+        #self.pool4 = nn.MaxPool1d(8, stride=5, padding = (8-1)//2)
 
     def forward(self, x):
         
@@ -93,7 +93,7 @@ class Conv_Embedding(nn.Module):
         x = self.cnn4(x)
         #print("cnn4", x.size())
         x = F.relu(x)
-        x = self.pool4(x)
+        #x = self.pool4(x)
         #print("pool4", x.size())
         x = x.transpose(1, 2)
         return x # x.size[2] is useful
@@ -192,7 +192,7 @@ class BERT(nn.Module):
 
         self.seq_len=config.seq_len
 
-        self.expand_layer = nn.Linear(config.n_embd, 4*400, bias=True)
+        self.expand_layer = nn.Linear(config.n_embd, 4*100, bias=True)
         
     def get_features(self, idx):
         
@@ -215,7 +215,7 @@ class BERT(nn.Module):
         unroll = expand.view(b,100000,4)
         #print("output", unroll.size())
         
-        return unroll
+        return unroll.transpose(1, 2)
 
 
     def get_save_dict(self, config_key=CONFIG_KEY_DEFAULT, state_dict_key=STATE_DICT_KEY_DEFAULT):
