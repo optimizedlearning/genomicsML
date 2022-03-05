@@ -215,7 +215,7 @@ class BERT(nn.Module):
         unroll = expand.view(b,100000,4)
         #print("output", unroll.size())
         
-        return unroll.transpose(1, 2)
+        return unroll#.transpose(1, 2)
 
 
     def get_save_dict(self, config_key=CONFIG_KEY_DEFAULT, state_dict_key=STATE_DICT_KEY_DEFAULT):
