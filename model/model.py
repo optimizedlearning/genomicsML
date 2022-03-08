@@ -24,11 +24,11 @@ class BERTConfig:
     resid_pdrop = 0.1
     attn_pdrop = 0.1
 
-    n_embd= 8 #768
+    n_embd= 256#512#1024#512#256#128#64 #768
     block_size =100000
     n_head = 8
-    n_attention_layer = 12
-    n_channel_cnn = 64
+    n_attention_layer = 7#8#12
+    n_channel_cnn = 32
     n_intermediate = None
     max_short_seq_len=1250
     seq_len=100000
@@ -56,9 +56,9 @@ class Conv_Embedding(nn.Module):
 
             gap=seq_len/1000
             stride= int(gap**(1/4))+1
-            print("stride", stride)
+            #print("stride", stride)
             kernel_size = stride+10+1
-            print("kernel_size", kernel_size)
+            #print("kernel_size", kernel_size)
 
         self.cnn1 = nn.Conv1d(in_channels=config.n_input_val, out_channels=n_channel_cnn, kernel_size=kernel_size, stride=1, padding = int((kernel_size-1)/2))
         self.pool1 = nn.MaxPool1d(kernel_size, stride=stride, padding = (kernel_size-1)//2)
@@ -131,14 +131,13 @@ class SelfAttention(nn.Module):
 
     def forward(self, x,):
         B, T, C = x.size()
-
+        #print("B,T,C", B, T, C)
         # calculate query, key, values for all heads in batch and move head forward to be the batch dim
         k = self.key(x).view(B, T, self.n_head, C //
                              self.n_head).transpose(1, 2)  # (B, nh, T, hs)
         q = self.query(x).view(B, T, self.n_head, C //
                                self.n_head).transpose(1, 2)  # (B, nh, T, hs)
-        v = self.value(x).view(B, T, self.n_head, C //
-                               self.n_head).transpose(1, 2)  # (B, nh, T, hs)
+        v = self.value(x).view(B, T, self.n_head, C // self.n_head).transpose(1, 2)  # (B, nh, T, hs)
 
         # bi-directional self-attention; Self-attend: (B, nh, T, hs) x (B, nh, hs, T) -> (B, nh, T, T)
         att = (q @ k.transpose(-2, -1)) * (1.0 / math.sqrt(k.size(-1)))
@@ -146,6 +145,8 @@ class SelfAttention(nn.Module):
         att = self.attn_drop(att)
         y = att @ v  # (B, nh, T, T) x (B, nh, T, hs) -> (B, nh, T, hs)
         # re-assemble all head outputs side by side
+        #y = att
+ 
         y = y.transpose(1, 2).contiguous().view(B, T, C)
 
         # output projection
@@ -166,9 +167,9 @@ class Block(nn.Module):
             n_intermediate = 4 *config.n_embd
 
         self.mlp = nn.Sequential(
-            nn.Linear(config.n_embd, n_intermediate),
+            #nn.Linear(config.n_embd, n_intermediate),
             nn.GELU(),
-            nn.Linear(n_intermediate, config.n_embd),
+            #nn.Linear(n_intermediate, config.n_embd),
             nn.Dropout(config.resid_pdrop),
         )
 
