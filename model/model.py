@@ -1,7 +1,7 @@
 import math
 import logging
 import sys
-sys.path.append('path_to_venv/lib/python3.8/site-packages')
+#sys.path.append('path_to_venv/lib/python3.8/site-packages')
 
 import torch
 import torch.nn as nn
@@ -24,13 +24,13 @@ class BERTConfig:
     resid_pdrop = 0.1
     attn_pdrop = 0.1
 
-    n_embd= 256#512#1024#512#256#128#64 #768
+    n_embd= 1024#1024#512#256#128#64 #768
     block_size =100000
     n_head = 8
-    n_attention_layer = 7#8#12
-    n_channel_cnn = 32
+    n_attention_layer = 6#7#8#12
+    n_channel_cnn = 64
     n_intermediate = None
-    max_short_seq_len=1250
+    max_short_seq_len=2000
     seq_len=100000
 
 
@@ -46,7 +46,7 @@ class BERTConfig:
 class Conv_Embedding(nn.Module):
     def __init__(self, config):
         super().__init__()
-        n_channel_cnn = config.n_channel_cnn
+        n_channel_cnn = 64#config.n_channel_cnn
         seq_len=config.seq_len
         if seq_len<=1000:
             kernel_size=3
@@ -60,42 +60,46 @@ class Conv_Embedding(nn.Module):
             kernel_size = stride+10+1
             #print("kernel_size", kernel_size)
 
-        self.cnn1 = nn.Conv1d(in_channels=config.n_input_val, out_channels=n_channel_cnn, kernel_size=kernel_size, stride=1, padding = int((kernel_size-1)/2))
-        self.pool1 = nn.MaxPool1d(kernel_size, stride=stride, padding = (kernel_size-1)//2)
+        kernel_size = 10
+        stride = 5
+        self.cnn1 = nn.Conv1d(in_channels=config.n_input_val, out_channels=n_channel_cnn, kernel_size=8, stride=4, padding = 3)#int((kernel_size-1)/2))
+        #self.pool1 = nn.MaxPool1d(kernel_size, stride=stride, padding = (kernel_size-1)//2)
 
-        self.cnn2 = nn.Conv1d(in_channels=n_channel_cnn, out_channels=n_channel_cnn, kernel_size=kernel_size, stride=1, padding = int((kernel_size-1)/2))
-        self.pool2 = nn.MaxPool1d(kernel_size, stride=5, padding = (kernel_size-1)//2)
+        self.cnn2 = nn.Conv1d(in_channels=n_channel_cnn, out_channels=256, kernel_size=kernel_size, stride=stride, padding = 4)#int((kernel_size-1)/2))
+        #self.pool2 = nn.MaxPool1d(kernel_size, stride=5, padding = (kernel_size-1)//2)
 
-        self.cnn3 = nn.Conv1d(in_channels=n_channel_cnn, out_channels=n_channel_cnn, kernel_size=kernel_size, stride=1, padding = int((kernel_size-1)/2))
-        self.pool3 = nn.MaxPool1d(kernel_size, stride=5, padding = (kernel_size-1)//2)
+        self.cnn3 = nn.Conv1d(in_channels=256, out_channels=config.n_embd, kernel_size=kernel_size, stride=stride, padding = 4)#int((kernel_size-1)/2))
+        #self.pool3 = nn.MaxPool1d(kernel_size, stride=5, padding = (kernel_size-1)//2)
 
-        self.cnn4 = nn.Conv1d(in_channels=n_channel_cnn, out_channels=config.n_embd, kernel_size=kernel_size, stride=1, padding = int((kernel_size-1)/2))
+        #self.cnn4 = nn.Conv1d(in_channels=64, out_channels=config.n_embd, kernel_size=kernel_size, stride=stride, padding = 4)#int((kernel_size-1)/2))
+        #self.cnn4 = nn.Conv1d(in_channels=n_channel_cnn, out_channels=config.n_embd, kernel_size=kernel_size, stride=1, padding = int((kernel_size-1)/2))
         #self.pool4 = nn.MaxPool1d(8, stride=5, padding = (8-1)//2)
 
     def forward(self, x):
         
-        #print("before cnn1", x.size())
+        ##print("before cnn1", x.size())
         x = self.cnn1(x)
-        #print("cnn1", x.size())
+        ##print("cnn1", x.size())
         x = F.relu(x)
-        x = self.pool1(x)
+        #x = self.pool1(x)
         #print("pool1", x.size())
         x = self.cnn2(x)
-        #print("cnn2", x.size())
+        ##print("cnn2", x.size())
         x = F.relu(x)
-        x = self.pool2(x)
+        #x = self.pool2(x)
         #print("pool2", x.size())
         x = self.cnn3(x)
-        #print("cnn3", x.size())
+        ##print("cnn3", x.size())
         x = F.relu(x)
-        x = self.pool3(x)
+        #x = self.pool3(x)
         #print("pool3", x.size())
-        x = self.cnn4(x)
-        #print("cnn4", x.size())
-        x = F.relu(x)
+        #x = self.cnn4(x)
+        ##print("cnn4", x.size())
+        #x = F.relu(x)
         #x = self.pool4(x)
         #print("pool4", x.size())
         x = x.transpose(1, 2)
+        #print("transpose", x.size())
         return x # x.size[2] is useful
 
 
@@ -108,10 +112,11 @@ class Postion_Embeddings(nn.Module):
 
     def forward(self, tensor):
         b, seq_len,n_input_val = tensor.size() # t must be sequence length  # I doubt b is the bs
-
+        
         position_embeddings = self.pos_emb[:,:seq_len,:]
         #tensor= self.tok_emb(tensor)
         tensor = self.drop(tensor + position_embeddings)
+        
         return tensor
 
 class SelfAttention(nn.Module):
@@ -175,8 +180,11 @@ class Block(nn.Module):
 
     def forward(self, x):
         # Not using residual at all
+        #print("before each self attention ", x.size())
         x = x + self.attn(self.ln1(x))
+        #print("after each self attention ")
         x = x + self.mlp(self.ln2(x))
+        #print("after each attention mlp")
         return x
 
 
@@ -197,26 +205,27 @@ class BERT(nn.Module):
         
     def get_features(self, idx):
         
-        #print("before everything",idx.size())
+        #print("####before everything",idx.size())
         x = self.acnn(idx)
-        #print("after cnn",x.size())
+        #print("####after cnn",x.size())
         x = self.aembd(x)
-        #print("after embd",x.size())
+        #print("####after embd",x.size())
         x = self.blocks(x)
-        #print("after attention",x.size())
+        #print("####after attention",x.size())
         x = self.norm(x)
-        #print("after norm",x.size())
+        #print("####after norm",x.size())
         return x
     def forward(self, idx):
         features = self.get_features(idx)
-        #print("features shape", features.size())
+        #print("####features shape", features.size())
         
-        expand = self.expand_layer(features)
-        b, small_seq_len, w = expand.size()
-        unroll = expand.view(b,100000,4)
-        #print("output", unroll.size())
+        x = self.expand_layer(features)
+        #print("####after expand", expand.size())
+        b, small_seq_len, w = x.size()
+        #unroll = x.view(b,100000,4)
+        #print("####output", unroll.size())
         
-        return unroll#.transpose(1, 2)
+        return x.view(b,100000,4)#unroll#.transpose(1, 2)
 
 
     def get_save_dict(self, config_key=CONFIG_KEY_DEFAULT, state_dict_key=STATE_DICT_KEY_DEFAULT):
