@@ -5,13 +5,9 @@ from torch.nn import functional as F
 
 import sys
 
-#from human_pretraining.seqdataset import SeqDataset #
-#import model.model as model
+
 import model.model_pretraining as model
 import model.training_loop as trainer
-#import loader.get_tensors_from_bed as bed_loader
-#import loader.classdataset as bed_dataset
-#import loader.dataset_generation as bed_dataset
 import loader.pickledataset as dataset
 
 
@@ -21,15 +17,17 @@ if torch.cuda.is_available():
     print("Let's use", torch.cuda.device_count(), "GPUs!")
     device = torch.cuda.current_device() # if there is GPU then use GPU 
 
-batch_size=5
-seq_len=100000
-numlines=20
+batch_size=32
+seq_len= 100000
+numlines=100000
 
 
-bed_path2 = '20_line_100k_len.pickle'
-#bed_path3 = '100k_line_100k_len.pickle'
 
-train_dataset = dataset.SeqDataset(bed_path2)
+#bed_path2 = '20_line_100k_len.pickle'
+#bed_path2 = '2000_line_100k_len_Mar_25.pickle'
+bed_path2 = '100k_line_100k_len_Mar_25.pickle'
+
+train_dataset = dataset.SeqDataset(bed_path2,numlines=numlines)
 
 
 # Model part
@@ -50,11 +48,14 @@ Trainer = trainer.Trainer
 TrainerConfig = trainer.TrainerConfig
 
 # Creat instantiation
-tconf = TrainerConfig(batch_size=batch_size)
+tconf = TrainerConfig(batch_size=batch_size,logdir= './runs/test/', model_name= 'trained_model/test.model')
+#tconf = TrainerConfig(batch_size=batch_size,logdir= './runs/Mar25/parallel_model_v2/new_dataset/no_lrdecay/100klines/', model_name= 'trained_model/Mar25/parallel_model_v2/new_dataset/no_lrdecay/100klines.model')
 trainer = Trainer(model, train_dataset, tconf)
 
 # Train
 trainer.train()
+
+
 
 
 
