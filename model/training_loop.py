@@ -14,7 +14,7 @@ class TrainerConfig:
     grad_norm_clip = 1.0
     optimizer = 'adamw'
     weight_decay = 0.1 # only applied on matmul weights
-    logdir = './runs'
+    logdir = './runs/'
 
     
 
@@ -119,38 +119,68 @@ class Trainer:
 
                 # forward the model
                 with torch.set_grad_enabled(True):
-                    predictions = model(x)
+                    logits = model(x)
                     #predictions = model(x)#Logits: output of the model
                         #print("Predictions", predictions)
                         #print("Outside: input size", x.size(),"output_size", predictions.size()) 
                             #Outside: input size torch.Size([5, 1, 100000]) output_size torch.Size([5, 4, 100000])
-                    length = predictions.size()[1]
-                        #print("Length", length) #Length 4
+                    logits_length = logits.size()[1]
+                    print("Length", logits_length) #Length 4
 
                     #predictions = predictions.flatten()
-                    predictions = predictions.squeeze()
-                    #print("Predictions", predictions)
+                    logits = logits.squeeze()
+                    print("Logits", logits)
                     
-                    #print("y size: ",y.size())
-                    b, _,s = y.size()
+                    print("y size: ",y.size())
+                    b, _ , s = y.size()
                     #y = y[:, :,int(s/2 - length/2): int(s/2 + length/2)]
-                    #print("y new shape: ",y.size())
+                    print("y new shape: ",y.size())
 
-                    #print("y view shape: ",y.view(b, s).size())
+                    print("y view shape: ",y.view(b, s).size())
                     
                     
                     print("Calculating lossss")
-                    loss = loss_function(predictions, y.view(b, s))#(input,output)
+                    loss = loss_function(logits, y.view(b, s))#(input,output)
                     
                     losses.append(loss.item()) #return this and plot it a some point at the end
-                    print('Prediction Size', predictions.size())
+                    print('Logits Size', logits.size())
                     print('y Size', y.size())
 
                     #Accuracy 
-                    total = torch.sum(y.view(-1) != -100)
-                    print(total.size())
-                    #predictions = model(x)
-                    correct = (predictions).sum()
+        
+                    #The predictions right now are the logits (output of the mode)
+                    #Convert the logits to actual predictions
+                    #logits might have shape [B, L, C] [BarchSize, seq_lenght, NumberOFClases]
+                    
+                    
+                    #logits HAVE shape [B, C, L] [BarchSize, NumberOFClases, seq_lenght]
+                    #RESHAPE [BL, C] BUT IT IS DOING [BC, L] WHICH IS WRONG 
+                    #torch.max(logits.view(-1, logits.size(-1)), -1)
+
+                    B, L , C = logits.size()
+                 
+                    _ , actualpredictions = torch.max(logits.view(-1, -1), logits.size(-1))
+
+
+                    # boolean vector when the level is not -100 
+                    total = torch.sum(y.view(-1) != -100) 
+                    print('total', total)
+
+
+                    #actualpredictions = torch.reshape(actualpredictions, [y,4])
+                    print('LOOK HERE')
+                    print('actualpredictions size', actualpredictions.size())
+                    print('actualpredictions size', actualpredictions.view(-1).size())
+
+                    print('y size', y.view(b, s).size())
+                    print('y size -1', y.view(-1).size())
+
+ 
+                  
+
+
+
+                    correct = (actualpredictions == y.view(-1)).sum()
                     accuracy = correct/ (total+0.0000001)
                     #Backprop and update the parameters
                     #Zero all of the gradients for the variables it will update
@@ -186,7 +216,7 @@ class Trainer:
 
                     #Returns the looses
                     running_loss += (loss.item() - running_loss)/min(it+1.0, 1000.0)
-                    pbar.set_description(f"epoch {epoch+1} iter {it}: train loss {loss.item():.5f}. lr {lr:e}. running loss {running_loss:0.5f}. speed {1.0/delta_time:0.5f}")
+                    pbar.set_description(f"epoch {epoch+1} iter {it}: train loss {loss.item():.5f}. lr {lr:e}. running loss {running_loss:0.5f}. speed {1.0/delta_time:0.5f}. accuracy{accuracy:0.5f}")
 
         for epoch in range(config.max_epochs):
             run_epoch()
