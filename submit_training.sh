@@ -27,10 +27,10 @@ module load tensorflow/2.3.1
 module load pytorch/1.7.0
 
 #FIX THIS
-timestamp=$(date +%m-%d-%Y_%H-%M-%S)
-logging_path_root=./runs/pretraining/
-logging_path="${logging_path_root}/run_$timestamp"
-mkdir -p $logging_path
+#timestamp=$(date +%m-%d-%Y_%H-%M-%S)
+#logging_path_root=./runs/pretraining/
+#logging_path="${logging_path_root}/run_$timestamp"
+#mkdir -p $logging_path
 
 #[ ! -d "env" ] && virtualenv --system-site-packages env
 #source env/bin/activate
