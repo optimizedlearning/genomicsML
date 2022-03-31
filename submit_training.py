@@ -5,14 +5,9 @@ from torch.nn import functional as F
 
 import sys
 
-<<<<<<< HEAD
 #from human_pretraining.seqdataset import SeqDataset #
 #import model.model as model
 import model.model as model
-=======
-
-import model.model_pretraining as model
->>>>>>> 899c4821f3c6d640e4d6e38b4e6970204c0d214b
 import model.training_loop as trainer
 import loader.pickledataset as dataset
 
