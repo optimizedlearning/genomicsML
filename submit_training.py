@@ -22,7 +22,7 @@ batch_size=32
 seq_len= 100000
 numlines=100000
 
-
+#####
 
 #bed_path2 = '20_line_100k_len.pickle'
 #bed_path2 = '2000_line_100k_len_Mar_25.pickle'
