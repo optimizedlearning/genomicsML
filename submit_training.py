@@ -7,7 +7,7 @@ import sys
 
 #from human_pretraining.seqdataset import SeqDataset #
 #import model.model as model
-import model.model_pretraining as model
+import model.model as model
 import model.training_loop as trainer
 #import loader.get_tensors_from_bed as bed_loader
 #import loader.classdataset as bed_dataset

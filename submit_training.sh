@@ -23,7 +23,7 @@
 module load python3
 module load pytorch
 module load tensorflow
-source env/bin/activate
+#source env/bin/activate
 
 
 python submit_training.py
