@@ -17,11 +17,7 @@ class TrainerConfig:
     grad_norm_clip = 1.0
     optimizer = 'adamw'
     weight_decay = 0.1 # only applied on matmul weights
-<<<<<<< HEAD
     logdir = './runs/'
-=======
-    logdir = './runs/1000lines/Mar5_5pm'
->>>>>>> 899c4821f3c6d640e4d6e38b4e6970204c0d214b
 
     model_name = 'trained_model/test_model_1000line.model'
 
@@ -54,12 +50,10 @@ class Trainer:
             print("Let's use", torch.cuda.device_count(), "GPUs!")
             self.device = torch.cuda.current_device() # if there is GPU then use GPU 
             self.model = torch.nn.DataParallel(self.model).to(self.device) 
-            # I think this is a combination of 2 lines of code: 
-            # 1. self.model = torch.nn.DataParallel(self.model)
-            # 2. self.model.to(device)
-        
-        
-
+                            # I think this is a combination of 2 lines of code: 
+                            # 1. self.model = torch.nn.DataParallel(self.model)
+                            # 2. self.model.to(device)
+                        
     def train(self):
         model, config = self.model, self.config
 
@@ -69,6 +63,7 @@ class Trainer:
             loss_function= torch.nn.CrossEntropyLoss()
         else :
             loss_function= torch.nn.MSELoss()
+        
         writer = SummaryWriter(config.logdir)
 
         def run_epoch():
@@ -78,8 +73,6 @@ class Trainer:
             loader = DataLoader(data, batch_size=config.batch_size, num_workers=config.num_workers)
 
             losses = []
-            #writer = SummaryWriter(config.logdir)
-
             #Assuming progress bar is always TRUE
             pbar = tqdm(enumerate(loader), total=len(loader))
             running_loss = 0.0
@@ -89,44 +82,18 @@ class Trainer:
             
             for it , example in pbar:
                 
+                # X -> Mask sequence
                 x = example[0].float()
                 x = x.to(self.device)
-
+                # Targets -> Original sequence
                 targets = torch.tensor(example[1])
-                #y = y.float()
                 targets = targets.to(self.device)
-                #y = example[1]
-
-                mask= example[2].float()
+                # mask -> Indicates which position is mutated 
+                mask = example[2].float()
                 mask = mask.to(self.device)
-
-
-                
 
                 # forward the model
                 with torch.set_grad_enabled(True):
-<<<<<<< HEAD
-                    logits = model(x)
-                    #predictions = model(x)#Logits: output of the model
-                        #print("Predictions", predictions)
-                        #print("Outside: input size", x.size(),"output_size", predictions.size()) 
-                            #Outside: input size torch.Size([5, 1, 100000]) output_size torch.Size([5, 4, 100000])
-                    logits_length = logits.size()[1]
-                    print("Length", logits_length) #Length 4
-
-                    #predictions = predictions.flatten()
-                    logits = logits.squeeze()
-                    print("Logits", logits)
-                    
-                    print("y size: ",y.size())
-                    b, _ , s = y.size()
-                    #y = y[:, :,int(s/2 - length/2): int(s/2 + length/2)]
-                    print("y new shape: ",y.size())
-
-                    print("y view shape: ",y.view(b, s).size())
-=======
-                    
->>>>>>> 899c4821f3c6d640e4d6e38b4e6970204c0d214b
                     
                     if config.lr_decay:
                         self.tokens += (targets >= 0).sum() # number of tokens processed this step (i.e. label is not -100)
@@ -147,62 +114,15 @@ class Trainer:
                         lr = config.learning_rate
                     #print("learning rate", lr)
 
-
-
-                    #x = self.get_features(idx)
-                    #logits = self.head(x)
                     logits = model(x)
-                    
-<<<<<<< HEAD
-                    print("Calculating lossss")
-                    loss = loss_function(logits, y.view(b, s))#(input,output)
-                    
-                    losses.append(loss.item()) #return this and plot it a some point at the end
-                    print('Logits Size', logits.size())
-                    print('y Size', y.size())
-
-                    #Accuracy 
-        
-                    #The predictions right now are the logits (output of the mode)
-                    #Convert the logits to actual predictions
-                    #logits might have shape [B, L, C] [BarchSize, seq_lenght, NumberOFClases]
-                    
-                    
-                    #logits HAVE shape [B, C, L] [BarchSize, NumberOFClases, seq_lenght]
-                    #RESHAPE [BL, C] BUT IT IS DOING [BC, L] WHICH IS WRONG 
-                    #torch.max(logits.view(-1, logits.size(-1)), -1)
-
-                    B, L , C = logits.size()
-                 
-                    _ , actualpredictions = torch.max(logits.view(-1, -1), logits.size(-1))
-
-
-                    # boolean vector when the level is not -100 
-                    total = torch.sum(y.view(-1) != -100) 
-                    print('total', total)
-
-
-                    #actualpredictions = torch.reshape(actualpredictions, [y,4])
-                    print('LOOK HERE')
-                    print('actualpredictions size', actualpredictions.size())
-                    print('actualpredictions size', actualpredictions.view(-1).size())
-
-                    print('y size', y.view(b, s).size())
-                    print('y size -1', y.view(-1).size())
-
- 
-                  
-
-
-
-                    correct = (actualpredictions == y.view(-1)).sum()
-                    accuracy = correct/ (total+0.0000001)
-=======
                     #print("logits:", logits.size())
-                    # if we are given some desired targets also calculate the loss
+
+                    #If we are given some desired targets also calculate the loss
                     loss = None
                     accuracy = None
                     if targets is not None:
+                        #Accuracy -> The predictions right now are the logits (output of the mode)
+                        #Convert the logits to actual predictions
                         _, predictions = torch.max(logits.view(-1, logits.size(-1)), 1)
                         total = torch.sum(targets.view(-1) != -100)
                         correct = (predictions == targets.view(-1)).sum()
@@ -213,7 +133,6 @@ class Trainer:
                         loss = (loss * mask).mean()
 
                     
->>>>>>> 899c4821f3c6d640e4d6e38b4e6970204c0d214b
                     #Backprop and update the parameters
                     #Zero all of the gradients for the variables it will update
                     optimizer.zero_grad() #Should this be like this or model.zero_grad()
@@ -226,14 +145,11 @@ class Trainer:
 
                     optimizer.step()  #update the parameters
 
-                    #lr = config.learning_rate
 
                     #Speed 
-                    
                     current_time = time.monotonic()
                     delta_time = current_time - last_time
                     last_time = current_time
-
 
                     #TensorBoard
                     writer.add_scalar('Accuracy', accuracy, it)
@@ -241,15 +157,9 @@ class Trainer:
                     writer.add_scalar('Learning rate',lr, it)
                     writer.add_scalar('Iteration/second', 1.0/delta_time, it)
                     
-                    
-
                     #Returns the looses
                     running_loss += (loss.item() - running_loss)/min(it+1.0, 1000.0)
-<<<<<<< HEAD
-                    pbar.set_description(f"epoch {epoch+1} iter {it}: train loss {loss.item():.5f}. lr {lr:e}. running loss {running_loss:0.5f}. speed {1.0/delta_time:0.5f}. accuracy{accuracy:0.5f}")
-=======
                     pbar.set_description(f"epoch {epoch+1} iter {it}: train loss {loss.item():.5f}. Accuracy {accuracy}, running loss {running_loss:0.5f}, Iteration/second {1.0/delta_time}")
->>>>>>> 899c4821f3c6d640e4d6e38b4e6970204c0d214b
 
         for epoch in range(config.max_epochs):
             run_epoch()
