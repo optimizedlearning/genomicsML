@@ -6,7 +6,7 @@ from torch.nn import functional as F
 import sys
 
 
-import model.model_pretraining as model
+import model.model as model
 import model.training_loop as trainer
 import loader.pickledataset as dataset
 
@@ -46,8 +46,8 @@ Trainer = trainer.Trainer
 TrainerConfig = trainer.TrainerConfig
 
 # Creat instantiation
-#tconf = TrainerConfig(batch_size=batch_size,logdir= './runs/test/', model_name= 'trained_model/test.model')
-tconf = TrainerConfig(batch_size=batch_size,logdir= './runs/Mar26/parallel_model_v2/new_dataset/no_lrdecay/100klines/', model_name= 'trained_model/Mar26/parallel_model_v2/new_dataset/no_lrdecay/100klines.model')
+tconf = TrainerConfig(batch_size=batch_size,logdir= './runs/test/', model_name= 'trained_model/test.model')
+#tconf = TrainerConfig(batch_size=batch_size,logdir= './runs/Mar26/parallel_model_v2/new_dataset/no_lrdecay/100klines/', model_name= 'trained_model/Mar26/parallel_model_v2/new_dataset/no_lrdecay/100klines.model')
 trainer = Trainer(model, train_dataset, tconf)
 
 # Train
