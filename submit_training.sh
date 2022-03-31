@@ -22,29 +22,19 @@
 #$ -l h_rt=600:00:00
 
 
-<<<<<<< HEAD
-module load python3
-module load pytorch
-module load tensorflow
-source env/bin/activate
+module load python3/3.7.9
+module load tensorflow/2.3.1
+module load pytorch/1.7.0
 
+#FIX THIS
 timestamp=$(date +%m-%d-%Y_%H-%M-%S)
 logging_path_root=./runs/pretraining/
 logging_path="${logging_path_root}/run_$timestamp"
 mkdir -p $logging_path
 
-
-=======
-#module load python3
-#module load tensorflow/2.3.1
-#module load pytorch/1.10
-module load python3/3.7.9
-module load tensorflow/2.3.1
-module load pytorch/1.7.0
 #[ ! -d "env" ] && virtualenv --system-site-packages env
 #source env/bin/activate
 #pip install -r requirements.txt
->>>>>>> 899c4821f3c6d640e4d6e38b4e6970204c0d214b
 
 python submit_training.py
 
