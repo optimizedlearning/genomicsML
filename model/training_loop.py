@@ -11,7 +11,7 @@ import math
 
 class TrainerConfig:
     # optimization parameters
-    max_epochs = 1000
+    epochs = 1000
     learning_rate = 3e-4 #default: 1e-3
     betas = (0.9, 0.95) #default (0.9, 0.999)
     grad_norm_clip = 1.0
@@ -66,7 +66,8 @@ class Trainer:
         
         writer = SummaryWriter(config.logdir)
 
-        def run_epoch():
+        
+        def run_epoch(it_total=0):
             model.train
             data = self.train_dataset
             
@@ -91,7 +92,7 @@ class Trainer:
                 # mask -> Indicates which position is mutated 
                 mask = example[2].float()
                 mask = mask.to(self.device)
-
+                
                 # forward the model
                 with torch.set_grad_enabled(True):
                     
@@ -112,11 +113,9 @@ class Trainer:
                             param_group['lr'] = lr
                     else:
                         lr = config.learning_rate
-                    #print("learning rate", lr)
-
+                    
                     logits = model(x)
-                    #print("logits:", logits.size())
-
+                    
                     #If we are given some desired targets also calculate the loss
                     loss = None
                     accuracy = None
@@ -127,10 +126,12 @@ class Trainer:
                         total = torch.sum(targets.view(-1) != -100)
                         correct = (predictions == targets.view(-1)).sum()
                         accuracy = correct/(total+0.0000001)
-
+                        
                         loss = F.cross_entropy(
                             logits.view(-1, logits.size(-1)), targets.view(-1))
                         loss = (loss * mask).mean()
+
+                        
 
                     
                     #Backprop and update the parameters
@@ -151,18 +152,25 @@ class Trainer:
                     delta_time = current_time - last_time
                     last_time = current_time
 
-                    #TensorBoard
-                    writer.add_scalar('Accuracy', accuracy, it)
-                    writer.add_scalar('Loss', loss, it)
-                    writer.add_scalar('Learning rate',lr, it)
-                    writer.add_scalar('Iteration/second', 1.0/delta_time, it)
                     
-                    #Returns the looses
+                    #TensorBoard
+                    
+                    writer.add_scalar('Accuracy', accuracy, it_total)
+                    writer.add_scalar('Loss', loss, it_total)
+                    writer.add_scalar('Learning rate',lr, it_total)
+                    writer.add_scalar('Iteration/second', 1.0/delta_time, it_total)
+                    it_total = it_total+1
+                    #print("it total", it_total)
+
+                    #Returns the loses
                     running_loss += (loss.item() - running_loss)/min(it+1.0, 1000.0)
                     pbar.set_description(f"epoch {epoch+1} iter {it}: train loss {loss.item():.5f}. Accuracy {accuracy}, running loss {running_loss:0.5f}, Iteration/second {1.0/delta_time}")
+            return it_total
 
-        for epoch in range(config.max_epochs):
-            run_epoch()
+        it_total = 0
+        for epoch in range(config.epochs):
+            
+            it_total= run_epoch(it_total)
             self.train_dataset.restart()
             
         

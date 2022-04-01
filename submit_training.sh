@@ -4,10 +4,10 @@
 #$ -pe omp 1
 
 # Request 4 GPU
-#$ -l gpus=1
+#$ -l gpus=2
 
 # Request at least capability 3.5/6.0/7.0
-#$ -l gpu_c=7.0
+#$ -l gpu_c=3.5
 
 #specify a project
 #$ -P aclab
@@ -35,6 +35,27 @@ mkdir -p $logging_path
 
 #mkdir -p $logging_path/checkpoints
 
+lr=3e-4
+batch_size=16
+n_layer=8
+n_head=8
+n_embd=200
+numlines=992
+seq_size=100000
+
+
+
+python submit_training.py \
+--learning_rate $lr \
+--batch_size $batch_size \
+--n_layer $n_layer \
+--n_head $n_head \
+--n_embd $n_embd \
+--numlines $numlines \
+--seq_size $seq_size \
+
+
+
 #FIX THIS
 #timestamp=$(date +%m-%d-%Y_%H-%M-%S)
 #logging_path_root=./runs/pretraining/
@@ -45,5 +66,6 @@ mkdir -p $logging_path
 #source env/bin/activate
 #pip install -r requirements.txt
 
-python submit_training.py
+#python submit_training.py
+
 
