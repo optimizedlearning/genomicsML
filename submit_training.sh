@@ -26,6 +26,15 @@ module load python3/3.7.9
 module load tensorflow/2.3.1
 module load pytorch/1.7.0
 
+timestamp=$(date +%m-%d-%Y_%H-%M-%S)
+logging_path_root=./runs/pretraining/
+logging_path="${logging_path_root}/run_$timestamp"
+mkdir -p $logging_path
+
+#logging_path="${logging_path_root}/$genome_file_name/blank_$prob_blank/random_$prob_random/seq_$seq_size/shift_$shift_size/token_$token_size/layer_$n_layer/head_$n_head/embd_$n_embd/lr_$lr/wd_$weight_decay/batchsize_$batch_size/z_resid_${use_z_residuals}/control_$random_control/run_$timestamp"
+
+#mkdir -p $logging_path/checkpoints
+
 #FIX THIS
 #timestamp=$(date +%m-%d-%Y_%H-%M-%S)
 #logging_path_root=./runs/pretraining/
