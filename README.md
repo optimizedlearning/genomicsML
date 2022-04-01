@@ -13,7 +13,7 @@ pip install -r requirements.txt
 
 to use scc interactive sessions:
 ```
-qrsh -P aclab -l gpus=1 -l gpu_c=7.0 -pe omp 4
+qrsh -P aclab -l gpus=1 -l gpu_c=3.5 -pe omp 1
 ```
 
 
