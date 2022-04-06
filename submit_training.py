@@ -27,7 +27,7 @@ parser.add_argument('--n_embd', type=int, default=768)
 parser.add_argument('--numlines', type=int, default=992, help='number of lines of training data to process')
 
 parser.add_argument('--seq_size', type=int, default=100000, help='number of base pairs in one training sequences.')
-
+parser.add_argument('--logdir', default='./runs/', help='Tensorboard logdir')
 args = parser.parse_args()
 ################################################################
 
@@ -74,7 +74,7 @@ TrainerConfig = trainer.TrainerConfig
 
 # Creat instantiation
 tconf = TrainerConfig(epochs=args.epochs, batch_size=args.batch_size,
-                    learning_rate= args.learning_rate,logdir= './runs_test/test_parser_2', 
+                    learning_rate= args.learning_rate,logdir= args.logdir, 
                     model_name= 'test_models/test.model')
 #tconf = TrainerConfig(batch_size=batch_size,
 #                     logdir= './runs/Mar31/fix_spike/1000lines', 

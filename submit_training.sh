@@ -31,14 +31,14 @@ batch_size=16
 n_layer=8
 n_head=8
 n_embd=200
-numlines=992
+numlines=2000
 seq_size=100000
 
 
 
 timestamp=$(date +%m-%d-%Y_%H-%M-%S)
-logging_path_root=./runs/pretraining/
-logging_path="${logging_path_root}/run_$timestamp/lr_$lr/batch_size$batch_size/n_layer $n_layer/n_head $n_head/numlines $numlines/seq_size$seq_size"
+logging_path_root=./runs/test_path/
+logging_path="${logging_path_root}lr_$lr/batch_size$batch_size/n_layer$n_layer/n_head$n_head/numlines$numlines/seq_size$seq_size/run_$timestamp"
 mkdir -p $logging_path
 
 #logging_path="${logging_path_root}/$genome_file_name/blank_$prob_blank/random_$prob_random/seq_$seq_size/shift_$shift_size/token_$token_size/layer_$n_layer/head_$n_head/embd_$n_embd/lr_$lr/wd_$weight_decay/batchsize_$batch_size/z_resid_${use_z_residuals}/control_$random_control/run_$timestamp"
@@ -47,6 +47,7 @@ mkdir -p $logging_path
 
 
 python submit_training.py \
+--logdir $logging_path \
 --learning_rate $lr \
 --batch_size $batch_size \
 --n_layer $n_layer \
@@ -54,6 +55,7 @@ python submit_training.py \
 --n_embd $n_embd \
 --numlines $numlines \
 --seq_size $seq_size \
+
 
 
 
