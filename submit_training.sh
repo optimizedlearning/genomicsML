@@ -37,7 +37,7 @@ seq_size=100000
 
 
 timestamp=$(date +%m-%d-%Y_%H-%M-%S)
-logging_path_root=./runs/test_path/
+logging_path_root=./runs/
 logging_path="${logging_path_root}lr_$lr/batch_size$batch_size/n_layer$n_layer/n_head$n_head/numlines$numlines/seq_size$seq_size/run_$timestamp"
 mkdir -p $logging_path
 
