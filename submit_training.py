@@ -52,7 +52,7 @@ batch_size=16
 seq_len= 100000
 numlines=992
 pickle_path = '100k_line_100k_len_Mar_25.pickle'
-train_dataset = dataset.SeqDataset(pickle_path,numlines=args.numlines)
+train_dataset = dataset.SeqDataset(pickle_path,numlines=(args.numlines-args.numlines%args.batch_size))
 
 
 # Model part
