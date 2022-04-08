@@ -24,7 +24,7 @@ class BERTConfig:
     resid_pdrop = 0.1
     attn_pdrop = 0.1
 
-    n_embd= 1024#1024#512#256#128#64 #768
+    n_embd= 1024 #512#256#128#64 #768
     block_size =100000
     n_head = 8
     n_attention_layer = 6#7#8#12
@@ -63,41 +63,26 @@ class Conv_Embedding(nn.Module):
         kernel_size = 10
         stride = 5
         self.cnn1 = nn.Conv1d(in_channels=config.n_input_val, out_channels=n_channel_cnn, kernel_size=8, stride=4, padding = 3)#int((kernel_size-1)/2))
-        #self.pool1 = nn.MaxPool1d(kernel_size, stride=stride, padding = (kernel_size-1)//2)
-
+        
         self.cnn2 = nn.Conv1d(in_channels=n_channel_cnn, out_channels=256, kernel_size=kernel_size, stride=stride, padding = 4)#int((kernel_size-1)/2))
-        #self.pool2 = nn.MaxPool1d(kernel_size, stride=5, padding = (kernel_size-1)//2)
-
+        
         self.cnn3 = nn.Conv1d(in_channels=256, out_channels=config.n_embd, kernel_size=kernel_size, stride=stride, padding = 4)#int((kernel_size-1)/2))
-        #self.pool3 = nn.MaxPool1d(kernel_size, stride=5, padding = (kernel_size-1)//2)
-
-        #self.cnn4 = nn.Conv1d(in_channels=64, out_channels=config.n_embd, kernel_size=kernel_size, stride=stride, padding = 4)#int((kernel_size-1)/2))
-        #self.cnn4 = nn.Conv1d(in_channels=n_channel_cnn, out_channels=config.n_embd, kernel_size=kernel_size, stride=1, padding = int((kernel_size-1)/2))
-        #self.pool4 = nn.MaxPool1d(8, stride=5, padding = (8-1)//2)
-
+        
     def forward(self, x):
         
         ##print("before cnn1", x.size())
         x = self.cnn1(x)
         ##print("cnn1", x.size())
         x = F.relu(x)
-        #x = self.pool1(x)
-        #print("pool1", x.size())
+        
         x = self.cnn2(x)
         ##print("cnn2", x.size())
         x = F.relu(x)
-        #x = self.pool2(x)
-        #print("pool2", x.size())
+
         x = self.cnn3(x)
         ##print("cnn3", x.size())
         x = F.relu(x)
-        #x = self.pool3(x)
-        #print("pool3", x.size())
-        #x = self.cnn4(x)
-        ##print("cnn4", x.size())
-        #x = F.relu(x)
-        #x = self.pool4(x)
-        #print("pool4", x.size())
+        
         x = x.transpose(1, 2)
         #print("transpose", x.size())
         return x # x.size[2] is useful
@@ -126,7 +111,7 @@ class SelfAttention(nn.Module):
         # key, query, value projections for all heads
         self.key = nn.Linear(config.n_embd, config.n_embd)
         self.query = nn.Linear(config.n_embd, config.n_embd)
-        self.value = nn.Linear(config.n_embd, config.n_embd)
+        #self.value = nn.Linear(config.n_embd, config.n_embd)
         # regularization
         self.attn_drop = nn.Dropout(config.attn_pdrop)
         self.resid_drop = nn.Dropout(config.resid_pdrop)
@@ -142,7 +127,8 @@ class SelfAttention(nn.Module):
                              self.n_head).transpose(1, 2)  # (B, nh, T, hs)
         q = self.query(x).view(B, T, self.n_head, C //
                                self.n_head).transpose(1, 2)  # (B, nh, T, hs)
-        v = self.value(x).view(B, T, self.n_head, C // self.n_head).transpose(1, 2)  # (B, nh, T, hs)
+        #v = self.value(x).view(B, T, self.n_head, C // self.n_head).transpose(1, 2)  # (B, nh, T, hs)
+        v = x.view(B, T, self.n_head, C // self.n_head).transpose(1, 2)  # (B, nh, T, hs)
 
         # bi-directional self-attention; Self-attend: (B, nh, T, hs) x (B, nh, hs, T) -> (B, nh, T, T)
         att = (q @ k.transpose(-2, -1)) * (1.0 / math.sqrt(k.size(-1)))

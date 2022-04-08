@@ -18,6 +18,7 @@ class TrainerConfig:
     optimizer = 'adamw'
     weight_decay = 0.1 # only applied on matmul weights
     logdir = './runs/'
+    
 
     model_name = 'trained_model/test_model_1000line.model'
 

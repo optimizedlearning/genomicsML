@@ -63,6 +63,7 @@ numlines=(args.numlines-(args.numlines%args.batch_size)) #992
 logdir=args.logdir
 n_embd=args.n_embd
 
+
 train_dataset = dataset.SeqDataset(pickle_path,numlines=numlines)
 
 
