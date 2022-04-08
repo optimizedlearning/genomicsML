@@ -25,6 +25,9 @@ parser.add_argument('--n_head', type=int, default=12)
 parser.add_argument('--n_embd', type=int, default=768)
 parser.add_argument('--numlines', type=int, default=992, help='number of lines of training data to process')
 parser.add_argument('--lr_decay', type=int, default=0)
+parser.add_argument('--embd_pdrop', type=float, default=0.1)
+parser.add_argument('--resid_pdrop', type=float, default=0.1)
+parser.add_argument('--attn_pdrop', type=float, default=0.1)
 parser.add_argument('--seq_len', type=int, default=100000, help='number of base pairs in one training sequences.')
 parser.add_argument('--logdir', default='./runs/', help='Tensorboard logdir')
 args = parser.parse_args()
@@ -62,6 +65,10 @@ epochs=args.epochs
 numlines=(args.numlines-(args.numlines%args.batch_size)) #992
 logdir=args.logdir
 n_embd=args.n_embd
+embd_pdrop=args.embd_pdrop
+resid_pdrop=args.resid_pdrop
+attn_pdrop=args.attn_pdrop
+
 
 
 train_dataset = dataset.SeqDataset(pickle_path,numlines=numlines)
@@ -75,7 +82,7 @@ BERTConfig = model.BERTConfig
 # Creat instantiation
 n_input_val = 1
 n_output_val = 1
-mconf = BERTConfig(n_input_val,n_output_val,seq_len=seq_len,n_attention_layer=n_attention_layer,n_head=n_head,n_embd=n_embd)
+mconf = BERTConfig(n_input_val,n_output_val,seq_len=seq_len,n_attention_layer=n_attention_layer,n_head=n_head,n_embd=n_embd, attn_pdrop=attn_pdrop,resid_pdrop=resid_pdrop, embd_pdrop=embd_pdrop)
 model = BERT(mconf)
 
 
