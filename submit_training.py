@@ -15,18 +15,17 @@ import argparse
 
 parser = argparse.ArgumentParser(description='Pretrain a BERT model on genomic data.')
 
-#parser.add_argument('--logdir', default='./runs/', help='Tensorboard logdir')
 parser.add_argument('--learning_rate', '-lr', type=float, default= 3e-4)
 parser.add_argument('--batch_size', '-b', type=int, default=16)
 parser.add_argument('--epochs', '-e', type=int, default=992)
 
 parser.set_defaults(lr_decay=False)
-parser.add_argument('--n_layer', type=int, default=12)
+parser.add_argument('--n_attention_layer', type=int, default=12)
 parser.add_argument('--n_head', type=int, default=12)
 parser.add_argument('--n_embd', type=int, default=768)
 parser.add_argument('--numlines', type=int, default=992, help='number of lines of training data to process')
-
-parser.add_argument('--seq_size', type=int, default=100000, help='number of base pairs in one training sequences.')
+parser.add_argument('--lr_decay', type=int, default=0)
+parser.add_argument('--seq_len', type=int, default=100000, help='number of base pairs in one training sequences.')
 parser.add_argument('--logdir', default='./runs/', help='Tensorboard logdir')
 args = parser.parse_args()
 ################################################################
@@ -39,8 +38,6 @@ for arg in vars(args):
     print(arg, getattr(args, arg))
 
 
-
-
 # GPU setting: Define the device
 device = 'cpu'# if no GPU then it is cpu 
 if torch.cuda.is_available():
@@ -48,11 +45,25 @@ if torch.cuda.is_available():
     device = torch.cuda.current_device() # if there is GPU then use GPU 
 
 # Settings 
-batch_size=16
-seq_len= 100000
-numlines=992
+
 pickle_path = '100k_line_100k_len_Mar_25.pickle'
-train_dataset = dataset.SeqDataset(pickle_path,numlines=(args.numlines-args.numlines%args.batch_size))
+
+lr = args.learning_rate
+lr_decay= False
+if args.lr_decay==0:
+    lr_decay=False
+else:
+    lr_decay = True
+batch_size=args.batch_size
+n_attention_layer = args.n_attention_layer
+n_head=args.n_head
+seq_len=args.seq_len
+epochs=args.epochs
+numlines=(args.numlines-(args.numlines%args.batch_size)) #992
+logdir=args.logdir
+n_embd=args.n_embd
+
+train_dataset = dataset.SeqDataset(pickle_path,numlines=numlines)
 
 
 # Model part
@@ -63,7 +74,7 @@ BERTConfig = model.BERTConfig
 # Creat instantiation
 n_input_val = 1
 n_output_val = 1
-mconf = BERTConfig(n_input_val,n_output_val,seq_len=args.seq_size)
+mconf = BERTConfig(n_input_val,n_output_val,seq_len=seq_len,n_attention_layer=n_attention_layer,n_head=n_head,n_embd=n_embd)
 model = BERT(mconf)
 
 
@@ -73,9 +84,9 @@ Trainer = trainer.Trainer
 TrainerConfig = trainer.TrainerConfig
 
 # Creat instantiation
-tconf = TrainerConfig(epochs=args.epochs, batch_size=args.batch_size,
-                    learning_rate= args.learning_rate,logdir= args.logdir, 
-                    model_name= 'test_models/test.model')
+tconf = TrainerConfig(epochs=epochs, batch_size=batch_size,
+                    learning_rate= lr,logdir= logdir,lr_decay = lr_decay,
+                    model_name= logdir+'/model')
 #tconf = TrainerConfig(batch_size=batch_size,
 #                     logdir= './runs/Mar31/fix_spike/1000lines', 
 #                     model_name= 'trained_model/Mar31/fix_spike.model')

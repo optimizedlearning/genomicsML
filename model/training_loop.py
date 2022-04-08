@@ -22,7 +22,7 @@ class TrainerConfig:
     model_name = 'trained_model/test_model_1000line.model'
 
 #For DATALOADER
-    batch_size = 64
+    batch_size = 16
     num_workers = 0 # for DataLoader
     lr_decay = False
     warmup_tokens = 375e6 # these two numbers come from the GPT-3 paper, but may not be good defaults elsewhere
