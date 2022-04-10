@@ -18,7 +18,7 @@ class TrainerConfig:
     optimizer = 'adamw'
     weight_decay = 0.1 # only applied on matmul weights
     logdir = './runs/'
-    
+
 
     model_name = 'trained_model/test_model_1000line.model'
 
@@ -74,7 +74,7 @@ class Trainer:
             
             loader = DataLoader(data, batch_size=config.batch_size, num_workers=config.num_workers)
 
-            losses = []
+            
             #Assuming progress bar is always TRUE
             pbar = tqdm(enumerate(loader), total=len(loader))
             running_loss = 0.0
@@ -85,7 +85,7 @@ class Trainer:
             for it , example in pbar:
                 
                 # X -> Mask sequence
-                x = example[0].float()
+                x = example[0].long()
                 x = x.to(self.device)
                 # Targets -> Original sequence
                 targets = torch.tensor(example[1])

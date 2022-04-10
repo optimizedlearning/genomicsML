@@ -32,7 +32,7 @@ class BERTConfig:
     n_intermediate = None
     max_short_seq_len=2000
     seq_len=100000
-
+    n_encod = 5
 
 
     def __init__(self, n_input_val, n_output, seq_len,**kwargs):
@@ -46,46 +46,34 @@ class BERTConfig:
 class Conv_Embedding(nn.Module):
     def __init__(self, config):
         super().__init__()
-        n_channel_cnn = 64#config.n_channel_cnn
-        seq_len=config.seq_len
-        if seq_len<=1000:
-            kernel_size=3
-            stride=2
-        
-        else:
 
-            gap=seq_len/1000
-            stride= int(gap**(1/4))+1
-            #print("stride", stride)
-            kernel_size = stride+10+1
-            #print("kernel_size", kernel_size)
-
-        kernel_size = 10
-        stride = 5
-        self.cnn1 = nn.Conv1d(in_channels=config.n_input_val, out_channels=n_channel_cnn, kernel_size=8, stride=4, padding = 3)#int((kernel_size-1)/2))
+        self.encod = nn.Embedding(config.n_encod,config.n_encod)
+        # The first parameter is num_embeddings (int) – size of the dictionary of embeddings
+        # The second parameter is embedding_dim (int) – the size of each embedding vector
+        # The n_encod is 5. 
+        # Our volcab size is 5(4+1). So the first dimension is 5 = n_encod. 
+        # For each number, we want a (5,1) vector to represent it. So the second dimension is n_encod. 
         
-        self.cnn2 = nn.Conv1d(in_channels=n_channel_cnn, out_channels=256, kernel_size=kernel_size, stride=stride, padding = 4)#int((kernel_size-1)/2))
-        
-        self.cnn3 = nn.Conv1d(in_channels=256, out_channels=config.n_embd, kernel_size=kernel_size, stride=stride, padding = 4)#int((kernel_size-1)/2))
+        self.cnn1 = nn.Conv1d(in_channels=config.n_encod, out_channels=64, kernel_size=8, stride=4, padding = 3)
+        self.cnn2 = nn.Conv1d(in_channels=64, out_channels=256, kernel_size=10, stride=5, padding = 4)
+        self.cnn3 = nn.Conv1d(in_channels=256, out_channels=config.n_embd, kernel_size=10, stride=5, padding = 4)
         
     def forward(self, x):
         
-        ##print("before cnn1", x.size())
-        x = self.cnn1(x)
-        ##print("cnn1", x.size())
+        x = self.encod(x)#.view(b,small_seq_len,w)
+        #print("after encod", x.size())
+        b, _, small_seq_len, w = x.size()
+        x = self.cnn1(x.view(b,small_seq_len,w).transpose(1, 2))
+        #print("after conv1", x.size())
         x = F.relu(x)
-        
         x = self.cnn2(x)
-        ##print("cnn2", x.size())
+        #print("after conv2", x.size())
         x = F.relu(x)
-
         x = self.cnn3(x)
-        ##print("cnn3", x.size())
+        #print("after conv3", x.size())
         x = F.relu(x)
-        
         x = x.transpose(1, 2)
-        #print("transpose", x.size())
-        return x # x.size[2] is useful
+        return x 
 
 
 class Postion_Embeddings(nn.Module):
@@ -111,7 +99,7 @@ class SelfAttention(nn.Module):
         # key, query, value projections for all heads
         self.key = nn.Linear(config.n_embd, config.n_embd)
         self.query = nn.Linear(config.n_embd, config.n_embd)
-        #self.value = nn.Linear(config.n_embd, config.n_embd)
+        self.value = nn.Linear(config.n_embd, config.n_embd)
         # regularization
         self.attn_drop = nn.Dropout(config.attn_pdrop)
         self.resid_drop = nn.Dropout(config.resid_pdrop)
@@ -127,8 +115,8 @@ class SelfAttention(nn.Module):
                              self.n_head).transpose(1, 2)  # (B, nh, T, hs)
         q = self.query(x).view(B, T, self.n_head, C //
                                self.n_head).transpose(1, 2)  # (B, nh, T, hs)
-        #v = self.value(x).view(B, T, self.n_head, C // self.n_head).transpose(1, 2)  # (B, nh, T, hs)
-        v = x.view(B, T, self.n_head, C // self.n_head).transpose(1, 2)  # (B, nh, T, hs)
+        v = self.value(x).view(B, T, self.n_head, C // self.n_head).transpose(1, 2)  # (B, nh, T, hs)
+        #v = x.view(B, T, self.n_head, C // self.n_head).transpose(1, 2)  # (B, nh, T, hs)
 
         # bi-directional self-attention; Self-attend: (B, nh, T, hs) x (B, nh, hs, T) -> (B, nh, T, T)
         att = (q @ k.transpose(-2, -1)) * (1.0 / math.sqrt(k.size(-1)))
@@ -155,7 +143,7 @@ class Block(nn.Module):
 
         n_intermediate = config.n_intermediate
         if n_intermediate is None:
-            n_intermediate = 4 *config.n_embd
+            n_intermediate = config.n_embd#4 *config.n_embd
 
         self.mlp = nn.Sequential(
             #nn.Linear(config.n_embd, n_intermediate),
@@ -191,15 +179,11 @@ class BERT(nn.Module):
         
     def get_features(self, idx):
         
-        #print("####before everything",idx.size())
         x = self.acnn(idx)
-        #print("####after cnn",x.size())
-        x = self.aembd(x)
-        #print("####after embd",x.size())
+        x = self.aembd(x) # This is the position embeding layer
         x = self.blocks(x)
-        #print("####after attention",x.size())
         x = self.norm(x)
-        #print("####after norm",x.size())
+
         return x
     def forward(self, idx):
         features = self.get_features(idx)
