@@ -104,7 +104,7 @@ class SelfAttention(nn.Module):
         self.attn_drop = nn.Dropout(config.attn_pdrop)
         self.resid_drop = nn.Dropout(config.resid_pdrop)
         # output projection
-        self.proj = nn.Linear(config.n_embd, config.n_embd)
+        #self.proj = nn.Linear(config.n_embd, config.n_embd)
         self.n_head = config.n_head
 
     def forward(self, x,):
@@ -129,7 +129,8 @@ class SelfAttention(nn.Module):
         y = y.transpose(1, 2).contiguous().view(B, T, C)
 
         # output projection
-        y = self.resid_drop(self.proj(y))
+        #y = self.resid_drop(self.proj(y))
+        y = self.resid_drop(y)
 
         return y
 
@@ -138,26 +139,26 @@ class Block(nn.Module):
     def __init__(self, config):
         super().__init__()
         self.ln1 = nn.LayerNorm(config.n_embd)
-        self.ln2 = nn.LayerNorm(config.n_embd)
+        #self.ln2 = nn.LayerNorm(config.n_embd)
         self.attn = SelfAttention(config)
 
         n_intermediate = config.n_intermediate
         if n_intermediate is None:
             n_intermediate = config.n_embd#4 *config.n_embd
 
-        self.mlp = nn.Sequential(
-            #nn.Linear(config.n_embd, n_intermediate),
-            nn.GELU(),
-            #nn.Linear(n_intermediate, config.n_embd),
-            nn.Dropout(config.resid_pdrop),
-        )
+        # self.mlp = nn.Sequential(
+        #     #nn.Linear(config.n_embd, n_intermediate),
+        #     nn.GELU(),
+        #     #nn.Linear(n_intermediate, config.n_embd),
+        #     nn.Dropout(config.resid_pdrop),
+        # )
 
     def forward(self, x):
         # Not using residual at all
         #print("before each self attention ", x.size())
         x = x + self.attn(self.ln1(x))
         #print("after each self attention ")
-        x = x + self.mlp(self.ln2(x))
+        #x = x + self.mlp(self.ln2(x))
         #print("after each attention mlp")
         return x
 
