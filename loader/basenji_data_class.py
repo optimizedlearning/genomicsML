@@ -18,7 +18,7 @@ import functools
 
 class SeqDataset(Dataset):
 
-    def __init__(self, type):
+    def __init__(self, type,numlines):
         #self.numlines= numlines
         
         if type =='human':
@@ -49,7 +49,7 @@ class SeqDataset(Dataset):
     
     def organism_path(organism):
         #return os.path.join('gs://basenji_barnyard/data', organism)
-        return os.path.join('./data', organism)
+        return os.path.join('./basenji/data', organism)
 
 
 
