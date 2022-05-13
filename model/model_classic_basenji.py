@@ -33,7 +33,7 @@ class BERTConfig:
     max_short_seq_len=2000
     seq_len=100000
     n_encod = 5
-    dimension = 5313
+    dimension = 1643
 
 
     def __init__(self, n_input_val, n_output, seq_len,**kwargs):
@@ -178,7 +178,7 @@ class BERT(nn.Module):
 
         #self.expand_layer = nn.Linear(config.n_embd, 4*100, bias=True)
         self.basenji_first_layer = nn.Linear(131072, 100000, bias=True)
-        
+        self.right_layer = nn.Linear(1000, 896, bias=True)
         self.basenji_last_layer = nn.Linear(config.n_embd, self.dimension, bias=True)
         
     def get_features(self, idx):
@@ -193,7 +193,9 @@ class BERT(nn.Module):
     def forward(self, idx):
         features = self.get_features(idx)
         #print("####features shape", features.size())
-        
+        x = x.transpose(-2,-1)
+        x = self.right_layer(x)
+        x = x.transpose(-2,-1)
         x = self.basenji_last_layer(features)
         #print("####after expand", expand.size())
         b, small_seq_len, w = x.size()
