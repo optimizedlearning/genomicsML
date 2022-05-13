@@ -179,7 +179,7 @@ class BERT(nn.Module):
         #self.expand_layer = nn.Linear(config.n_embd, 4*100, bias=True)
         self.basenji_first_layer = nn.Linear(131072, 100000, bias=True)
         self.right_layer = nn.Linear(1000, 896, bias=True)
-        self.basenji_last_layer = nn.Linear(config.n_embd, self.dimension, bias=True)
+        self.basenji_last_layer = nn.Linear(config.n_embd, config.dimension, bias=True)
         
     def get_features(self, idx):
         
@@ -199,8 +199,6 @@ class BERT(nn.Module):
         x = self.basenji_last_layer(features)
         #print("####after expand", expand.size())
         b, small_seq_len, w = x.size()
-        #unroll = x.view(b,100000,4)
-        #print("####output", unroll.size())
         
         return x.view(b,896,self.dimension)#unroll#.transpose(1, 2)
 

@@ -96,8 +96,8 @@ class Trainer:
                 targets = torch.tensor(example[1])
                 targets = targets.to(self.device)
                 # mask -> Indicates which position is mutated 
-                mask = example[2].float()
-                mask = mask.to(self.device)
+                # mask = example[2].float()
+                # mask = mask.to(self.device)
                 
                 # forward the model
                 with torch.set_grad_enabled(True):
