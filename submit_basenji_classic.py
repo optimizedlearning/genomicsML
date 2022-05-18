@@ -86,7 +86,7 @@ n_input_val = 1
 n_output_val = 1
 mconf = BERTConfig(n_input_val,n_output_val,seq_len=seq_len,n_attention_layer=n_attention_layer,n_head=n_head,n_embd=n_embd, attn_pdrop=attn_pdrop,resid_pdrop=resid_pdrop, embd_pdrop=embd_pdrop)
 model = BERT(mconf)
-#model =torch.nn.DataParallel(model)
+model =torch.nn.DataParallel(model)
 
 # load_path = './runs_performer/classic_transformer_4embd_lr3e-4/lrdecay1/bs8/n_att_layer5/head4/n_embd3500/seq_len100000/epoch20/nlines100000/04-23-2022_13-33-43/model'
 # loaded_model_dict = torch.load(load_path, map_location=torch.device('cpu')).state_dict()

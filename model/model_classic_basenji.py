@@ -63,7 +63,7 @@ class Conv_Embedding(nn.Module):
         
         x = self.encod(x)#.view(b,small_seq_len,w)
         #print("after encod", x.size())
-        b, _, small_seq_len, w = x.size()
+        b, small_seq_len, w = x.size()
         x = self.cnn1(x.view(b,small_seq_len,w).transpose(1, 2))
         #print("after conv1", x.size())
         x = F.relu(x)
@@ -177,25 +177,28 @@ class BERT(nn.Module):
         self.seq_len=config.seq_len
 
         #self.expand_layer = nn.Linear(config.n_embd, 4*100, bias=True)
-        self.basenji_first_layer = nn.Linear(131072, 100000, bias=True)
-        self.right_layer = nn.Linear(1000, 896, bias=True)
+        #self.basenji_first_layer = nn.Linear(131072, 100000, bias=True)
+        #self.right_layer = nn.Linear(1000, 896, bias=True)
         self.basenji_last_layer = nn.Linear(config.n_embd, config.dimension, bias=True)
         
     def get_features(self, idx):
-        
-        x = self.basenji_first_layer(idx)
+        print("first concat", idx.size())
+        x = idx[:,15536:115536]
+        print("first concat", x.size())
+        #x = self.basenji_first_layer(idx)
         x = self.acnn(x)
         x = self.aembd(x) # This is the position embeding layer
         x = self.blocks(x)
         x = self.norm(x)
+        
 
         return x
     def forward(self, idx):
         features = self.get_features(idx)
         #print("####features shape", features.size())
-        x = x.transpose(-2,-1)
-        x = self.right_layer(x)
-        x = x.transpose(-2,-1)
+        print("next concat", x.size())
+        x = x[:,52:948,:]
+        print("next concat", x.size())
         x = self.basenji_last_layer(features)
         #print("####after expand", expand.size())
         b, small_seq_len, w = x.size()

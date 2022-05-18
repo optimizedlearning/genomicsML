@@ -19,7 +19,7 @@ import functools
 class SeqDataset(Dataset):
 
     def __init__(self, type,numlines):
-        #self.numlines= numlines
+        self.numlines= numlines
         
         if type =='human':
             self.dataset = SeqDataset.get_dataset('human', 'train').batch(1)#.repeat()
@@ -104,15 +104,16 @@ class SeqDataset(Dataset):
     def encode_seq_add_target(example):
         #seq_len = self.seq_len
         human_seq=[]
-        sequence = example['sequence'][0]
+        sequence = example['sequence'][0]#.numpy()
         target = example['target'][0].numpy()
         #print(sequence)
-        for i in range(self.seq_len):
+        for i in range(131072):
             #print(seq[i])
             position = sequence[i]
-            print(position)
+            #print("position",position)
             if position[0]==1.0:
                 human_seq.append(0)
+                #print("position[0]",position[0])
             elif position[1]==1:
                 human_seq.append(1)
             elif position[2]==1:
@@ -121,5 +122,5 @@ class SeqDataset(Dataset):
                 human_seq.append(3)
             else:
                 human_seq.append(4)
-            print(type(target))
-        return human_seq, target
+        #print("human seq",human_seq)
+        return np.asarray(human_seq), target

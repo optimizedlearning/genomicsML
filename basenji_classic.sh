@@ -24,11 +24,11 @@
 
 module load python3/3.8.10
 module load tensorflow/2.3.1
-module load pytorch/1.11.0
+module load pytorch
 
 
 lr=3e-4
-batch_size=1
+batch_size=2
 n_attention_layer=5
 n_head=4
 n_embd=3500
