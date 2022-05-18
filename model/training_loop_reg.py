@@ -48,10 +48,14 @@ class Trainer:
         #Check Points Code go here - NOT IMPLEMENTED
 
         self.device = 'cpu'# if no GPU then it is cpu 
+        print(" 1 self.device",self.device)
         if torch.cuda.is_available():
             print("Let's use", torch.cuda.device_count(), "GPUs!")
             self.device = torch.cuda.current_device() # if there is GPU then use GPU 
-            self.model = torch.nn.DataParallel(self.model).to(self.device) 
+            print(" 2 self.device",self.device)
+            self.model = torch.nn.DataParallel(self.model,device_ids = [1, 0])#.to(self.device) 
+            #self.model = self.model.cuda()
+            self.model.to(self.device) 
                             # I think this is a combination of 2 lines of code: 
                             # 1. self.model = torch.nn.DataParallel(self.model)
                             # 2. self.model.to(device)
@@ -78,7 +82,7 @@ class Trainer:
             
             loader = DataLoader(data, batch_size=config.batch_size, num_workers=config.num_workers)
 
-            #print("it_total", it_total)
+
             #Assuming progress bar is always TRUE
             pbar = tqdm(enumerate(loader), total=len(loader))
             #print("len(loader) ", len(loader))
@@ -88,16 +92,22 @@ class Trainer:
             printed = False
             
             for it , example in pbar:
+                #print("example", example)
+                x,targets=example
                 #print("it", it)
                 # X -> Mask sequence
-                x = example[0].long()
+                #x = example[0]#.long()
+                #x = torch.tensor(example[0])
+                #print(x.shape)
+                #print(x)
+                x = torch.tensor(x,dtype=torch.long)
                 x = x.to(self.device)
+                print(" 3 self.device",self.device)
                 # Targets -> Original sequence
-                targets = torch.tensor(example[1])
+                targets = torch.tensor(targets)
                 targets = targets.to(self.device)
-                # mask -> Indicates which position is mutated 
-                # mask = example[2].float()
-                # mask = mask.to(self.device)
+                print(" 4 self.device",self.device)
+                
                 
                 # forward the model
                 with torch.set_grad_enabled(True):
@@ -138,7 +148,7 @@ class Trainer:
                         # loss = (loss * mask).mean()
 
                         
-                        loss = loss_function(x,targets)
+                        loss = loss_function(logits,targets)
                     
                     #Backprop and update the parameters
                     #Zero all of the gradients for the variables it will update
