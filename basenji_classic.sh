@@ -28,10 +28,10 @@ module load pytorch
 
 
 lr=3e-4
-batch_size=2
-n_attention_layer=5
+batch_size=1
+n_attention_layer=1
 n_head=4
-n_embd=3500
+n_embd=2000
 numlines=100000
 seq_len=100000
 epochs=20

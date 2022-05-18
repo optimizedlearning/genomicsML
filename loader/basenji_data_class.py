@@ -20,33 +20,33 @@ class SeqDataset(Dataset):
 
     def __init__(self, type,numlines):
         self.numlines= numlines
-        
+
         if type =='human':
             self.dataset = SeqDataset.get_dataset('human', 'train').batch(1)#.repeat()
         if type =='mouse':
             self.dataset = SeqDataset.get_dataset('mouse', 'train').batch(1)#.repeat()
-        
+
         self.it = iter(self.dataset)
         self.seq_len = 131072
 
 
     def __len__(self):
-        
+
         return self.numlines
 
     def __getitem__(self,idx):
-        
+
         example = next(self.it)
-        
+
         return SeqDataset.encode_seq_add_target(example)
-    
-    
+
+
 ########################################################
 
     def get_targets(organism):
         targets_txt = f'https://raw.githubusercontent.com/calico/basenji/master/manuscripts/cross2020/targets_{organism}.txt'
         return pd.read_csv(targets_txt, sep='\t')
-    
+
     def organism_path(organism):
         #return os.path.join('gs://basenji_barnyard/data', organism)
         return os.path.join('./basenji/data', organism)
@@ -103,24 +103,8 @@ class SeqDataset(Dataset):
 
     def encode_seq_add_target(example):
         #seq_len = self.seq_len
-        human_seq=[]
         sequence = example['sequence'][0]#.numpy()
         target = example['target'][0].numpy()
         #print(sequence)
-        for i in range(131072):
-            #print(seq[i])
-            position = sequence[i]
-            #print("position",position)
-            if position[0]==1.0:
-                human_seq.append(0)
-                #print("position[0]",position[0])
-            elif position[1]==1:
-                human_seq.append(1)
-            elif position[2]==1:
-                human_seq.append(2)
-            elif position[3]==1:
-                human_seq.append(3)
-            else:
-                human_seq.append(4)
-        #print("human seq",human_seq)
-        return np.asarray(human_seq), target
+        human_seq = np.argmax(sequence, axis=1)
+        return human_seq, target

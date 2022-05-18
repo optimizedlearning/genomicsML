@@ -48,12 +48,12 @@ class Trainer:
         #Check Points Code go here - NOT IMPLEMENTED
 
         self.device = 'cpu'# if no GPU then it is cpu 
-        print(" 1 self.device",self.device)
+        #print(" 1 self.device",self.device)
         if torch.cuda.is_available():
             print("Let's use", torch.cuda.device_count(), "GPUs!")
             self.device = torch.cuda.current_device() # if there is GPU then use GPU 
-            print(" 2 self.device",self.device)
-            self.model = torch.nn.DataParallel(self.model,device_ids = [1, 0])#.to(self.device) 
+            #print(" 2 self.device",self.device)
+            self.model = torch.nn.DataParallel(self.model)#,device_ids=[1, 0])#.to(self.device) 
             #self.model = self.model.cuda()
             self.model.to(self.device) 
                             # I think this is a combination of 2 lines of code: 
@@ -102,11 +102,11 @@ class Trainer:
                 #print(x)
                 x = torch.tensor(x,dtype=torch.long)
                 x = x.to(self.device)
-                print(" 3 self.device",self.device)
+                #print(" 3 self.device",self.device)
                 # Targets -> Original sequence
                 targets = torch.tensor(targets)
                 targets = targets.to(self.device)
-                print(" 4 self.device",self.device)
+                #print(" 4 self.device",self.device)
                 
                 
                 # forward the model
@@ -185,7 +185,7 @@ class Trainer:
 
         it_total = 0
         for epoch in range(config.epochs):
-            print("config.epochs: ", config.epochs)
+            #print("config.epochs: ", config.epochs)
             it_total= run_epoch(it_total)
             self.train_dataset.restart()
             

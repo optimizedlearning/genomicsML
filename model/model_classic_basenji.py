@@ -142,6 +142,7 @@ class Block(nn.Module):
         self.ln2 = nn.LayerNorm(config.n_embd)
         self.attn = SelfAttention(config)
 
+
         n_intermediate = config.n_intermediate
         if n_intermediate is None:
             n_intermediate = config.n_embd#4 *config.n_embd 
@@ -175,16 +176,15 @@ class BERT(nn.Module):
         self.norm = nn.LayerNorm(config.n_embd)
 
         self.seq_len=config.seq_len
+        self.dimension = 1643
 
-        #self.expand_layer = nn.Linear(config.n_embd, 4*100, bias=True)
-        #self.basenji_first_layer = nn.Linear(131072, 100000, bias=True)
-        #self.right_layer = nn.Linear(1000, 896, bias=True)
-        self.basenji_last_layer = nn.Linear(config.n_embd, config.dimension, bias=True)
+
+        self.basenji_last_layer = nn.Linear(config.n_embd, self.dimension, bias=True)
         
     def get_features(self, idx):
-        print("first concat", idx.size())
+        #print("first concat", idx.size())
         x = idx[:,15536:115536]
-        print("first concat", x.size())
+        #print("first concat", x.size())
         #x = self.basenji_first_layer(idx)
         x = self.acnn(x)
         x = self.aembd(x) # This is the position embeding layer
@@ -196,10 +196,10 @@ class BERT(nn.Module):
     def forward(self, idx):
         features = self.get_features(idx)
         #print("####features shape", features.size())
-        print("next concat", x.size())
-        x = x[:,52:948,:]
-        print("next concat", x.size())
-        x = self.basenji_last_layer(features)
+        #print("next concat", features.size())
+        x = features[:,52:948,:]
+        #print("next concat", x.size())
+        x = self.basenji_last_layer(x)
         #print("####after expand", expand.size())
         b, small_seq_len, w = x.size()
         
