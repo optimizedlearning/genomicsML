@@ -51,7 +51,9 @@ class Trainer:
         #print(" 1 self.device",self.device)
         if torch.cuda.is_available():
             print("Let's use", torch.cuda.device_count(), "GPUs!")
-            self.device = torch.cuda.current_device() # if there is GPU then use GPU 
+            with torch.cuda.device(0):
+                self.device = torch.cuda.current_device()
+            #self.device = torch.cuda.current_device() # if there is GPU then use GPU 
             #print(" 2 self.device",self.device)
             self.model = torch.nn.DataParallel(self.model)#,device_ids=[1, 0])#.to(self.device) 
             #self.model = self.model.cuda()
