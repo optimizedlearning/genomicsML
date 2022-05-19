@@ -6,6 +6,7 @@ import sys
 import torch
 import torch.nn as nn
 from torch.nn import functional as F
+from model.helpers import cparam
 
 
 # What is this?
@@ -117,16 +118,13 @@ class SelfAttention(nn.Module):
         q = self.query(x).view(B, T, self.n_head, C //
                                self.n_head).transpose(1, 2)  # (B, nh, T, hs)
         v = self.value(x).view(B, T, self.n_head, C // self.n_head).transpose(1, 2)  # (B, nh, T, hs)
-        #v = x.view(B, T, self.n_head, C // self.n_head).transpose(1, 2)  # (B, nh, T, hs)
-
+        
         # bi-directional self-attention; Self-attend: (B, nh, T, hs) x (B, nh, hs, T) -> (B, nh, T, T)
         att = (q @ k.transpose(-2, -1)) * (1.0 / math.sqrt(k.size(-1)))
         att = F.softmax(att, dim=-1)
         att = self.attn_drop(att)
         y = att @ v  # (B, nh, T, T) x (B, nh, T, hs) -> (B, nh, T, hs)
-        # re-assemble all head outputs side by side
-        #y = att
-
+        
         y = y.transpose(1, 2).contiguous().view(B, T, C)
 
         # output projection
@@ -182,23 +180,28 @@ class BERT(nn.Module):
         self.basenji_last_layer = nn.Linear(config.n_embd, self.dimension, bias=True)
         
     def get_features(self, idx):
-        #print("first concat", idx.size())
-        x = idx[:,15536:115536]
-        #print("first concat", x.size())
-        #x = self.basenji_first_layer(idx)
-        x = self.acnn(x)
+        
+        # x = idx[:,15536:115536]
+        
+        x = self.acnn(idx)
         x = self.aembd(x) # This is the position embeding layer
         x = self.blocks(x)
         x = self.norm(x)
+        # c_cnn = cparam( self.acnn)
+        # print("c_cnn: ",c_cnn)
+        # c_embd = cparam( self.aembd)
+        # print("c_embd: ",c_embd)
+        # c_blocks = cparam( self.blocks)
+        # print("c_blocks: ",c_blocks)
         
 
         return x
     def forward(self, idx):
         features = self.get_features(idx)
-        #print("####features shape", features.size())
-        #print("next concat", features.size())
+        
         x = features[:,52:948,:]
-        #print("next concat", x.size())
+        # c_basenji_last_layer = cparam(self.basenji_last_layer)
+        # print("c_basenji_last_layer: ",c_basenji_last_layer)
         x = self.basenji_last_layer(x)
         #print("####after expand", expand.size())
         b, small_seq_len, w = x.size()

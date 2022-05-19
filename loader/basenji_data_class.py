@@ -107,4 +107,6 @@ class SeqDataset(Dataset):
         target = example['target'][0].numpy()
         #print(sequence)
         human_seq = np.argmax(sequence, axis=1)
+
+        human_seq = human_seq[15536:115536]
         return human_seq, target
