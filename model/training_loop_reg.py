@@ -48,19 +48,16 @@ class Trainer:
         #Check Points Code go here - NOT IMPLEMENTED
 
         self.device = 'cpu'# if no GPU then it is cpu 
-        #print(" 1 self.device",self.device)
+        
         if torch.cuda.is_available():
             print("Let's use", torch.cuda.device_count(), "GPUs!")
             with torch.cuda.device(0):
-                self.device = torch.cuda.current_device()
-            #self.device = torch.cuda.current_device() # if there is GPU then use GPU 
-            #print(" 2 self.device",self.device)
+                self.device = torch.cuda.current_device()# if there is GPU then use GPU 
             self.model = torch.nn.DataParallel(self.model)#,device_ids=[1, 0])#.to(self.device) 
-            #self.model = self.model.cuda()
             self.model.to(self.device) 
-                            # I think this is a combination of 2 lines of code: 
-                            # 1. self.model = torch.nn.DataParallel(self.model)
-                            # 2. self.model.to(device)
+            # I think this is a combination of 2 lines of code: 
+            # 1. self.model = torch.nn.DataParallel(self.model)
+            # 2. self.model.to(device)
                         
     def train(self):
         model, config = self.model, self.config
@@ -87,29 +84,21 @@ class Trainer:
 
             #Assuming progress bar is always TRUE
             pbar = tqdm(enumerate(loader), total=len(loader))
-            #print("len(loader) ", len(loader))
+            
             running_loss = 0.0
             last_time = time.monotonic()
 
             printed = False
             
-            for it , example in pbar:
-                #print("example", example)
-                x,targets=example
-                #print("it", it)
-                # X -> Mask sequence
-                #x = example[0]#.long()
-                #x = torch.tensor(example[0])
-                #print(x.shape)
-                #print(x)
+            for it , (x,targets) in pbar:
+                
+                
                 x = torch.tensor(x,dtype=torch.long)
                 x = x.to(self.device)
-                #print(" 3 self.device",self.device)
+                
                 # Targets -> Original sequence
                 targets = torch.tensor(targets)
                 targets = targets.to(self.device)
-                #print(" 4 self.device",self.device)
-                
                 
                 # forward the model
                 with torch.set_grad_enabled(True):
@@ -138,17 +127,6 @@ class Trainer:
                     loss = None
                     accuracy = None
                     if targets is not None:
-                        #Accuracy -> The predictions right now are the logits (output of the mode)
-                        #Convert the logits to actual predictions
-                        # _, predictions = torch.max(logits.view(-1, logits.size(-1)), 1)
-                        # total = torch.sum(targets.view(-1) != -100)
-                        # correct = (predictions == targets.view(-1)).sum()
-                        # accuracy = correct/(total+0.0000001)
-                        
-                        # loss = F.cross_entropy(
-                        #     logits.view(-1, logits.size(-1)), targets.view(-1))
-                        # loss = (loss * mask).mean()
-
                         
                         loss = loss_function(logits,targets)
                     
