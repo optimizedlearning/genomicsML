@@ -22,16 +22,16 @@
 #$ -l h_rt=600:00:00
 
 
-module load python3/3.8.10
+module load python3/3.7.9
 module load tensorflow/2.3.1
-module load pytorch
+module load pytorch/1.7.0
 
 
 lr=3e-4
-batch_size=1
-n_attention_layer=1
+batch_size=2
+n_attention_layer=5
 n_head=4
-n_embd=2000
+n_embd=3500
 numlines=100000
 seq_len=100000
 epochs=20

@@ -5,13 +5,14 @@ from torch.nn import functional as F
 
 import sys
 
-
 import model.model_classic_basenji as model
 import model.training_loop_reg as trainer
 import loader.basenji_data_class as dataset
 
+
 ################################################################
 import argparse
+
 parser = argparse.ArgumentParser(description='Pretrain a BERT model on genomic data.')
 
 parser.add_argument('--learning_rate', '-lr', type=float, default= 3e-4)
@@ -35,8 +36,6 @@ args = parser.parse_args()
 
 
 
-
-
 print("Pretraining Bert with the following arguments:")
 for arg in vars(args):
     print(arg, getattr(args, arg))
@@ -50,8 +49,7 @@ if torch.cuda.is_available():
 
 # Settings 
 
-pickle_path = 'Downstream_Data.pkl'
-
+pickle_path = '100k_line_100k_len_Mar_25.pickle'
 
 lr = args.learning_rate
 lr_decay= False
@@ -72,7 +70,6 @@ resid_pdrop=args.resid_pdrop
 attn_pdrop=args.attn_pdrop
 
 
-
 train_dataset = dataset.SeqDataset(numlines=numlines,type ='mouse')
 
 
@@ -86,33 +83,25 @@ n_input_val = 1
 n_output_val = 1
 mconf = BERTConfig(n_input_val,n_output_val,seq_len=seq_len,n_attention_layer=n_attention_layer,n_head=n_head,n_embd=n_embd, attn_pdrop=attn_pdrop,resid_pdrop=resid_pdrop, embd_pdrop=embd_pdrop)
 model = BERT(mconf)
-#model =torch.nn.DataParallel(model)
-
-# load_path = './runs_performer/classic_transformer_4embd_lr3e-4/lrdecay1/bs8/n_att_layer5/head4/n_embd3500/seq_len100000/epoch20/nlines100000/04-23-2022_13-33-43/model'
-# loaded_model_dict = torch.load(load_path, map_location=torch.device('cpu')).state_dict()
-
-# # initial model state
-# model_dict = model.state_dict()
-# unselected_layers = ['module.expand_layer.weight', 'module.expand_layer.bias']
-
-# # update initial with loaded model dict
-# pretrained_dict = {k: v for k, v in loaded_model_dict.items() if (k not in unselected_layers)}
-# model_dict.update(pretrained_dict)
-
-# # load the updated initial to model
-# model.load_state_dict(model_dict)
 
 
+# Trainer part
+# Extract class
 Trainer = trainer.Trainer
 TrainerConfig = trainer.TrainerConfig
 
-
+# Creat instantiation
 tconf = TrainerConfig(epochs=epochs, batch_size=batch_size,
                     learning_rate= lr,logdir= logdir,lr_decay = lr_decay,
-                    model_name= logdir+'/TATA_model')
+                    model_name= logdir+'/model')
 
 
 trainer = Trainer(model, train_dataset, tconf)
 
-
+# Train
 trainer.train()
+
+
+
+
+

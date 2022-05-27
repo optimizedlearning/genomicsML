@@ -1,5 +1,5 @@
 import torch
-import tensorflow 
+#import tensorflow 
 from tqdm import tqdm
 import torch.optim as optim
 from torch.utils.data.dataloader import DataLoader
@@ -42,23 +42,26 @@ class Trainer:
         self.model = model
         self.config = config
         self.train_dataset = train_dataset
-        self.reg_or_classify = 'classify'
+        self.reg_or_classify = 'reg'
         self.tokens = 0
 
         #Check Points Code go here - NOT IMPLEMENTED
 
         self.device = 'cpu'# if no GPU then it is cpu 
-        
         if torch.cuda.is_available():
+            torch.cuda.empty_cache()
             print("Let's use", torch.cuda.device_count(), "GPUs!")
             with torch.cuda.device(0):
-                self.device = torch.cuda.current_device()# if there is GPU then use GPU 
-            self.model = torch.nn.DataParallel(self.model)#,device_ids=[1, 0])#.to(self.device) 
-            self.model.to(self.device) 
-            # I think this is a combination of 2 lines of code: 
-            # 1. self.model = torch.nn.DataParallel(self.model)
-            # 2. self.model.to(device)
-                        
+                self.device = torch.cuda.current_device() # if there is GPU then use GPU  #torch.device("cuda")#
+            print("self.device", self.device )
+            #self.model = torch.nn.DataParallel(self.model,).to(self.device) 
+            self.model = torch.nn.DataParallel(self.model).to(self.device) 
+            #self.model.to(self.device)
+                            
+            
+
+
+
     def train(self):
         model, config = self.model, self.config
 
@@ -81,10 +84,10 @@ class Trainer:
             
             loader = DataLoader(data, batch_size=config.batch_size, num_workers=config.num_workers)
 
-
+            #print("it_total", it_total)
             #Assuming progress bar is always TRUE
             pbar = tqdm(enumerate(loader), total=len(loader))
-            
+            #print("len(loader) ", len(loader))
             running_loss = 0.0
             last_time = time.monotonic()
 
@@ -92,14 +95,17 @@ class Trainer:
             
             for it , (x,targets) in pbar:
                 
-                
+
                 x = torch.tensor(x,dtype=torch.long)
                 x = x.to(self.device)
                 
-                # Targets -> Original sequence
                 targets = torch.tensor(targets)
                 targets = targets.to(self.device)
-                
+
+                b, d, m, n = targets.size()
+                print("b, d, m, n ",b, d, m, n )
+                targets = targets.view(b,m,n)
+
                 # forward the model
                 with torch.set_grad_enabled(True):
                     
@@ -122,12 +128,15 @@ class Trainer:
                         lr = config.learning_rate
                     
                     logits = model(x)
-                    
+                    print("1, here, ", torch.cuda.memory_summary())
                     #If we are given some desired targets also calculate the loss
                     loss = None
-                    accuracy = None
-                    if targets is not None:
+                    
                         
+
+                    if targets is not None:
+                        print("target.size in training loop", targets.shape)
+                        print("logits",logits.shape)
                         loss = loss_function(logits,targets)
                     
                     #Backprop and update the parameters
@@ -136,11 +145,14 @@ class Trainer:
 
                     #BackwardPass: compute gradient of the loss with respect to model
                     loss.backward()
+                    print("2, here, ", torch.cuda.memory_summary())
 
                     #gradient clipping
                     torch.nn.utils.clip_grad_norm_(model.parameters(), config.grad_norm_clip)
 
                     optimizer.step()  #update the parameters
+
+
 
 
                     #Speed 
@@ -160,12 +172,12 @@ class Trainer:
 
                     #Returns the loses
                     running_loss += (loss.item() - running_loss)/min(it+1.0, 1000.0)
-                    pbar.set_description(f"epoch {epoch+1} iter {it}: train loss {loss.item():.5f}. Accuracy {accuracy}, running loss {running_loss:0.5f}, Iteration/second {1.0/delta_time}")
+                    pbar.set_description(f"epoch {epoch+1} iter {it}: train loss {loss.item():.5f}. , running loss {running_loss:0.5f}, Iteration/second {1.0/delta_time}")
             return it_total
 
         it_total = 0
         for epoch in range(config.epochs):
-            #print("config.epochs: ", config.epochs)
+            print("config.epochs: ", config.epochs)
             it_total= run_epoch(it_total)
             self.train_dataset.restart()
             

@@ -170,7 +170,7 @@ class BERT(nn.Module):
         self.aembd = Postion_Embeddings(config)
         
         self.blocks = nn.Sequential(*[Block(config)
-                      for _ in range(config.n_attention_layer)])
+                       for _ in range(config.n_attention_layer)])
         self.norm = nn.LayerNorm(config.n_embd)
 
         self.seq_len=config.seq_len
@@ -178,6 +178,8 @@ class BERT(nn.Module):
 
 
         self.basenji_last_layer = nn.Linear(config.n_embd, self.dimension, bias=True)
+
+        
         
     def get_features(self, idx):
         
@@ -187,12 +189,7 @@ class BERT(nn.Module):
         x = self.aembd(x) # This is the position embeding layer
         x = self.blocks(x)
         x = self.norm(x)
-        # c_cnn = cparam( self.acnn)
-        # print("c_cnn: ",c_cnn)
-        # c_embd = cparam( self.aembd)
-        # print("c_embd: ",c_embd)
-        # c_blocks = cparam( self.blocks)
-        # print("c_blocks: ",c_blocks)
+        
         
 
         return x
@@ -205,6 +202,13 @@ class BERT(nn.Module):
         x = self.basenji_last_layer(x)
         #print("####after expand", expand.size())
         b, small_seq_len, w = x.size()
+
+        # c_cnn = cparam( self.acnn)
+        # print("c_cnn: ",c_cnn)
+        # c_embd = cparam( self.aembd)
+        # print("c_embd: ",c_embd)
+        # c_blocks = cparam( self.blocks)
+        # print("c_blocks: ",c_blocks)
         
         return x.view(b,896,self.dimension)#unroll#.transpose(1, 2)
 
