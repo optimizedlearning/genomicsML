@@ -45,17 +45,17 @@ class Trainer:
         self.reg_or_classify = 'reg'
         self.tokens = 0
 
-        #Check Points Code go here - NOT IMPLEMENTED
-
+        
         self.device = 'cpu'# if no GPU then it is cpu 
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
             print("Let's use", torch.cuda.device_count(), "GPUs!")
-            with torch.cuda.device(0):
-                self.device = torch.cuda.current_device() # if there is GPU then use GPU  #torch.device("cuda")#
+            #with torch.cuda.device(0):
+            self.device = torch.cuda.current_device() # if there is GPU then use GPU  #torch.device("cuda")#
+            #self.device = torch.device("cuda")
             print("self.device", self.device )
-            #self.model = torch.nn.DataParallel(self.model,).to(self.device) 
-            self.model = torch.nn.DataParallel(self.model).to(self.device) 
+            #self.model = torch.nn.DataParallel(self.model).to(self.device) 
+            self.model = torch.nn.DataParallel(self.model,device_ids=[1]).to(self.device) 
             #self.model.to(self.device)
                             
             
@@ -94,12 +94,16 @@ class Trainer:
             printed = False
             
             for it , (x,targets) in pbar:
+
+                x = x.long().clone().detach()
                 
 
-                x = torch.tensor(x,dtype=torch.long)
+                #x = torch.tensor(x,dtype=torch.long)
                 x = x.to(self.device)
+                #print("")
                 
-                targets = torch.tensor(targets)
+                targets = targets.clone().detach()
+                #targets = torch.tensor(targets)
                 targets = targets.to(self.device)
 
                 b, d, m, n = targets.size()
@@ -128,7 +132,7 @@ class Trainer:
                         lr = config.learning_rate
                     
                     logits = model(x)
-                    print("1, here, ", torch.cuda.memory_summary())
+                    #print("1, here, ", torch.cuda.memory_summary())
                     #If we are given some desired targets also calculate the loss
                     loss = None
                     
@@ -136,7 +140,7 @@ class Trainer:
 
                     if targets is not None:
                         print("target.size in training loop", targets.shape)
-                        print("logits",logits.shape)
+                        #print("logits",logits.shape)
                         loss = loss_function(logits,targets)
                     
                     #Backprop and update the parameters
@@ -145,7 +149,7 @@ class Trainer:
 
                     #BackwardPass: compute gradient of the loss with respect to model
                     loss.backward()
-                    print("2, here, ", torch.cuda.memory_summary())
+                    #print("2, here, ", torch.cuda.memory_summary())
 
                     #gradient clipping
                     torch.nn.utils.clip_grad_norm_(model.parameters(), config.grad_norm_clip)
