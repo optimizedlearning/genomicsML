@@ -48,16 +48,19 @@ class Trainer:
         
         self.device = 'cpu'# if no GPU then it is cpu 
         if torch.cuda.is_available():
-            torch.cuda.empty_cache()
+            #torch.cuda.empty_cache()
+            print("torch._C._cuda_getDevice()",torch._C._cuda_getDevice())
+            print("torch.cuda.current_device()", torch.cuda.current_device() )
             print("Let's use", torch.cuda.device_count(), "GPUs!")
-            #with torch.cuda.device(0):
+            #with torch.cuda.device(0): 
             self.device = torch.cuda.current_device() # if there is GPU then use GPU  #torch.device("cuda")#
             #self.device = torch.device("cuda")
-            print("self.device", self.device )
-            #self.model = torch.nn.DataParallel(self.model).to(self.device) 
-            self.model = torch.nn.DataParallel(self.model,device_ids=[1]).to(self.device) 
-            #self.model.to(self.device)
-                            
+            print("in training loop self.device", self.device )
+            self.model = torch.nn.DataParallel(self.model, device_ids=[0,1])#.to(self.device) 
+            #self.model = torch.nn.DataParallel(self.model)#.to(self.device) 
+            self.model.to(self.device)
+            #self.model.to(1)
+            
             
 
 
@@ -131,8 +134,12 @@ class Trainer:
                     else:
                         lr = config.learning_rate
                     
+                    
+                    print("1, here, ", torch.cuda.memory_summary(0))
+                    print("1, here, ", torch.cuda.memory_summary(1))
+                    #print("1, here, ", torch.cuda.memory_summary(2))
+                    #print("1, here, ", torch.cuda.memory_summary(3))
                     logits = model(x)
-                    #print("1, here, ", torch.cuda.memory_summary())
                     #If we are given some desired targets also calculate the loss
                     loss = None
                     
