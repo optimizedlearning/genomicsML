@@ -1,8 +1,7 @@
-import random
-from torch.utils.data import Dataset
-import io
-import pickle
 
+from torch.utils.data import Dataset
+
+import torch
 
 import numpy as np
 import pandas as pd
@@ -10,7 +9,7 @@ import time
 import os
 
 import tensorflow as tf
-import glob
+
 import json
 import functools
 
@@ -20,12 +19,12 @@ class SeqDataset(Dataset):
 
     def __init__(self, type,numlines):
         self.numlines= numlines
-
+        #print("1", torch.cuda.current_device())
         if type =='human':
-            self.dataset = SeqDataset.get_dataset('human', 'train').batch(1)#.repeat()
-        if type =='mouse':
-            self.dataset = SeqDataset.get_dataset('mouse', 'train').batch(1)#.repeat()
-
+            self.dataset = SeqDataset.get_dataset('human', 'train').batch(1).repeat()
+        else:
+            self.dataset = SeqDataset.get_dataset('mouse', 'train').batch(1).repeat()
+        #print("2", torch.cuda.current_device())
         self.it = iter(self.dataset)
         self.seq_len = 131072
 
@@ -35,9 +34,9 @@ class SeqDataset(Dataset):
         return self.numlines
 
     def __getitem__(self,idx):
-
+        #print("3", torch.cuda.current_device())
         example = next(self.it)
-
+        #print("4", torch.cuda.current_device())
         return SeqDataset.encode_seq_add_target(example)
 
 
@@ -55,12 +54,18 @@ class SeqDataset(Dataset):
 
 
     def get_dataset(organism, subset, num_threads=8):
+        print("in get dataset 1: ", torch.cuda.current_device())
         metadata = SeqDataset.get_metadata(organism)
+        print("in get dataset 2: ", torch.cuda.current_device())
         dataset = tf.data.TFRecordDataset(SeqDataset.tfrecord_files(organism, subset),
                                         compression_type='ZLIB',
                                         num_parallel_reads=num_threads)
-        dataset = dataset.map(functools.partial(SeqDataset.deserialize, metadata=metadata),
-                            num_parallel_calls=num_threads)
+
+        print("HERE!!!!!!!!!! The current_device changed from 0 to 1.")                                
+        print("in get dataset 3: ", torch.cuda.current_device())
+        dataset = dataset.map(functools.partial(SeqDataset.deserialize, metadata=metadata))
+                            #num_parallel_calls=num_threads)
+        print("in get dataset 4: ", torch.cuda.current_device())
         return dataset
 
 
@@ -75,9 +80,16 @@ class SeqDataset(Dataset):
 
     def tfrecord_files(organism, subset):
         # Sort the values by int(*).
-        return sorted(tf.io.gfile.glob(os.path.join(
+        print("in get dataset 2.1: ", torch.cuda.current_device())
+
+        k = sorted(tf.io.gfile.glob(os.path.join(
         SeqDataset.organism_path(organism), 'tfrecords', f'{subset}-*.tfr'
         )), key=lambda x: int(x.split('-')[-1].split('.')[0]))
+        print("in get dataset 2.2: ", torch.cuda.current_device())
+        return k
+        # return sorted(tf.io.gfile.glob(os.path.join(
+        # SeqDataset.organism_path(organism), 'tfrecords', f'{subset}-*.tfr'
+        # )), key=lambda x: int(x.split('-')[-1].split('.')[0]))
 
 
     def deserialize(serialized_example, metadata):
@@ -104,9 +116,13 @@ class SeqDataset(Dataset):
     def encode_seq_add_target(example):
         #seq_len = self.seq_len
         sequence = example['sequence'][0]#.numpy()
-        target = example['target'][0].numpy()
+        target = example['target'].numpy()
         #print(sequence)
-        human_seq = np.argmax(sequence, axis=1)
+        sequence  = np.argmax(sequence, axis=1)
 
-        human_seq = human_seq[15536:115536]
-        return human_seq, target
+        sequence = sequence [15536:115536]
+
+
+        #print("x.size", sequence .size)
+        #print("target.size", target.shape)
+        return sequence , target
