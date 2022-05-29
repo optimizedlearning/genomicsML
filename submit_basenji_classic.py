@@ -7,7 +7,7 @@ import sys
 
 import model.model_classic_basenji as model
 import model.training_loop_reg as trainer
-import loader.basenji_data_class as dataset
+import loader.pickledataset as dataset
 
 
 ################################################################
@@ -18,7 +18,7 @@ parser = argparse.ArgumentParser(description='Pretrain a BERT model on genomic d
 parser.add_argument('--learning_rate', '-lr', type=float, default= 3e-4)
 parser.add_argument('--batch_size', '-b', type=int, default=16)
 parser.add_argument('--epochs', '-e', type=int, default=992)
-
+parser.add_argument('--human_mouse', type=int, default=0)
 parser.set_defaults(lr_decay=False)
 parser.add_argument('--n_attention_layer', type=int, default=12)
 parser.add_argument('--n_head', type=int, default=12)
@@ -49,7 +49,7 @@ if torch.cuda.is_available():
 
 # Settings 
 
-pickle_path = '100k_line_100k_len_Mar_25.pickle'
+#pickle_path = 'basenji_human_test2.pickle'
 
 lr = args.learning_rate
 lr_decay= False
@@ -68,10 +68,17 @@ n_embd=args.n_embd
 embd_pdrop=args.embd_pdrop
 resid_pdrop=args.resid_pdrop
 attn_pdrop=args.attn_pdrop
+human_mouse=args.human_mouse
 
 
-train_dataset = dataset.SeqDataset(numlines=numlines,type ='mouse')
-
+if human_mouse==1:
+    pickle_path= 'basenji_mouse_test.pickle'
+    exp_num = 1643
+if human_mouse==2:
+    pickle_path= 'basenji_human_test2.pickle'
+    exp_num = 5313
+#train_dataset = dataset.SeqDataset(numlines=numlines,type ='mouse')
+train_dataset = dataset.SeqDataset(pickle_path,numlines=numlines)
 
 # Model part
 # Extract class
@@ -81,7 +88,7 @@ BERTConfig = model.BERTConfig
 # Creat instantiation
 n_input_val = 1
 n_output_val = 1
-mconf = BERTConfig(n_input_val,n_output_val,seq_len=seq_len,n_attention_layer=n_attention_layer,n_head=n_head,n_embd=n_embd, attn_pdrop=attn_pdrop,resid_pdrop=resid_pdrop, embd_pdrop=embd_pdrop)
+mconf = BERTConfig(n_input_val,n_output_val,seq_len=seq_len,n_attention_layer=n_attention_layer,n_head=n_head,n_embd=n_embd, attn_pdrop=attn_pdrop,resid_pdrop=resid_pdrop, embd_pdrop=embd_pdrop,exp_num=exp_num)
 model = BERT(mconf)
 
 

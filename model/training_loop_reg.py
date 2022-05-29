@@ -54,9 +54,9 @@ class Trainer:
             print("Let's use", torch.cuda.device_count(), "GPUs!")
             #with torch.cuda.device(0): 
             self.device = torch.cuda.current_device() # if there is GPU then use GPU  #torch.device("cuda")#
-            #self.device = torch.device("cuda")
+            
             print("in training loop self.device", self.device )
-            self.model = torch.nn.DataParallel(self.model, device_ids=[0,1])#.to(self.device) 
+            #self.model = torch.nn.DataParallel(self.model)#.to(self.device) 
             #self.model = torch.nn.DataParallel(self.model)#.to(self.device) 
             self.model.to(self.device)
             #self.model.to(1)
@@ -96,21 +96,21 @@ class Trainer:
 
             printed = False
             
-            for it , (x,targets) in pbar:
-
-                x = x.long().clone().detach()
+            for it , one_seq in pbar:
+                
+                x = one_seq[0].long().clone().detach()
                 
 
                 #x = torch.tensor(x,dtype=torch.long)
                 x = x.to(self.device)
                 #print("")
-                
-                targets = targets.clone().detach()
+                #print(x.size())
+                targets = one_seq[1].clone().detach()
                 #targets = torch.tensor(targets)
                 targets = targets.to(self.device)
 
                 b, d, m, n = targets.size()
-                print("b, d, m, n ",b, d, m, n )
+                #print("b, d, m, n ",b, d, m, n )
                 targets = targets.view(b,m,n)
 
                 # forward the model
@@ -135,8 +135,8 @@ class Trainer:
                         lr = config.learning_rate
                     
                     
-                    print("1, here, ", torch.cuda.memory_summary(0))
-                    print("1, here, ", torch.cuda.memory_summary(1))
+                    #print("1, here, ", torch.cuda.memory_summary(0))
+                    #print("1, here, ", torch.cuda.memory_summary(1))
                     #print("1, here, ", torch.cuda.memory_summary(2))
                     #print("1, here, ", torch.cuda.memory_summary(3))
                     logits = model(x)
@@ -146,7 +146,7 @@ class Trainer:
                         
 
                     if targets is not None:
-                        print("target.size in training loop", targets.shape)
+                        #print("target.size in training loop", targets.shape)
                         #print("logits",logits.shape)
                         loss = loss_function(logits,targets)
                     
