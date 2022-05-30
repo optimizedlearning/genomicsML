@@ -6,17 +6,12 @@ import pickle
 
 class SeqDataset(Dataset):
 
-    def __init__(self, input_file_name,numlines):
+    def __init__(self, input_file_name,numlines,skip_numlines):
         self.numlines= numlines
         self.input_file_name = input_file_name
         self.pickle_file = open(input_file_name, "rb")
-        '''
-        for i in range(0, 40):
-            pickle.load(self.pickle_file)
-            #print("i", i)
-        '''
-        #self.pickle_file.seek(40)
         
+        SeqDataset.skip_line(self,skip_numlines=skip_numlines)
 
     def __len__(self):
         
@@ -27,21 +22,23 @@ class SeqDataset(Dataset):
         
         try:
             one_seq = pickle.load(self.pickle_file)
+            #print(one_seq)
             
         except EOFError:
-            #print("starting from ")
-            #self.pickle_file = open(self.input_file_name, "rb")
-
+            
             raise StopIteration
-            #print("end of file")
+            
         return one_seq
     def restart(self):
-        #print("restarting the dataset")
-        #seek()
+        
         self.pickle_file = open(self.input_file_name, "rb")
-        '''
-        for i in range(0, 40):
+    
+    def skip_line(self, skip_numlines):
+        
+        for i in range(0, skip_numlines):
             pickle.load(self.pickle_file)
-            #print("i", i)
-            '''
+            if i== skip_numlines:
+                print("i", i)
+            
+        
 

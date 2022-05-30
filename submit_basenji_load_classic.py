@@ -25,6 +25,7 @@ parser.add_argument('--n_head', type=int, default=12)
 parser.add_argument('--type', type=int, default=1)
 parser.add_argument('--n_embd', type=int, default=768)
 parser.add_argument('--numlines', type=int, default=992, help='number of lines of training data to process')
+parser.add_argument('--validation_numlines', type=int, default=992, help='number of lines of validation data to process')
 parser.add_argument('--lr_decay', type=int, default=0)
 parser.add_argument('--embd_pdrop', type=float, default=0.1)
 parser.add_argument('--resid_pdrop', type=float, default=0.1)
@@ -64,6 +65,7 @@ n_head=args.n_head
 seq_len=args.seq_len
 epochs=args.epochs
 numlines=(args.numlines-(args.numlines%args.batch_size)) 
+validation_numlines=args.validation_numlines
 logdir=args.logdir
 n_embd=args.n_embd
 embd_pdrop=args.embd_pdrop
@@ -79,7 +81,8 @@ if human_mouse==2:
     pickle_path= 'basenji_human_test2.pickle'
     exp_num = 5313
 #train_dataset = dataset.SeqDataset(numlines=numlines,type ='mouse')
-train_dataset = dataset.SeqDataset(pickle_path,numlines=numlines)
+train_dataset = dataset.SeqDataset(pickle_path,numlines=numlines,skip_numlines=validation_numlines)
+validation_dataset = dataset.SeqDataset(pickle_path,numlines=validation_numlines,skip_numlines=0)
 
 # Model part
 # Extract class
@@ -108,7 +111,7 @@ tconf = TrainerConfig(epochs=epochs, batch_size=batch_size,
                     model_name= logdir+'/model')
 
 
-trainer = Trainer(model, train_dataset, tconf)
+trainer = Trainer(model, train_dataset, validation_dataset, tconf)
 
 # Train
 trainer.train()
