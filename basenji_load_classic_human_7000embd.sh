@@ -1,5 +1,3 @@
-
-
 #!/bin/bash -l
 
 # Request 4 CPUs
@@ -47,17 +45,16 @@ resid_pdrop=0
 attn_pdrop=0
 type=2
 
-
-timestamp=$(date +%m-%d-%Y_%H-%M-%S)
-logging_path_root=./runs_basenji/
-logging_path="${logging_path_root}load/classic/human/lr$lr/lrdecay$lr_decay/bs$batch_size/n_att_layer$n_attention_layer/head$n_head/n_embd$n_embd/seq_len$seq_len/epoch$epochs/nlines$numlines/$timestamp"
-
-
-
 #loading_path="${logging_path_root}load/classic/human/lr$lr/lrdecay$lr_decay/bs$batch_size/n_att_layer$n_attention_layer/head$n_head/n_embd$n_embd/seq_len$seq_len/epoch$epochs/nlines$numlines/$timestamp"
 loading_path="./runs/embd_lr3e-4/lrdecay1/bs16/n_att_layer1/head10/n_embd7000/seq_len100000/em_dr0/res_dr0/att_dr/epoch20/nlines100000/04-15-2022_02-39-58/model"
 
-#logging_path="${logging_path_root}_test"
+
+timestamp=$(date +%m-%d-%Y_%H-%M-%S)
+logging_path_root=./runs_basenji/
+#logging_path="${logging_path_root}load/classic/human/lr$lr/lrdecay$lr_decay/bs$batch_size/n_att_layer$n_attention_layer/head$n_head/n_embd$n_embd/seq_len$seq_len/epoch$epochs/nlines$numlines/$timestamp"
+
+
+logging_path="${logging_path_root}_test"
 mkdir -p $logging_path
 
 
