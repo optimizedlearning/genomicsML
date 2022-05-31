@@ -32,6 +32,7 @@ parser.add_argument('--resid_pdrop', type=float, default=0.1)
 parser.add_argument('--attn_pdrop', type=float, default=0.1)
 parser.add_argument('--seq_len', type=int, default=100000, help='number of base pairs in one training sequences.')
 parser.add_argument('--logdir', default='./runs/', help='Tensorboard logdir')
+parser.add_argument('--loaddir', default='./runs/', help='Pretrained model loaddir')
 args = parser.parse_args()
 ################################################################
 
@@ -72,6 +73,7 @@ embd_pdrop=args.embd_pdrop
 resid_pdrop=args.resid_pdrop
 attn_pdrop=args.attn_pdrop
 human_mouse=args.type
+loaddir=args.loaddir
 
 
 if human_mouse==1:
@@ -97,7 +99,7 @@ mconf = BERTConfig(n_input_val,n_output_val,seq_len=seq_len,n_attention_layer=n_
 model = BERT(mconf)
 model =torch.nn.DataParallel(model)
 
-load_path = './runs_performer/classic_transformer_4embd_lr3e-4/lrdecay1/bs8/n_att_layer5/head4/n_embd3500/seq_len100000/epoch20/nlines100000/04-23-2022_13-33-43/model'
+load_path = loaddir #'./runs_performer/classic_transformer_4embd_lr3e-4/lrdecay1/bs8/n_att_layer5/head4/n_embd3500/seq_len100000/epoch20/nlines100000/04-23-2022_13-33-43/model'
 loaded_model_dict = torch.load(load_path, map_location=torch.device('cpu')).state_dict()
 
 # Trainer part
@@ -115,6 +117,7 @@ trainer = Trainer(model, train_dataset, validation_dataset, tconf)
 
 # Train
 trainer.train()
+
 
 
 
