@@ -33,10 +33,10 @@ batch_size=8
 n_attention_layer=5
 n_head=4
 n_embd=3500
-#numlines=29295
-numlines=16
-#validation_numlines=2213
-validation_numlines=16
+numlines=29295
+#numlines=32
+validation_numlines=2213
+#validation_numlines=16
 seq_len=100000
 epochs=20
 lr_decay=1
@@ -48,9 +48,9 @@ type=2
 
 timestamp=$(date +%m-%d-%Y_%H-%M-%S)
 logging_path_root=./runs_basenji/
-#logging_path="${logging_path_root}load/classic/human/lr$lr/lrdecay$lr_decay/bs$batch_size/n_att_layer$n_attention_layer/head$n_head/n_embd$n_embd/seq_len$seq_len/epoch$epochs/nlines$numlines/$timestamp"
+logging_path="${logging_path_root}load/classic/human/lr$lr/lrdecay$lr_decay/bs$batch_size/n_att_layer$n_attention_layer/head$n_head/n_embd$n_embd/seq_len$seq_len/epoch$epochs/nlines$numlines/$timestamp"
 
-logging_path="${logging_path_root}_test"
+#logging_path="${logging_path_root}_test"
 mkdir -p $logging_path
 
 

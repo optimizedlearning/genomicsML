@@ -46,9 +46,9 @@ type=1
 
 timestamp=$(date +%m-%d-%Y_%H-%M-%S)
 logging_path_root=./runs_basenji/
-#logging_path="${logging_path_root}load/classic/mouse/lr$lr/lrdecay$lr_decay/bs$batch_size/n_att_layer$n_attention_layer/head$n_head/n_embd$n_embd/seq_len$seq_len/epoch$epochs/nlines$numlines/$timestamp"
+logging_path="${logging_path_root}load/classic/mouse/lr$lr/lrdecay$lr_decay/bs$batch_size/n_att_layer$n_attention_layer/head$n_head/n_embd$n_embd/seq_len$seq_len/epoch$epochs/nlines$numlines/$timestamp"
 
-logging_path="${logging_path_root}_test"
+#logging_path="${logging_path_root}_test"
 mkdir -p $logging_path
 
 

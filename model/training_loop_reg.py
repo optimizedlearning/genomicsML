@@ -10,6 +10,8 @@ import time #Speed
 import math
 from model.helpers import cparam
 #from model.evaluate_enformer import evaluate_model
+import model.evaluate_enformer as eval_enformer
+
 
 
 class TrainerConfig:
@@ -52,13 +54,13 @@ class Trainer:
         self.device = 'cpu'# if no GPU then it is cpu 
         if torch.cuda.is_available():
             #torch.cuda.empty_cache()
-            print("torch._C._cuda_getDevice()",torch._C._cuda_getDevice())
-            print("torch.cuda.current_device()", torch.cuda.current_device() )
+            # print("torch._C._cuda_getDevice()",torch._C._cuda_getDevice())
+            # print("torch.cuda.current_device()", torch.cuda.current_device() )
             print("Let's use", torch.cuda.device_count(), "GPUs!")
             #with torch.cuda.device(0): 
             self.device = torch.cuda.current_device() # if there is GPU then use GPU  #torch.device("cuda")#
             
-            print("in training loop self.device", self.device )
+            # print("in training loop self.device", self.device)
             #self.model = torch.nn.DataParallel(self.model)#.to(self.device) 
             self.model.to(self.device)
             #self.model.to(1)
@@ -101,18 +103,13 @@ class Trainer:
             for it , one_seq in pbar:
                 
                 x = one_seq[0].long().clone().detach()
-                
-
                 #x = torch.tensor(x,dtype=torch.long)
                 x = x.to(self.device)
-                #print("")
-                #print(x.size())
+                
                 targets = one_seq[1].clone().detach()
-                #targets = torch.tensor(targets)
                 targets = targets.to(self.device)
 
                 b, d, m, n = targets.size()
-                #print("b, d, m, n ",b, d, m, n )
                 targets = targets.view(b,m,n)
 
                 # forward the model
@@ -180,18 +177,22 @@ class Trainer:
             #
             ##########################################################################
             #model.train
-            def validate():
-                validation_loss_sum=0
-                validation_it_total=0
-                validation_data = self.validation_dataset
+
+            
+            validation_data = self.validation_dataset
                 
-                validation_loader = DataLoader(validation_data, batch_size=config.batch_size, num_workers=config.num_workers)
+            validation_loader = DataLoader(validation_data, batch_size=config.batch_size, num_workers=config.num_workers)
 
                 #Assuming progress bar is always TRUE
-                validation_pbar = tqdm(enumerate(validation_loader), total=len(validation_loader))
-                validation_running_loss = 0.0
-                last_time = time.monotonic()
+            validation_pbar = tqdm(enumerate(validation_loader), total=len(validation_loader))
+            validation_running_loss = 0.0
+            last_time = time.monotonic()
 
+
+            def validate():
+                # 
+                validation_loss_sum=0
+                validation_it_total=0
                 for it , one_seq in validation_pbar:
                     
                     x = one_seq[0].long().clone().detach()
@@ -199,33 +200,19 @@ class Trainer:
 
                     #x = torch.tensor(x,dtype=torch.long)
                     x = x.to(self.device)
-                    #print("")
-                    #print(x.size())
                     targets = one_seq[1].clone().detach()
-                    #targets = torch.tensor(targets)
                     targets = targets.to(self.device)
 
                     b, d, m, n = targets.size()
-                    print("b, d, m, n ",b, d, m, n )
+                    #print("b, d, m, n ",b, d, m, n )
                     targets = targets.view(b,m,n)
-
+                    
                     # forward the model
                     with torch.set_grad_enabled(False):
                         
                         logits = model(x)
-                        #If we are given some desired targets also calculate the loss
-                        #validation_loss_sum = None
                         
-                            
-
-                        if targets is not None:
-                            
-                            validation_loss_sum += loss_function(logits,targets)
-                        
-                        
-                        
-                        #writer.add_scalar('Learning rate',lr, it_total)
-                        #writer.add_scalar('Iteration/second', 1.0/delta_time, it_total)
+                        validation_loss_sum += loss_function(logits,targets)
                         validation_it_total = validation_it_total+1
                         #print("it total", it_total)
 
@@ -234,12 +221,23 @@ class Trainer:
                         #pbar.set_description(f"epoch {epoch+1} iter {it}: train loss {loss.item():.5f}. , running loss {running_loss:0.5f}, Iteration/second {1.0/delta_time}")
                 
                 
-                print("it_total",it_total)
-                print("validation_loss_sum",validation_loss_sum)
-                print("validation_it_total",validation_it_total)
-                print("validation_loss_sum/validation_it_total", validation_loss_sum/validation_it_total)
+                # print("it_total",it_total)
+                # print("validation_loss_sum",validation_loss_sum)
+                # print("validation_it_total",validation_it_total)
+                # print("validation_loss_sum/validation_it_total", validation_loss_sum/validation_it_total)
                 writer.add_scalar('Validation_Loss', validation_loss_sum/validation_it_total, it_total)
                 
+                metric = eval_enformer.MetricDict({'PearsonR': eval_enformer.PearsonR(reduce_axis=(0,1))})
+                metric.update_state(targets.cpu(), logits.cpu())
+                
+                metrics_results = metric.result()
+
+                print({k: v.numpy().mean() for k, v in metrics_results.items()})
+
+                for k, v in metrics_results.items():
+                    writer.add_scalar(k, v.numpy().mean(), it_total)
+                
+
                 ##########################################################################
             validate()
             
