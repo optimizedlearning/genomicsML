@@ -102,6 +102,20 @@ model =torch.nn.DataParallel(model)
 load_path = loaddir #'./runs_performer/classic_transformer_4embd_lr3e-4/lrdecay1/bs8/n_att_layer5/head4/n_embd3500/seq_len100000/epoch20/nlines100000/04-23-2022_13-33-43/model'
 loaded_model_dict = torch.load(load_path, map_location=torch.device('cpu')).state_dict()
 
+
+# initial model state
+model_dict = model.state_dict()
+#print(model.state_dict())
+unselected_layers = ['module.expand_layer.weight', 'module.expand_layer.bias','module.ablock.ln1.weight', 'module.ablock.ln1.bias', 'module.ablock.ln2.weight', 'module.ablock.ln2.bias', 'module.ablock.attn.key.weight', 'module.ablock.attn.key.bias', 'module.ablock.attn.query.weight', 'module.ablock.attn.query.bias', 'module.ablock.attn.value.weight', 'module.ablock.attn.value.bias', 'module.ablock.attn.proj.weight', 'module.ablock.attn.proj.bias']
+
+# update initial with loaded model dict
+pretrained_dict = {k: v for k, v in loaded_model_dict.items() if (k not in unselected_layers)}
+model_dict.update(pretrained_dict)
+
+# load the updated initial to model
+model.load_state_dict(model_dict)
+
+
 # Trainer part
 # Extract class
 Trainer = trainer.Trainer
