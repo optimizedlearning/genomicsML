@@ -103,7 +103,7 @@ class Trainer:
             for it , one_seq in pbar:
                 
                 x = one_seq[0].long().clone().detach()
-                #x = torch.tensor(x,dtype=torch.long)
+                #x = torch.tensor(x,dtype=torch.long)MajorLa
                 x = x.to(self.device)
                 
                 targets = one_seq[1].clone().detach()
@@ -116,7 +116,7 @@ class Trainer:
                 with torch.set_grad_enabled(True):
                     
                     if config.lr_decay:
-                        self.tokens += 200000#(targets >= 0).sum() # number of tokens processed this step (i.e. label is not -100)
+                        self.tokens += 1000000#(targets >= 0).sum() # number of tokens processed this step (i.e. label is not -100)
                         if self.tokens < config.warmup_tokens:
                             # linear warmup
                             lr_mult = float(self.tokens) / float(max(1, config.warmup_tokens))
@@ -191,6 +191,8 @@ class Trainer:
 
             def validate():
                 # 
+                metric = eval_enformer.MetricDict({'PearsonR': eval_enformer.PearsonR(reduce_axis=(0,1))})
+                
                 validation_loss_sum=0
                 validation_it_total=0
                 for it , one_seq in validation_pbar:
@@ -207,6 +209,7 @@ class Trainer:
                     #print("b, d, m, n ",b, d, m, n )
                     targets = targets.view(b,m,n)
                     
+                    
                     # forward the model
                     with torch.set_grad_enabled(False):
                         
@@ -214,12 +217,12 @@ class Trainer:
                         
                         validation_loss_sum += loss_function(logits,targets)
                         validation_it_total = validation_it_total+1
-                        #print("it total", it_total)
 
-                        #Returns the loses
-                        #running_loss += (loss.item() - running_loss)/min(it+1.0, 1000.0)
-                        #pbar.set_description(f"epoch {epoch+1} iter {it}: train loss {loss.item():.5f}. , running loss {running_loss:0.5f}, Iteration/second {1.0/delta_time}")
-                
+                        metric.update_state(targets.cpu(), logits.cpu())
+                        
+
+                        
+
                 
                 # print("it_total",it_total)
                 # print("validation_loss_sum",validation_loss_sum)
@@ -227,28 +230,30 @@ class Trainer:
                 # print("validation_loss_sum/validation_it_total", validation_loss_sum/validation_it_total)
                 writer.add_scalar('Validation_Loss', validation_loss_sum/validation_it_total, it_total)
                 
-                metric = eval_enformer.MetricDict({'PearsonR': eval_enformer.PearsonR(reduce_axis=(0,1))})
-                metric.update_state(targets.cpu(), logits.cpu())
+                # metric = eval_enformer.MetricDict({'PearsonR': eval_enformer.PearsonR(reduce_axis=(0,1))})
+                # metric.update_state(targets.cpu(), logits.cpu())
                 
                 metrics_results = metric.result()
 
-                print({k: v.numpy().mean() for k, v in metrics_results.items()})
-
+                
                 for k, v in metrics_results.items():
+                    # print("k", k)
+                    # print("v", v.numpy().mean())
                     writer.add_scalar(k, v.numpy().mean(), it_total)
                 
 
                 ##########################################################################
             validate()
-            
+            self.validation_dataset.restart()
+            self.train_dataset.restart()
             
             return it_total
 
         it_total = 0
         for epoch in range(config.epochs):
-            print("config.epochs: ", config.epochs)
+            #print("config.epochs: ", config.epochs)
             it_total= run_epoch(it_total)
-            self.train_dataset.restart()
+            #self.train_dataset.restart()
             
         
         # Eventually, final model 

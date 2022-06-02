@@ -1,6 +1,7 @@
 from tqdm import tqdm
 import tensorflow as tf
 import torch
+import numpy as np
 
 def _reduced_shape(shape, axis):
   if axis is None:
@@ -21,15 +22,10 @@ class CorrelationStats(tf.keras.metrics.Metric):
       name: Metric name.
     """
 
-    # print("")
-    # print(" Where 6 ")
-    # print("")
     super(CorrelationStats, self).__init__(name=name)
     self._reduce_axis = reduce_axis
     self._shape = None  # Specified in _initialize.
-    # print("")
-    # print(" Where 7 ")
-    # print("")
+
 
   def _initialize(self, input_shape):
     # Remaining dimensions after reducing over self._reduce_axis.
@@ -44,9 +40,7 @@ class CorrelationStats(tf.keras.metrics.Metric):
     self._pred_sum = self.add_weight(name='pred_sum', **weight_kwargs)
     self._pred_squared_sum = self.add_weight(name='pred_squared_sum',
                                              **weight_kwargs)
-    # print("")
-    # print(" Where 4 ")
-    # print("")                                         
+                                            
 
   def update_state(self, y_true, y_pred, sample_weight=None):
     """Update the metric state.
@@ -124,22 +118,58 @@ class PearsonR(CorrelationStats):
     # print("")
     # print(" Where pearson R result 1 ")
     # print("")
-
+    
     true_mean = self._true_sum / self._count
     pred_mean = self._pred_sum / self._count
 
+    #print("true_mean", true_mean)
+    #print("pred_mean", pred_mean)
     covariance = (self._product_sum
                   - true_mean * self._pred_sum
                   - pred_mean * self._true_sum
                   + self._count * true_mean * pred_mean)
 
+
     true_var = self._true_squared_sum - self._count * tf.math.square(true_mean)
     pred_var = self._pred_squared_sum - self._count * tf.math.square(pred_mean)
     tp_var = tf.math.sqrt(true_var) * tf.math.sqrt(pred_var)
+    
+
+    is_neg_true= true_var>0
+    is_neg_pred= pred_var>0
+    
+    is_nan= tf.math.is_nan(tp_var)
+    #print("is_nan",is_nan)
+    #sum_nan = tf.reduce_sum(is_nan).numpy()
+
+    sum_nan = tf.math.reduce_any(is_nan)
+    #print("sum_nan",sum_nan)
+    if sum_nan==True:
+      print("is neg_true", tf.math.reduce_any(is_neg_true))
+      print("is neg_pred", tf.math.reduce_any(is_neg_pred))
+      print("sum_nan",sum_nan)
+      print("true_mean",true_mean)
+      print("pred_mean",pred_mean)
+      print("self._count",self._count)
+      print("self._true_sum",self._true_sum)
+      print("self._pred_sum",self._pred_sum)
+      print("self._true_squared_sum",self._true_squared_sum)
+      print("self._pred_squared_sum",self._pred_squared_sum)
+      print("self._count * tf.math.square(true_mean)",self._count * tf.math.square(true_mean))
+      print("self._count * tf.math.square(pred_mean)",self._count * tf.math.square(pred_mean))
+      print("tp_var", tp_var)
+      print("is neg_true", tf.math.reduce_any(is_neg_true))
+      print("is neg_pred", tf.math.reduce_any(is_neg_pred))
+    
+
+
     correlation = covariance / tp_var
+
+    #print("correlation", correlation.numpy().mean())
     # print("")
     # print(" Where pearson R result 2")
     # print("")
+    
     return correlation
 
 
