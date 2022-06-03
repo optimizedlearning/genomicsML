@@ -4,10 +4,10 @@
 #$ -pe omp 2
 
 # Request 4 GPU
-#$ -l gpus=2
+#$ -l gpus=1
 
 # Request at least capability 3.5/6.0/7.0
-#$ -l gpu_c=7.0
+#$ -l gpu_c=3.5
 
 #$ -l gpu_memory=16
 
@@ -29,33 +29,32 @@ module load tensorflow/2.3.1
 module load pytorch/1.7.0
 
 lr=3e-4
-batch_size=8
-n_attention_layer=5
-n_head=4
-n_embd=3500
-numlines=29295
-#numlines=32
-validation_numlines=2213
-#validation_numlines=16
+batch_size=4
+n_attention_layer=1
+n_head=20
+n_embd=6000
+#numlines=29295
+numlines=8
+#validation_numlines=2213
+validation_numlines=16
 seq_len=100000
-epochs=20
+epochs=40
 lr_decay=1
 embd_pdrop=0
 resid_pdrop=0
 attn_pdrop=0
-type=2
+human_mouse='human'
+
+#loading_path="${logging_path_root}load/classic/human/lr$lr/lrdecay$lr_decay/bs$batch_size/n_att_layer$n_attention_layer/head$n_head/n_embd$n_embd/seq_len$seq_len/epoch$epochs/nlines$numlines/$timestamp"
+loading_path="./runs/embd_lr3e-4/lrdecay1/bs16/n_att_layer1/head20/n_embd6000/seq_len100000/em_dr0/res_dr0/att_dr/epoch20/nlines100000/04-15-2022_02-37-06/model"
 
 
 timestamp=$(date +%m-%d-%Y_%H-%M-%S)
 logging_path_root=./runs_basenji/
-logging_path="${logging_path_root}load/classic/human/lr$lr/lrdecay$lr_decay/bs$batch_size/n_att_layer$n_attention_layer/head$n_head/n_embd$n_embd/seq_len$seq_len/epoch$epochs/nlines$numlines/$timestamp"
+#logging_path="${logging_path_root}load/classic/human/lr$lr/lrdecay$lr_decay/bs$batch_size/n_att_layer$n_attention_layer/head$n_head/n_embd$n_embd/seq_len$seq_len/epoch$epochs/nlines$numlines/$timestamp"
 
 
-
-#loading_path="${logging_path_root}load/classic/human/lr$lr/lrdecay$lr_decay/bs$batch_size/n_att_layer$n_attention_layer/head$n_head/n_embd$n_embd/seq_len$seq_len/epoch$epochs/nlines$numlines/$timestamp"
-loading_path = "./runs/embd_lr3e-4/lrdecay1/bs16/n_att_layer1/head10/n_embd7000/seq_len100000/em_dr0/res_dr0/att_dr/epoch20/nlines100000/04-15-2022_02-39-58"
-
-#logging_path="${logging_path_root}_test"
+logging_path="${logging_path_root}_test"
 mkdir -p $logging_path
 
 
@@ -76,4 +75,4 @@ python submit_basenji_load_classic.py \
 --embd_pdrop $embd_pdrop \
 --resid_pdrop $resid_pdrop \
 --attn_pdrop $attn_pdrop \
---type $type \
+--human_mouse $human_mouse \

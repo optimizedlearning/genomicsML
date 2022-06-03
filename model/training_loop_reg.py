@@ -42,13 +42,14 @@ class TrainerConfig:
 
 
 class Trainer:
-    def __init__(self, model, train_dataset,validation_dataset, config):
+    def __init__(self, model, train_dataset,validation_dataset, config,type):
         self.model = model
         self.config = config
         self.train_dataset = train_dataset
         self.validation_dataset = validation_dataset
         self.reg_or_classify = 'reg'
         self.tokens = 0
+        self.type = type
 
         
         self.device = 'cpu'# if no GPU then it is cpu 
@@ -193,14 +194,42 @@ class Trainer:
                 # 
                 metric = eval_enformer.MetricDict({'PearsonR': eval_enformer.PearsonR(reduce_axis=(0,1))})
                 
+                if self.type=='human':
+                    metric_DNASE = eval_enformer.MetricDict({'PearsonR_human_DNASE': eval_enformer.PearsonR(reduce_axis=(0,1))})
+                    metric_ATAC = eval_enformer.MetricDict({'PearsonR_human_ATAC': eval_enformer.PearsonR(reduce_axis=(0,1))})
+                    metric_CHIP = eval_enformer.MetricDict({'PearsonR_human_CHIP': eval_enformer.PearsonR(reduce_axis=(0,1))})
+                    metric_CAGE = eval_enformer.MetricDict({'PearsonR_human_CAGE': eval_enformer.PearsonR(reduce_axis=(0,1))})
+                    DNASE_index_1 = 0
+                    DNASE_index_2 = 674
+                    ATAC_index_1 = 674
+                    ATAC_index_2 = 684
+                    CHIP_index_1 = 684
+                    CHIP_index_2 = 4675
+                    CAGE_index_1 = 4675
+                    CAGE_index_2 = 5313
+
+                elif self.type == 'mouse':
+                    
+                    metric_DNASE = eval_enformer.MetricDict({'PearsonR_mouse_DNASE': eval_enformer.PearsonR(reduce_axis=(0,1))})
+                    metric_ATAC = eval_enformer.MetricDict({'PearsonR_mouse_ATAC': eval_enformer.PearsonR(reduce_axis=(0,1))})
+                    metric_CHIP = eval_enformer.MetricDict({'PearsonR_mouse_CHIP': eval_enformer.PearsonR(reduce_axis=(0,1))})
+                    metric_DNASE = eval_enformer.MetricDict({'PearsonR_mouse_CAGE': eval_enformer.PearsonR(reduce_axis=(0,1))})
+                    DNASE_index_1 = 0
+                    DNASE_index_2 = 101
+                    ATAC_index_1 = 101
+                    ATAC_index_2 = 228
+                    CHIP_index_1 = 228
+                    CHIP_index_2 = 1286
+                    CAGE_index_1 = 1286
+                    CAGE_index_2 = 1643
+
+
                 validation_loss_sum=0
                 validation_it_total=0
                 for it , one_seq in validation_pbar:
                     
                     x = one_seq[0].long().clone().detach()
                     
-
-                    #x = torch.tensor(x,dtype=torch.long)
                     x = x.to(self.device)
                     targets = one_seq[1].clone().detach()
                     targets = targets.to(self.device)
@@ -219,26 +248,45 @@ class Trainer:
                         validation_it_total = validation_it_total+1
 
                         metric.update_state(targets.cpu(), logits.cpu())
+                        # print("targets.size()",targets.size())
+                        # m = targets[:,:,0:673]
+                        # print("targets[:,:,0:673].size()",m.size())
+                        
+                        metric_DNASE.update_state(targets[:,:,DNASE_index_1:DNASE_index_2].cpu(), logits[:,:,DNASE_index_1:DNASE_index_2].cpu())
+                        metric_ATAC.update_state(targets[:,:,ATAC_index_1:ATAC_index_2].cpu(), logits[:,:,ATAC_index_1:ATAC_index_2].cpu())
+                        metric_CHIP.update_state(targets[:,:,CHIP_index_1:CHIP_index_2].cpu(), logits[:,:,CHIP_index_1:CHIP_index_2].cpu())
+                        metric_CAGE.update_state(targets[:,:,CAGE_index_1:CAGE_index_2].cpu(), logits[:,:,CAGE_index_1:CAGE_index_2].cpu())
                         
 
-                        
-
-                
-                # print("it_total",it_total)
-                # print("validation_loss_sum",validation_loss_sum)
-                # print("validation_it_total",validation_it_total)
-                # print("validation_loss_sum/validation_it_total", validation_loss_sum/validation_it_total)
                 writer.add_scalar('Validation_Loss', validation_loss_sum/validation_it_total, it_total)
                 
                 # metric = eval_enformer.MetricDict({'PearsonR': eval_enformer.PearsonR(reduce_axis=(0,1))})
                 # metric.update_state(targets.cpu(), logits.cpu())
                 
                 metrics_results = metric.result()
+                metric_CAGE_result = metric_CAGE.result()
+                metric_DNASE_result = metric_DNASE.result()
+                metric_ATAC_result = metric_ATAC.result()
+                metric_CHIP_result = metric_CHIP.result()
 
                 
                 for k, v in metrics_results.items():
-                    # print("k", k)
-                    # print("v", v.numpy().mean())
+                    writer.add_scalar(k, v.numpy().mean(), it_total)
+
+                for k, v in metric_CAGE_result.items():
+                    print(k, v.numpy().mean())
+                    writer.add_scalar(k, v.numpy().mean(), it_total)
+
+                for k, v in metric_DNASE_result.items():
+                    print(k, v.numpy().mean())
+                    writer.add_scalar(k, v.numpy().mean(), it_total)
+
+                for k, v in metric_CHIP_result.items():
+                    print(k, v.numpy().mean())
+                    writer.add_scalar(k, v.numpy().mean(), it_total)
+                
+                for k, v in metric_ATAC_result.items():
+                    print(k, v.numpy().mean())
                     writer.add_scalar(k, v.numpy().mean(), it_total)
                 
 
@@ -251,9 +299,8 @@ class Trainer:
 
         it_total = 0
         for epoch in range(config.epochs):
-            #print("config.epochs: ", config.epochs)
+            
             it_total= run_epoch(it_total)
-            #self.train_dataset.restart()
             
         
         # Eventually, final model 
