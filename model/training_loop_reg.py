@@ -100,11 +100,44 @@ class Trainer:
             last_time = time.monotonic()
 
             printed = False
+
+
+            train_metric = eval_enformer.MetricDict({'train_PearsonR': eval_enformer.PearsonR(reduce_axis=(0,1))})
+                
+            if self.type=='human':
+                train_metric_DNASE = eval_enformer.MetricDict({'train_PearsonR_human_DNASE': eval_enformer.PearsonR(reduce_axis=(0,1))})
+                train_metric_ATAC = eval_enformer.MetricDict({'train_PearsonR_human_ATAC': eval_enformer.PearsonR(reduce_axis=(0,1))})
+                train_metric_CHIP = eval_enformer.MetricDict({'train_PearsonR_human_CHIP': eval_enformer.PearsonR(reduce_axis=(0,1))})
+                train_metric_CAGE = eval_enformer.MetricDict({'train_PearsonR_human_CAGE': eval_enformer.PearsonR(reduce_axis=(0,1))})
+                DNASE_index_1 = 0
+                DNASE_index_2 = 674
+                ATAC_index_1 = 674
+                ATAC_index_2 = 684
+                CHIP_index_1 = 684
+                CHIP_index_2 = 4675
+                CAGE_index_1 = 4675
+                CAGE_index_2 = 5313
+
+            elif self.type == 'mouse':
+                
+                train_metric_DNASE = eval_enformer.MetricDict({'train_PearsonR_mouse_DNASE': eval_enformer.PearsonR(reduce_axis=(0,1))})
+                train_metric_ATAC = eval_enformer.MetricDict({'train_PearsonR_mouse_ATAC': eval_enformer.PearsonR(reduce_axis=(0,1))})
+                train_metric_CHIP = eval_enformer.MetricDict({'train_PearsonR_mouse_CHIP': eval_enformer.PearsonR(reduce_axis=(0,1))})
+                train_metric_DNASE = eval_enformer.MetricDict({'train_PearsonR_mouse_CAGE': eval_enformer.PearsonR(reduce_axis=(0,1))})
+                DNASE_index_1 = 0
+                DNASE_index_2 = 101
+                ATAC_index_1 = 101
+                ATAC_index_2 = 228
+                CHIP_index_1 = 228
+                CHIP_index_2 = 1286
+                CAGE_index_1 = 1286
+                CAGE_index_2 = 1643
+
             
             for it , one_seq in pbar:
                 
                 x = one_seq[0].long().clone().detach()
-                #x = torch.tensor(x,dtype=torch.long)MajorLa
+                #x = torch.tensor(x,dtype=torch.long)
                 x = x.to(self.device)
                 
                 targets = one_seq[1].clone().detach()
@@ -136,6 +169,7 @@ class Trainer:
                     
                     
                     logits = model(x)
+                    #logits = model.predict_on_batch(x)
                     #If we are given some desired targets also calculate the loss
                     loss = None
                     
@@ -174,11 +208,47 @@ class Trainer:
             
             ##########################################################################
             #
+            # training evaluation starts 
+            #
+            ##########################################################################
+            train_metric_DNASE.update_state(targets[:,:,DNASE_index_1:DNASE_index_2].detach().cpu(), logits[:,:,DNASE_index_1:DNASE_index_2].detach().cpu())
+            train_metric_ATAC.update_state(targets[:,:,ATAC_index_1:ATAC_index_2].detach().cpu(), logits[:,:,ATAC_index_1:ATAC_index_2].detach().cpu())
+            train_metric_CHIP.update_state(targets[:,:,CHIP_index_1:CHIP_index_2].detach().cpu(), logits[:,:,CHIP_index_1:CHIP_index_2].detach().cpu())
+            train_metric_CAGE.update_state(targets[:,:,CAGE_index_1:CAGE_index_2].detach().cpu(), logits[:,:,CAGE_index_1:CAGE_index_2].detach().cpu())
+            train_metric.update_state(targets.detach().cpu(), logits.detach().cpu())
+
+            metrics_results = train_metric.result()
+            metric_CAGE_result = train_metric_CAGE.result()
+            metric_DNASE_result = train_metric_DNASE.result()
+            metric_ATAC_result = train_metric_ATAC.result()
+            metric_CHIP_result = train_metric_CHIP.result()
+            
+            for k, v in metrics_results.items():
+                writer.add_scalar(k, v.numpy().mean(), it_total)
+
+            for k, v in metric_CAGE_result.items():
+                # print(k, v.numpy().mean())
+                writer.add_scalar(k, v.numpy().mean(), it_total)
+
+            for k, v in metric_DNASE_result.items():
+                # print(k, v.numpy().mean())
+                writer.add_scalar(k, v.numpy().mean(), it_total)
+
+            for k, v in metric_CHIP_result.items():
+                # print(k, v.numpy().mean())
+                writer.add_scalar(k, v.numpy().mean(), it_total)
+            
+            for k, v in metric_ATAC_result.items():
+                # print(k, v.numpy().mean())
+                writer.add_scalar(k, v.numpy().mean(), it_total)
+
+
+            ##########################################################################
+            #
             # Validation code starts 
             #
             ##########################################################################
-            #model.train
-
+            
             
             validation_data = self.validation_dataset
                 
@@ -191,14 +261,14 @@ class Trainer:
 
 
             def validate():
-                # 
-                metric = eval_enformer.MetricDict({'PearsonR': eval_enformer.PearsonR(reduce_axis=(0,1))})
+                
+                validation_metric = eval_enformer.MetricDict({'validation_PearsonR': eval_enformer.PearsonR(reduce_axis=(0,1))})
                 
                 if self.type=='human':
-                    metric_DNASE = eval_enformer.MetricDict({'PearsonR_human_DNASE': eval_enformer.PearsonR(reduce_axis=(0,1))})
-                    metric_ATAC = eval_enformer.MetricDict({'PearsonR_human_ATAC': eval_enformer.PearsonR(reduce_axis=(0,1))})
-                    metric_CHIP = eval_enformer.MetricDict({'PearsonR_human_CHIP': eval_enformer.PearsonR(reduce_axis=(0,1))})
-                    metric_CAGE = eval_enformer.MetricDict({'PearsonR_human_CAGE': eval_enformer.PearsonR(reduce_axis=(0,1))})
+                    validation_metric_DNASE = eval_enformer.MetricDict({'validation_PearsonR_human_DNASE': eval_enformer.PearsonR(reduce_axis=(0,1))})
+                    validation_metric_ATAC = eval_enformer.MetricDict({'validation_PearsonR_human_ATAC': eval_enformer.PearsonR(reduce_axis=(0,1))})
+                    validation_metric_CHIP = eval_enformer.MetricDict({'validation_PearsonR_human_CHIP': eval_enformer.PearsonR(reduce_axis=(0,1))})
+                    validation_metric_CAGE = eval_enformer.MetricDict({'validation_PearsonR_human_CAGE': eval_enformer.PearsonR(reduce_axis=(0,1))})
                     DNASE_index_1 = 0
                     DNASE_index_2 = 674
                     ATAC_index_1 = 674
@@ -210,10 +280,10 @@ class Trainer:
 
                 elif self.type == 'mouse':
                     
-                    metric_DNASE = eval_enformer.MetricDict({'PearsonR_mouse_DNASE': eval_enformer.PearsonR(reduce_axis=(0,1))})
-                    metric_ATAC = eval_enformer.MetricDict({'PearsonR_mouse_ATAC': eval_enformer.PearsonR(reduce_axis=(0,1))})
-                    metric_CHIP = eval_enformer.MetricDict({'PearsonR_mouse_CHIP': eval_enformer.PearsonR(reduce_axis=(0,1))})
-                    metric_DNASE = eval_enformer.MetricDict({'PearsonR_mouse_CAGE': eval_enformer.PearsonR(reduce_axis=(0,1))})
+                    validation_metric_DNASE = eval_enformer.MetricDict({'validation_PearsonR_mouse_DNASE': eval_enformer.PearsonR(reduce_axis=(0,1))})
+                    validation_metric_ATAC = eval_enformer.MetricDict({'validation_PearsonR_mouse_ATAC': eval_enformer.PearsonR(reduce_axis=(0,1))})
+                    validation_metric_CHIP = eval_enformer.MetricDict({'validation_PearsonR_mouse_CHIP': eval_enformer.PearsonR(reduce_axis=(0,1))})
+                    validation_metric_DNASE = eval_enformer.MetricDict({'validation_PearsonR_mouse_CAGE': eval_enformer.PearsonR(reduce_axis=(0,1))})
                     DNASE_index_1 = 0
                     DNASE_index_2 = 101
                     ATAC_index_1 = 101
@@ -247,46 +317,46 @@ class Trainer:
                         validation_loss_sum += loss_function(logits,targets)
                         validation_it_total = validation_it_total+1
 
-                        metric.update_state(targets.cpu(), logits.cpu())
+                        validation_metric.update_state(targets.cpu(), logits.cpu())
                         # print("targets.size()",targets.size())
                         # m = targets[:,:,0:673]
                         # print("targets[:,:,0:673].size()",m.size())
                         
-                        metric_DNASE.update_state(targets[:,:,DNASE_index_1:DNASE_index_2].cpu(), logits[:,:,DNASE_index_1:DNASE_index_2].cpu())
-                        metric_ATAC.update_state(targets[:,:,ATAC_index_1:ATAC_index_2].cpu(), logits[:,:,ATAC_index_1:ATAC_index_2].cpu())
-                        metric_CHIP.update_state(targets[:,:,CHIP_index_1:CHIP_index_2].cpu(), logits[:,:,CHIP_index_1:CHIP_index_2].cpu())
-                        metric_CAGE.update_state(targets[:,:,CAGE_index_1:CAGE_index_2].cpu(), logits[:,:,CAGE_index_1:CAGE_index_2].cpu())
-                        
-
+                        validation_metric_DNASE.update_state(targets[:,:,DNASE_index_1:DNASE_index_2].cpu(), logits[:,:,DNASE_index_1:DNASE_index_2].cpu())
+                        validation_metric_ATAC.update_state(targets[:,:,ATAC_index_1:ATAC_index_2].cpu(), logits[:,:,ATAC_index_1:ATAC_index_2].cpu())
+                        validation_metric_CHIP.update_state(targets[:,:,CHIP_index_1:CHIP_index_2].cpu(), logits[:,:,CHIP_index_1:CHIP_index_2].cpu())
+                        validation_metric_CAGE.update_state(targets[:,:,CAGE_index_1:CAGE_index_2].cpu(), logits[:,:,CAGE_index_1:CAGE_index_2].cpu())
+                
+                
                 writer.add_scalar('Validation_Loss', validation_loss_sum/validation_it_total, it_total)
                 
                 # metric = eval_enformer.MetricDict({'PearsonR': eval_enformer.PearsonR(reduce_axis=(0,1))})
                 # metric.update_state(targets.cpu(), logits.cpu())
                 
-                metrics_results = metric.result()
-                metric_CAGE_result = metric_CAGE.result()
-                metric_DNASE_result = metric_DNASE.result()
-                metric_ATAC_result = metric_ATAC.result()
-                metric_CHIP_result = metric_CHIP.result()
+                metrics_results = validation_metric.result()
+                metric_CAGE_result = validation_metric_CAGE.result()
+                metric_DNASE_result = validation_metric_DNASE.result()
+                metric_ATAC_result = validation_metric_ATAC.result()
+                metric_CHIP_result = validation_metric_CHIP.result()
 
                 
                 for k, v in metrics_results.items():
                     writer.add_scalar(k, v.numpy().mean(), it_total)
 
                 for k, v in metric_CAGE_result.items():
-                    print(k, v.numpy().mean())
+                    # print(k, v.numpy().mean())
                     writer.add_scalar(k, v.numpy().mean(), it_total)
 
                 for k, v in metric_DNASE_result.items():
-                    print(k, v.numpy().mean())
+                    # print(k, v.numpy().mean())
                     writer.add_scalar(k, v.numpy().mean(), it_total)
 
                 for k, v in metric_CHIP_result.items():
-                    print(k, v.numpy().mean())
+                    # print(k, v.numpy().mean())
                     writer.add_scalar(k, v.numpy().mean(), it_total)
                 
                 for k, v in metric_ATAC_result.items():
-                    print(k, v.numpy().mean())
+                    # print(k, v.numpy().mean())
                     writer.add_scalar(k, v.numpy().mean(), it_total)
                 
 
