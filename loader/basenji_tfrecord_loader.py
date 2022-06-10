@@ -148,8 +148,9 @@ class Basenji(datasets.ArrowBasedBuilder):
             sequence_numpy = record["sequence"].numpy()
             target_numpy = record["target"].numpy()
             pa_table = pa.Table.from_pydict({
-                "sequence": [sequence_numpy.ravel()],
+                "sequence": [np.argmax(sequence_numpy, axis=1)],
                 "target": [target_numpy.ravel()],
+                "target_shape": [target_numpy.shape]
                 })
             yield id_, pa_table
 

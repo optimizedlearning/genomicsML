@@ -22,20 +22,20 @@ def get_basenji(organism, split=None):
 def get_dataloader(ds, split, batch_size, num_workers=4, **data_loader_kwargs):
     # I messed up and forgot to store the shapes, so we hard-code for now
     # but allow for dynamic shape specification later.
-    get_sequence_shape = lambda batch: (len(batch), -1, 4)
-    get_target_shape = lambda batch: (len(batch), 896, -1)
-    if 'sequence_shape' in ds[split].features:
-        seq_shape = ds[split][0]['sequence_shape']
-        get_sequence_shape = lambda batch: (len(batch), *seq_shape)
+    target_shape = lambda batch: (len(batch), 896, -1)
     if 'target_shape' in ds[split].features:
         tar_shape = ds[split][0]['target_shape']
         get_target_shape = lambda batch: (len(batch), *tar_shape)
     def collate_fn(batch):
-        sequence_shape = get_sequence_shape(batch)
         target_shape = get_target_shape(batch)
-        sequences = torch.tensor([example['sequence'] for example in batch]).reshape(sequence_shape)
-        targets = torch.tensor([example['target'] for example in batch]).reshape(target_shape)
+        sequences = torch.tensor([example['sequence'] for example in batch])
+        targets = torch.tensor([example['target'] for example in batch]).view(target_shape)
         return sequences, targets
 
-    return torch.utils.data.DataLoader(ds[split], collate_fn=collate_fn, **data_loader_kwargs)
+    return torch.utils.data.DataLoader(
+            ds[split],
+            batch_size=batch_size,
+            num_workers=num_workers,
+            collate_fn=collate_fn,
+            **data_loader_kwargs)
 
