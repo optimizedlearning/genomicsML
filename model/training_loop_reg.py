@@ -11,7 +11,7 @@ import math
 from model.helpers import cparam
 #from model.evaluate_enformer import evaluate_model
 import model.evaluate_enformer as eval_enformer
-
+import wandb
 
 
 class TrainerConfig:
@@ -200,6 +200,14 @@ class Trainer:
 
                     #TensorBoard
                     #writer.add_scalar('Accuracy', accuracy, it_total)
+                    wandb.log({
+                        'train/loss': loss,
+                        'iterations': it_total,
+                        'learning rate': lr,
+                        'it per sec': 1.0/delta_time,
+                        'examples': ex_total,
+                        },
+                        step=it_total)
                     writer.add_scalar('Loss', loss, it_total)
                     writer.add_scalar('Learning rate',lr, it_total)
                     writer.add_scalar('Iteration/second', 1.0/delta_time, it_total)
@@ -217,10 +225,16 @@ class Trainer:
             #
             ##########################################################################
 
-            def log_metrics(metrics):
+            def log_metrics(metrics, prefix):
+                if prefix[-1] != '/':
+                    prefix = prefix + '/'
                 for metric in metrics:
                     for k, v in metric.result().items():
                         result = v.numpy().mean()
+                        wandb.log({
+                            prefix + k: result,
+                            },
+                            step=it_total)
                         writer.add_scalar(k, result, it_total)
 
 
@@ -240,7 +254,7 @@ class Trainer:
                     ]
 
 
-            log_metrics(train_metrics)
+            log_metrics(train_metrics, prefix='train')
 
             ##########################################################################
             #
@@ -326,8 +340,12 @@ class Trainer:
                         validation_metric_CHIP.update_state(targets[:,:,CHIP_index_1:CHIP_index_2].cpu(), logits[:,:,CHIP_index_1:CHIP_index_2].cpu())
                         validation_metric_CAGE.update_state(targets[:,:,CAGE_index_1:CAGE_index_2].cpu(), logits[:,:,CAGE_index_1:CAGE_index_2].cpu())
 
-
-                writer.add_scalar('Validation_Loss', validation_loss_sum/validation_it_total, it_total)
+                validation_loss = validation_loss_sum/validation_it_total
+                writer.add_scalar('Validation_Loss', validation_loss, it_total)
+                wandb.log({
+                    'validation/loss': validation_loss
+                    },
+                    step=it_total)
 
                 # metric = eval_enformer.MetricDict({'PearsonR': eval_enformer.PearsonR(reduce_axis=(0,1))})
                 # metric.update_state(targets.cpu(), logits.cpu())
@@ -339,7 +357,7 @@ class Trainer:
                         validation_metric_ATAC,
                         validation_metric_CHIP,
                         ]
-                log_metrics(validation_metrics)
+                log_metrics(validation_metrics, prefix='validation')
 
 
                 ##########################################################################
