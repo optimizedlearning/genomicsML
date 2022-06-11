@@ -22,14 +22,14 @@ todo document: [https://docs.google.com/document/d/13_bqoY-QVdy0iWQ_1Lw2UZjNDIb-
 Google drive: https://drive.google.com/drive/folders/10kwWuQHEYhnYeMMBia5B8IEM5EkgIWqm?ths=true
 
 ## WandB setup
-WandB [https://docs.wandb.ai/] is essentially a extra-fancy version of tensorboard. It stores the data online so it's easy to access from anywhere, and provides lots of nice ways to slice the runs up by their parameters so that we don't need to resort to annoyingly complicated directory structures.
+[https://docs.wandb.ai/](WandB) is essentially a extra-fancy version of tensorboard. It stores the data online so it's easy to access from anywhere, and provides lots of nice ways to slice the runs up by their parameters so that we don't need to resort to annoyingly complicated directory structures.
 
 You need to make an account on their website, and then ask to be added to the optimizedlearning team.
 
 Next, make sure it is installed: `pip install wandb` (or just `pip install -r requirements.txt` to get everything).
 
 Then, while sitting in the directory you want to run experiments from, run `wandb init` from the command line, and choose the optimized learning team. This will also prompt you for an API key, follow the instructions to retrieve your key. It will save the key locally so you should hopefully not have to run this command again.
-You should then run `wandb login` (maybe, not sure if this is necessary...)
+You should then run `wandb login` (maybe, not completely sure if this is necessary...)
 One of these commands will make you choose a project name (although we can and probably should set this programatically with a `wandb.init` call). This default project can be reset with another `wandb init` call.
 
 That's it! now in the code we will replace `writer.add_scalar` calls with `wandb.log` calls.
