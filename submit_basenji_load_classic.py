@@ -18,7 +18,7 @@ parser = argparse.ArgumentParser(description='Pretrain a BERT model on genomic d
 parser.add_argument('--learning_rate', '-lr', type=float, default= 3e-4)
 parser.add_argument('--batch_size', '-b', type=int, default=16)
 parser.add_argument('--epochs', '-e', type=int, default=992)
-parser.add_argument('--human_mouse', type=int, default=1)
+parser.add_argument('--human_mouse', type=str, default='human', choices=['human', 'mouse'])
 parser.set_defaults(lr_decay=False)
 parser.add_argument('--n_attention_layer', type=int, default=12)
 parser.add_argument('--n_head', type=int, default=12)
@@ -45,12 +45,12 @@ for arg in vars(args):
 
 
 # GPU setting: Define the device
-device = 'cpu'# if no GPU then it is cpu 
+device = 'cpu'# if no GPU then it is cpu
 if torch.cuda.is_available():
     print("Let's use", torch.cuda.device_count(), "GPUs!")
-    device = torch.cuda.current_device() # if there is GPU then use GPU 
+    device = torch.cuda.current_device() # if there is GPU then use GPU
 
-# Settings 
+# Settings
 
 #pickle_path = 'basenji_human_test2.pickle'
 
@@ -65,23 +65,25 @@ n_attention_layer = args.n_attention_layer
 n_head=args.n_head
 seq_len=args.seq_len
 epochs=args.epochs
-numlines=(args.numlines-(args.numlines%args.batch_size)) 
+numlines=(args.numlines-(args.numlines%args.batch_size))
 validation_numlines=args.validation_numlines
 logdir=args.logdir
 n_embd=args.n_embd
 embd_pdrop=args.embd_pdrop
 resid_pdrop=args.resid_pdrop
 attn_pdrop=args.attn_pdrop
-human_mouse=args.type
+human_mouse=args.human_mouse
 loaddir=args.loaddir
 
 
-if human_mouse==1:
+if human_mouse=='mouse':
     pickle_path= 'basenji_mouse_test.pickle'
     exp_num = 1643
-if human_mouse==2:
+elif human_mouse=='human':
     pickle_path= 'basenji_human_test2.pickle'
     exp_num = 5313
+else:
+    raise ValueError(f'unknown organism {human_mouse} (argparse should prevent this error from happening)')
 #train_dataset = dataset.SeqDataset(numlines=numlines,type ='mouse')
 train_dataset = dataset.SeqDataset(pickle_path,numlines=numlines,skip_numlines=validation_numlines)
 validation_dataset = dataset.SeqDataset(pickle_path,numlines=validation_numlines,skip_numlines=0)
@@ -124,7 +126,8 @@ TrainerConfig = trainer.TrainerConfig
 # Creat instantiation
 tconf = TrainerConfig(epochs=epochs, batch_size=batch_size,
                     learning_rate= lr,logdir= logdir,lr_decay = lr_decay,
-                    model_name= logdir+'/model')
+                    model_name= logdir+'/model',
+                    organism=human_mouse)
 
 
 trainer = Trainer(model, train_dataset, validation_dataset, tconf)

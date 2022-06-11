@@ -46,7 +46,7 @@ attn_pdrop=0
 human_mouse='human'
 
 #loading_path="${logging_path_root}load/classic/human/lr$lr/lrdecay$lr_decay/bs$batch_size/n_att_layer$n_attention_layer/head$n_head/n_embd$n_embd/seq_len$seq_len/epoch$epochs/nlines$numlines/$timestamp"
-loading_path="./runs/embd_lr3e-4/lrdecay1/bs16/n_att_layer1/head20/n_embd6000/seq_len100000/em_dr0/res_dr0/att_dr/epoch20/nlines100000/04-15-2022_02-37-06/model"
+loading_path="../../fangruih/genomicsML_v2/genomicsML/runs/embd_lr3e-4/lrdecay1/bs16/n_att_layer1/head20/n_embd6000/seq_len100000/em_dr0/res_dr0/att_dr/epoch20/nlines100000/04-15-2022_02-37-06/model"
 
 
 timestamp=$(date +%m-%d-%Y_%H-%M-%S)
@@ -76,3 +76,4 @@ python submit_basenji_load_classic.py \
 --resid_pdrop $resid_pdrop \
 --attn_pdrop $attn_pdrop \
 --human_mouse $human_mouse \
+

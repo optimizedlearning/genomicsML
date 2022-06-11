@@ -41,7 +41,7 @@ lr_decay=1
 embd_pdrop=0
 resid_pdrop=0
 attn_pdrop=0
-type=1
+human_mouse='mouse'
 
 
 timestamp=$(date +%m-%d-%Y_%H-%M-%S)
@@ -68,7 +68,7 @@ python submit_basenji_load_classic.py \
 --embd_pdrop $embd_pdrop \
 --resid_pdrop $resid_pdrop \
 --attn_pdrop $attn_pdrop \
---type $type \
+--human_mouse $human_mouse \
 
 
 
