@@ -132,12 +132,345 @@ def get_kernel(frequencies, decays, length, scaling):
 
     exponents = repeat(exponents, 'h n -> h l n', l=length) #  [H, N] -> [H, L, N]
 
-    multiplier = torch.arange(length).unsqueeze(1).to(exponents.device) 
+    multiplier = torch.arange(length).unsqueeze(1).to(exponents.device)
     exponents = exponents * multiplier # [L, H, N] * [L, 1] -> [L, H, N]
 
     exponents = exponents.exp()
 
     return exponents
+
+
+class SimpleState(nn.Module):
+    def __init__(self,
+                 d_model,
+                 d_state,
+                 real_init=-0.5,
+                 scaling=1,
+                 freq_init_mode='random',
+                 do_initial_linear=True,
+                 train_in_proj=False,
+                 init_freq_max=100,
+                 init_freq_min=0.01,
+                 do_final_linear=True,
+                 bidirectional=False,
+                 transposed=False,
+                 do_output_state=True,
+                 **random_other_args # put this in for compatibility with some frameworks
+                 ):
+        super().__init__()
+
+        self.d_model = d_model
+        self.d_state = d_state
+        self.transposed = transposed
+        self.bidirectional = bidirectional
+        self.do_final_linear = do_final_linear
+        self.scaling = scaling
+        self.do_initial_linear = do_initial_linear
+
+        self.do_output_state = do_output_state
+
+        if self.bidirectional:
+            assert d_state % 2 == 0, "need even d_state for bidirectional to divide into two directions!"
+
+
+        self.default_initial = nn.Parameter(torch.randn(d_model, d_state))
+
+        if self.do_initial_linear:
+            self.initial_linear = nn.Linear(d_model, d_model)
+
+        if train_in_proj:
+            self.in_projection = nn.Parameter(_c2r(torch.ones(d_model, d_state) + 0j))
+        else:
+            self.register_buffer('in_projection', _c2r(torch.ones(d_model, d_state) + 0j))
+
+        self.out_projection = nn.Parameter(torch.randn(d_state, d_model, 2))
+        if freq_init_mode == 'random':
+            init_log_freq_range = np.log(init_freq_max) - np.log(init_freq_min)
+            init_log_freq_min = np.log(init_freq_min)
+            self.frequencies = torch.exp(torch.rand(d_model, d_state) * init_log_freq_range+init_log_freq_min)/scaling
+        elif freq_init_mode == 'hippo_skew_pos_imag':
+            self.frequencies = repeat(hippo_skew_evals(2*d_state)[:d_state].imag, 'n -> h n', h=self.d_model)
+        else:
+            raise TypeError(f"unknown freq_init_mode: {freq_init_mode}")
+
+        if self.bidirectional:
+            # we rearrange the frequencies here to make it moderately easier
+            # to rearrange in the manual propogation function.
+            # This rearrangement roughly even allocates initial frequency
+            # magnitudes to both forward and backward propogation in the case
+            # that the frequencies are originally sorted (i.e. if initialization
+            # is hippo_skew_pos_imag)
+            self.frequencies = rearrange(self.frequencies, 'h (n s) -> h (s n)', s=2)
+
+        self.frequencies = nn.Parameter(self.frequencies.detach().float())
+        self.decays = nn.Parameter(torch.full_like(self.frequencies, np.log(np.abs(real_init))).float())
+
+
+        if do_final_linear:
+            self.final_linear = nn.Linear(d_model, d_model)
+
+
+    def forward(self, input, initial_state=None):
+        '''
+        input: B H L if transposed, B L H otherwise, where B=batch, H=hidden size (i.e. embedding dim)
+            and L = sequence length
+        initial_state: [B, H, N]. Starting value for the state (e.g. from
+            previous block). If set to None, self.default_initial is used
+            (this is probably fine in most cases).
+            N = size of state representation.
+
+        returns output (same shape as input) and final state [B, H, N]
+
+        For most scenarios the "final state" can be ignored. It is possibly
+        useful for some streaming type situation though, so we provide it here.
+
+        Note that final state may be especially meaningless if bidirectional=True.
+
+        '''
+
+        if self.transposed:
+            input = input.transpose(-2, -1)
+
+        # input is now B L H
+        B, L, H = input.size()
+        assert ((initial_state is None) or (self.do_output_state)), "providing an initial_state is incompatible with skipping state output"
+        # TODO we should actually be able to support this...
+
+        if self.do_initial_linear:
+            input = self.initial_linear(input)
+
+        if initial_state is not None:
+            initial_state = rearrange(initial_state, 'b (l h) n -> b l h n', l=1)
+
+
+        if initial_state is not None:
+            if self.bidirectional:
+                kernel_len = L + 2
+                # unclear what initial state should really mean in this case, but we'll just stick it at both ends.
+                # TODO: Allow user to specify a different final and initial state.
+            else:
+                kernel_len = L + 1
+        else:
+            kernel_len = L
+
+        fft_len = 2 * kernel_len - 1
+
+        kernel = get_kernel(self.frequencies, self.decays, kernel_len, self.scaling) # [H, K, N] (complex) K=L or L+1 or L+2
+
+        if self.bidirectional:
+            # this is a bit tricky: we don't actually want to simply reverse
+            # the kernel to propogate backwards.
+            # Instead, we want to reverse everything *except the first entry*.
+            # for example, suppose the kernel is [1, z, z^2, z^3]
+            # and the input is [a, b, c ,d]
+            # Then for backwards propogation the first entry should be:
+            # a + b z + c z^2 + d z^3
+            # if you flip the kernel and pad and convolve the flipped+padded kernel
+            # is [0, 0, 0, z^3, z^2, z, 1]
+            # which yields first entry b + c z + d z^2
+            # instead, we want to convolve with [1, 0, 0, 0, z^2, z^2, z].
+            # We could also accomplish this by padding and then taking conjugate in fft space if
+            # the kernel is a real kernel (although I think in this implementation currently it is not...)
+            # but flipping in signal space is more intuitive. TODO: investigate if an fft-based
+            # method is faster.
+
+            # Note the ordering (s n) rather than (n s) in the rearrange below important and matches
+            # the reordiring in __init__.
+            k_forward, k_backward_flip = rearrange(kernel, 'h k (s n) -> s h k n', s=2) # 2 tensors both [H, K, N/2]
+            k_forward_pad = F.pad(k_forward, (0, 0, 0, fft_len-kernel_len)) #[H, fft_len, N/2]
+            k_backward_pad_flip = F.pad(k_backward_flip, (0, 0, 0, fft_len-kernel_len)) #[H, fft_len, N/2]
+
+            k_backward_pad = torch.concat((k_backward_pad_flip[:, 0, :].unsqueeze(1), k_backward_pad_flip[:, 1:, :].flip(1)), dim=1)
+
+            kernel = torch.concat((k_forward_pad, k_backward_pad), dim=2) #[H, fft_len, N]
+
+
+
+        if self.do_output_state:
+            complex_in = _r2c(self.in_projection)
+            u = einsum('b l h, h n -> b l h n', input, complex_in) # [B L H N]
+
+            if initial_state is not None:
+                # we need to prepend the initial state to the sequence u
+                u_flat = rearrange(u, 'b l h n -> b l (h n)')
+                initial_flat = rearrange(initial_state, 'b l h n -> b l (h n)')
+                u_cat_flat = torch.cat((initial_flat, u_flat), 1) # [B, L+1, H, N]
+
+                if self.bidirectional:
+                    # also need to append the initial state to the sequence u
+                    u_cat_flat = torch.cat((u_cat_flat, initial_flat), 1) # [B, L+2, H, N]
+
+                u = rearrange(u_cat_flat, 'b k (h n) -> b h k n', h=H)  # u is now [B H K N]  where K= kernel length
+            else:
+                u = rearrange(u, 'b l h n -> b h l n')
+            #TODO simplify these rearrangements above bit
+
+        else:
+            # if we don't care to output the states, then we can pre-multiply the kernel by the
+            # input and output projections to save memory in the fft.
+            complex_in = _r2c(self.in_projection)
+            complex_out = _r2c(self.out_projection)
+            # print("k shape: ",kernel.shape)
+            # print("complex in shape: ",complex_in.shape)
+            # print("complex out shape: ", complex_out.shape)
+            kernel = einsum('h n, h k n, n h -> h k', complex_in, kernel, complex_out)
+            kernel = kernel.unsqueeze(-1) # [h k 1]
+            kernel = kernel.real
+
+            # we also don't need to expand u
+            u = input.unsqueeze(-1) # [B L H] -> [B L H 1]
+            u = rearrange(u, 'b l h s -> b h l s') # [B L H 1] -> [B H L 1]
+
+
+        # we use full fft rather than real fft since we don't constrain matrices
+        # to be real, which makes the state an imaginary value.
+        # Of course, in the end we only need a real output for the final output
+        # so if we don't need to output the state we could just use a real fft,
+        # which is half the size.
+
+        if self.do_output_state:
+            fft = torch.fft.fft
+            ifft = torch.fft.ifft
+        else:
+            fft = torch.fft.rfft
+            ifft = torch.fft.irfft
+
+        # shape annotations are written with do_output_state=True first, and do_output_state=False second.
+
+        u_f = fft(u, n=fft_len, dim=-2)  # [B H L N] -> [B H F N] F=fft_len OR [B H F 1] -> [B H ~F/2 1]
+        kernel_f = fft(kernel, n=fft_len, dim=-2) # [H F N] -> [H F N] OR [H F 1] -> [H ~F/2 1]
+
+        conv_f = u_f * kernel_f # [B H F N] * [1 F N] -> [B H F N] OR [B H ~F/2 1] * [H ~F/2 1] -> [B H ~F/2 1]
+
+        if initial_state is not None:
+            start = 1
+        else:
+            start = 0
+        conv = ifft(conv_f, n=fft_len, dim=-2)[:, :, start:start + L, :]  # [B, H, F, N] -> [B H L N] OR [B H ~F/2 1] -> [B H L 1]
+
+        if self.do_output_state:
+            final_state = conv[:, :, -1, :].unsqueeze(2) # [B, H, 1, N] -> [B, H, N]
+            complex_out = _r2c(self.out_projection)
+            output = einsum('b h l n, n h -> b l h', conv, complex_out).real
+        else:
+            final_state = None
+            output = conv.squeeze(-1) # [B H L 1] -> [B H L]
+            output = rearrange(output, 'b h l -> b l h').real
+
+
+        if self.do_final_linear:
+            output = F.gelu(self.final_linear(F.gelu(output)))
+
+        if self.transposed:
+            output = output.transpose(-2, -1)  #[B, L, H] -> [B, H, L]
+
+
+        return output, final_state
+
+
+    def propogate(self, input, initial_state=None):
+        '''
+        input: [B, H, L] if transposed, [B, L, H] otherwise
+        initial_state: initial state, [B, H, N]
+
+        returns
+        state sequence (same shape as input)
+        final state [B, N]
+
+        propogates manually without fft. Should be identical result to
+        forward. This is much slower during training, but could (maybe?)
+        be used for faster inference...
+        '''
+
+
+        if self.transposed:
+            input = input.transpose(-2, -1)
+
+        # input is now B L H
+        B, L, H = input.size()
+
+        if self.do_initial_linear:
+            input = self.initial_linear(input)
+
+        if initial_state is None:
+            initial_state = torch.zeros((B, H, 1, self.d_state))
+        else:
+            initial_state = initial_state.unsqueeze(2) # [B, H, N] -> [B, H, 1, N]
+
+
+        complex_in = _r2c(self.in_projection)
+        input = input + 0j
+        u = einsum('b l h, h n -> b h l n', input, complex_in) # [B H L N], N is d_state, H is input dimension.
+
+        propogator = get_propogator(self.frequencies, self.decays, self.scaling) # [H N]
+
+        def propogate_one_direction(propogator, initial_state, u):
+            # I'm sure there is a "right" way to do this, but this is what we're
+            # doing right now because I never really got the hand of not
+            # using for loops...
+
+            propogator = repeat(propogator, 'h n -> h s n', s=1)
+            current_state = initial_state
+            output = []
+            for idx in range(L):
+                propogated_state = current_state * propogator # [B, H, 1, N] * [H 1 N] -> [B, H, 1, N]
+                next_input = u[:, :, idx, :].unsqueeze(2) # [B, H, N] -> [B, H, 1, N]
+                current_state = propogated_state + next_input # [B, H, 1, N]
+                output.append(current_state.squeeze(2)) # append [B H N]
+
+            output = rearrange(output, 'l b h n -> b h l n') # list ([B, H, 1, N]) -> [B, H, L, N]
+            return output, current_state
+
+        if not self.bidirectional:
+            output, current_state = propogate_one_direction(propogator, initial_state, u)
+        else:
+            # This part is a bit annoying: we need to divide up the state between
+            # forward and backward components, propogate in different directions,
+            # and then stitch everything together.
+            propogator_forward = propogator[:, :self.d_state//2]  # [H, N/2]
+            propogator_backward = propogator[:, self.d_state//2:] # [H, N/2]
+            u_forward = u[:, :, :, :self.d_state//2]              # [B, H, L, N/2]
+            u_backward = u[:, :, :, self.d_state//2:]             # [B, H, L, N/2]
+
+            # we'll handle backward propogation by reversing u and doing forward propogation.
+            u_backward_flip = u_backward.flip(-2)              # [B, H, L, N/2]
+
+            initial_state_forward = initial_state[:, :, :, :self.d_state//2] # [B, H, 1, N/2]
+
+            initial_state_backward = initial_state[:, :, :, self.d_state//2:] # [B, H, 1, N/2]
+
+            output_forward, state_forward = propogate_one_direction(propogator_forward,
+                                                                    initial_state_forward,
+                                                                    u_forward)  # [B, H, L, N/2],  [B, H, 1, N/2]
+
+            output_backward_flip, _ = propogate_one_direction(propogator_backward,
+                                                                    initial_state_backward,
+                                                                    u_backward_flip) # [B, H, L, N/2],  [B, H, 1, N/2]
+
+            output_backward = output_backward_flip.flip(-2)  # [B, H, L, N/2]
+
+            output = torch.concat((output_forward, output_backward), -1)  # [B, H, L, N]
+
+            # "final" backward state - actually propogated backward one step from initial backward state...
+            final_state_backward = initial_state_backward * propogator_backward.unsqueeze(1) + u_backward_flip[:, :, 0, :].unsqueeze(2)
+
+            current_state = torch.concat((state_forward, final_state_backward), -1) # [B, H, 1, N]
+
+
+        complex_out = _r2c(self.out_projection)# + 0j
+        output = einsum('b h l n, n h -> b l h', output, complex_out).real
+
+
+        if self.do_final_linear:
+            output = F.gelu(self.final_linear(F.gelu(output)))
+
+        if self.transposed:
+            output = output.transpose(-2, -1)  # [B, L, H] -> [B, H, L]
+
+        return output, current_state
+
+
+# Some more complex layers based on SimpleState
 
 class LASSO(nn.Module):
     '''
@@ -217,7 +550,7 @@ class LASSO(nn.Module):
 
         return result, final_state
 
-        
+
 
 class GatedStateUnit(nn.Module):
     '''
@@ -263,322 +596,7 @@ class GatedStateUnit(nn.Module):
         return result, final_state
 
 
-class SimpleState(nn.Module):
-    def __init__(self,
-                 d_model,
-                 d_state,
-                 real_init=-0.5,
-                 scaling=1,
-                 freq_init_mode='random',
-                 train_in_proj=False,
-                 init_freq_max=100,
-                 init_freq_min=0.01,
-                 do_final_linear=True,
-                 bidirectional=False,
-                 transposed=False,
-                 do_output_state=True,
-                 **random_other_args # put this in for compatibility with some frameworks
-                 ):
-        super().__init__()
-
-        self.d_model = d_model
-        self.d_state = d_state
-        self.transposed = transposed
-        self.bidirectional = bidirectional
-        self.do_final_linear = do_final_linear
-        self.scaling = scaling
-
-        self.do_output_state = do_output_state
-
-        if self.bidirectional:
-            assert d_state % 2 == 0, "need even d_state for bidirectional to divide into two directions!"
-
-
-        self.default_initial = nn.Parameter(torch.randn(d_model, d_state))
-
-        if train_in_proj:
-            self.in_projection = nn.Parameter(_c2r(torch.ones(d_model, d_state) + 0j))
-        else:
-            self.register_buffer('in_projection', _c2r(torch.ones(d_model, d_state) + 0j))
-    
-        self.out_projection = nn.Parameter(torch.randn(d_state, d_model, 2))
-        if freq_init_mode == 'random':
-            init_log_freq_range = np.log(init_freq_max) - np.log(init_freq_min)
-            init_log_freq_min = np.log(init_freq_min)
-            self.frequencies = torch.exp(torch.rand(d_model, d_state) * init_log_freq_range+init_log_freq_min)/scaling
-        elif freq_init_mode == 'hippo_skew_pos_imag':
-            self.frequencies = repeat(hippo_skew_evals(2*d_state)[:d_state].imag, 'n -> h n', h=self.d_model)
-        else:
-            raise TypeError(f"unknown freq_init_mode: {freq_init_mode}")
-
-        if self.bidirectional:
-            # we rearrange the frequencies here to make it moderately easier
-            # to rearrange in the manual propogation function.
-            # This rearrangement roughly even allocates initial frequency
-            # magnitudes to both forward and backward propogation in the case
-            # that the frequencies are originally sorted (i.e. if initialization
-            # is hippo_skew_pos_imag)
-            self.frequencies = rearrange(self.frequencies, 'h (n s) -> h (s n)', s=2)
-
-        self.frequencies = nn.Parameter(self.frequencies.detach().float())
-        self.decays = nn.Parameter(torch.full_like(self.frequencies, np.log(np.abs(real_init))).float())
-        
-
-        if do_final_linear:
-            self.final_linear = nn.Linear(d_model, d_model)
-
-
-    def forward(self, input, initial_state=None):
-        '''
-        input: B H L if transposed, B L H otherwise, where B=batch, H=hidden size (i.e. embedding dim)
-            and L = sequence length
-        initial_state: [B, H, N]. Starting value for the state (e.g. from
-            previous block). If set to None, self.default_initial is used
-            (this is probably fine in most cases).
-            N = size of state representation.
-
-        returns output (same shape as input) and final state [B, H, N]
-
-        For most scenarios the "final state" can be ignored. It is possibly
-        useful for some streaming type situation though, so we provide it here.
-
-        Note that final state may be especially meaningless if bidirectional=True.
-
-        '''
-
-        if self.transposed:
-            input = input.transpose(-2, -1)
-
-        # input is now B L H
-        B, L, H = input.size()
-        assert ((initial_state is None) or (self.do_output_state)), "providing an initial_state is incompatible with skipping state output"
-        # TODO we should actually be able to support this...
-
-        if initial_state is not None:
-            initial_state = rearrange(initial_state, 'b (l h) n -> b l h n', l=1)
-
-
-        if initial_state is not None:
-            if self.bidirectional:
-                kernel_len = L + 2 
-                # unclear what initial state should really mean in this case, but we'll just stick it at both ends.
-                # TODO: Allow user to specify a different final and initial state.
-            else:
-                kernel_len = L + 1
-        else:
-            kernel_len = L
-
-        fft_len = 2 * kernel_len - 1
-
-        kernel = get_kernel(self.frequencies, self.decays, kernel_len, self.scaling) # [H, K, N] (complex) K=L or L+1 or L+2
-
-        if self.bidirectional:
-            # this is a bit tricky: we don't actually want to simply reverse
-            # the kernel to propogate backwards.
-            # Instead, we want to reverse everything *except the first entry*.
-            # for example, suppose the kernel is [1, z, z^2, z^3]
-            # and the input is [a, b, c ,d]
-            # Then for backwards propogation the first entry should be:
-            # a + b z + c z^2 + d z^3
-            # if you flip the kernel and pad and convolve the flipped+padded kernel
-            # is [0, 0, 0, z^3, z^2, z, 1]
-            # which yields first entry b + c z + d z^2
-            # instead, we want to convolve with [1, 0, 0, 0, z^2, z^2, z].
-            # We could also accomplish this by padding and then taking conjugate in fft space if
-            # the kernel is a real kernel (although I think in this implementation currently it is not...)
-            # but flipping in signal space is more intuitive. TODO: investigate if an fft-based
-            # method is faster.
-
-            # Note the ordering (s n) rather than (n s) in the rearrange below important and matches
-            # the reordiring in __init__.
-            k_forward, k_backward_flip = rearrange(kernel, 'h k (s n) -> s h k n', s=2) # 2 tensors both [H, K, N/2]
-            k_forward_pad = F.pad(k_forward, (0, 0, 0, fft_len-kernel_len)) #[H, fft_len, N/2]
-            k_backward_pad_flip = F.pad(k_backward_flip, (0, 0, 0, fft_len-kernel_len)) #[H, fft_len, N/2]
-            
-            k_backward_pad = torch.concat((k_backward_pad_flip[:, 0, :].unsqueeze(1), k_backward_pad_flip[:, 1:, :].flip(1)), dim=1)
-
-            kernel = torch.concat((k_forward_pad, k_backward_pad), dim=2) #[H, fft_len, N]
-
-
-
-        if self.do_output_state:
-            complex_in = _r2c(self.in_projection)
-            u = einsum('b l h, h n -> b l h n', input, complex_in) # [B L H N]
-
-            if initial_state is not None:
-                # we need to prepend the initial state to the sequence u
-                u_flat = rearrange(u, 'b l h n -> b l (h n)')
-                initial_flat = rearrange(initial_state, 'b l h n -> b l (h n)')
-                u_cat_flat = torch.cat((initial_flat, u_flat), 1) # [B, L+1, H, N]
-
-                if self.bidirectional:
-                    # also need to append the initial state to the sequence u
-                    u_cat_flat = torch.cat((u_cat_flat, initial_flat), 1) # [B, L+2, H, N]
-
-                u = rearrange(u_cat_flat, 'b k (h n) -> b h k n', h=H)  # u is now [B H K N]  where K= kernel length
-            else:
-                u = rearrange(u, 'b l h n -> b h l n')
-            #TODO simplify these rearrangements above bit
-
-        else:
-            # if we don't care to output the states, then we can pre-multiply the kernel by the
-            # input and output projections to save memory in the fft.
-            complex_in = _r2c(self.in_projection)
-            complex_out = _r2c(self.out_projection)
-            # print("k shape: ",kernel.shape)
-            # print("complex in shape: ",complex_in.shape)
-            # print("complex out shape: ", complex_out.shape)
-            kernel = einsum('h n, h k n, n h -> h k', complex_in, kernel, complex_out)
-            kernel = kernel.unsqueeze(-1) # [h k 1]
-            kernel = kernel.real
-
-            # we also don't need to expand u
-            u = input.unsqueeze(-1) # [B L H] -> [B L H 1]
-            u = rearrange(u, 'b l h s -> b h l s') # [B L H 1] -> [B H L 1]
-
-
-        # we use full fft rather than real fft since we don't constrain matrices
-        # to be real, which makes the state an imaginary value.
-        # Of course, in the end we only need a real output for the final output
-        # so if we don't need to output the state we could just use a real fft,
-        # which is half the size. TODO: make this optimization.
-
-        # shape annotations are written with do_output_state=True first, and do_output_state=False second.
-
-        u_f = torch.fft.fft(u, n=fft_len, dim=-2)  # [B H L N] -> [B H F N] F=fft_len OR [B H F 1] -> [B H F 1]
-        kernel_f = torch.fft.fft(kernel, n=fft_len, dim=-2) # [H F N] -> [H F N] OR [H F 1] -> [H F 1]
-
-        conv_f = u_f * kernel_f # [B H F N] * [1 F N] -> [B H F N] OR [B H F 1] * [H F 1] -> [B H F 1]
-
-        if initial_state is not None:
-            start = 1
-        else:
-            start = 0
-        conv = torch.fft.ifft(conv_f, n=fft_len, dim=-2)[:, :, start:start + L, :]  # [B, H, F, N] -> [B H L N] OR [B H F 1] -> [B H L 1]
-
-        if self.do_output_state:
-            final_state = conv[:, :, -1, :].unsqueeze(2) # [B, H, 1, N] -> [B, H, N]
-            complex_out = _r2c(self.out_projection)
-            output = einsum('b h l n, n h -> b l h', conv, complex_out).real
-        else:
-            final_state = None
-            output = conv.squeeze(-1) # [B H L 1] -> [B H L]
-            output = rearrange(output, 'b h l -> b l h').real
-
-
-        if self.do_final_linear:
-            output = F.gelu(self.final_linear(F.gelu(output)))
-
-        if self.transposed:
-            output = output.transpose(-2, -1)  #[B, L, H] -> [B, H, L]
-
-        
-        return output, final_state
-
-
-    def propogate(self, input, initial_state=None):
-        '''
-        input: [B, H, L] if transposed, [B, L, H] otherwise
-        initial_state: initial state, [B, H, N]
-
-        returns
-        state sequence (same shape as input)
-        final state [B, N]
-
-        propogates manually without fft. Should be identical result to
-        forward. This is much slower during training, but could (maybe?)
-        be used for faster inference...
-        '''
-
-
-        if self.transposed:
-            input = input.transpose(-2, -1)
-
-        # input is now B L H
-        B, L, H = input.size()
-
-
-        if initial_state is None:
-            initial_state = torch.zeros((B, H, 1, self.d_state))
-        else:
-            initial_state = initial_state.unsqueeze(2) # [B, H, N] -> [B, H, 1, N]
-
-
-        complex_in = _r2c(self.in_projection)
-        input = input + 0j
-        u = einsum('b l h, h n -> b h l n', input, complex_in) # [B H L N], N is d_state, H is input dimension.
-
-        propogator = get_propogator(self.frequencies, self.decays, self.scaling) # [H N]
-
-        def propogate_one_direction(propogator, initial_state, u):
-            # I'm sure there is a "right" way to do this, but this is what we're
-            # doing right now because I never really got the hand of not
-            # using for loops...
-
-            propogator = repeat(propogator, 'h n -> h s n', s=1)
-            current_state = initial_state
-            output = []
-            for idx in range(L):
-                propogated_state = current_state * propogator # [B, H, 1, N] * [H 1 N] -> [B, H, 1, N]
-                next_input = u[:, :, idx, :].unsqueeze(2) # [B, H, N] -> [B, H, 1, N]
-                current_state = propogated_state + next_input # [B, H, 1, N]
-                output.append(current_state.squeeze(2)) # append [B H N]
-
-            output = rearrange(output, 'l b h n -> b h l n') # list ([B, H, 1, N]) -> [B, H, L, N]
-            return output, current_state
-
-        if not self.bidirectional:
-            output, current_state = propogate_one_direction(propogator, initial_state, u)
-        else:
-            # This part is a bit annoying: we need to divide up the state between
-            # forward and backward components, propogate in different directions,
-            # and then stitch everything together.
-            propogator_forward = propogator[:, :self.d_state//2]  # [H, N/2]
-            propogator_backward = propogator[:, self.d_state//2:] # [H, N/2]
-            u_forward = u[:, :, :, :self.d_state//2]              # [B, H, L, N/2]
-            u_backward = u[:, :, :, self.d_state//2:]             # [B, H, L, N/2]
-
-            # we'll handle backward propogation by reversing u and doing forward propogation.
-            u_backward_flip = u_backward.flip(-2)              # [B, H, L, N/2]
-
-            initial_state_forward = initial_state[:, :, :, :self.d_state//2] # [B, H, 1, N/2]
-
-            initial_state_backward = initial_state[:, :, :, self.d_state//2:] # [B, H, 1, N/2]
-
-            output_forward, state_forward = propogate_one_direction(propogator_forward,
-                                                                    initial_state_forward,
-                                                                    u_forward)  # [B, H, L, N/2],  [B, H, 1, N/2]
-            
-            output_backward_flip, _ = propogate_one_direction(propogator_backward,
-                                                                    initial_state_backward,
-                                                                    u_backward_flip) # [B, H, L, N/2],  [B, H, 1, N/2]
-
-            output_backward = output_backward_flip.flip(-2)  # [B, H, L, N/2]
-
-            output = torch.concat((output_forward, output_backward), -1)  # [B, H, L, N]
-
-            # "final" backward state - actually propogated backward one step from initial backward state...
-            final_state_backward = initial_state_backward * propogator_backward.unsqueeze(1) + u_backward_flip[:, :, 0, :].unsqueeze(2)
-
-            current_state = torch.concat((state_forward, final_state_backward), -1) # [B, H, 1, N]
-
-
-        complex_out = _r2c(self.out_projection)# + 0j
-        output = einsum('b h l n, n h -> b l h', output, complex_out).real
-
-
-        if self.do_final_linear:
-            output = F.gelu(self.final_linear(F.gelu(output)))
-
-        if self.transposed:
-            output = output.transpose(-2, -1)  # [B, L, H] -> [B, H, L]
-
-        return output, current_state
-
-
-
-
-
+# Following code is for fft-based convolution layers
 
 
 def _paddedfft(input, kernel_size, padding='same'):
@@ -812,10 +830,10 @@ def test_dss_vs_ss():
 
     dss = DSS(H, N, transposed=True,do_final_linear=True)
 
-    ss = SimpleState(H, N, transposed=True, do_final_linear=True,freq_init_mode='hippo_skew_pos_imag')
+    ss = SimpleState(H, N, transposed=True, do_final_linear=True, do_initial_linear=False, freq_init_mode='hippo_skew_pos_imag')
 
     dss.W = nn.Parameter(_c2r(torch.ones((H,N)) + 0j))
-    
+
     ss.out_projection = nn.Parameter(rearrange(dss.W,'h n s -> n h s'))
     ss.final_linear = dss.final_linear
 
@@ -998,3 +1016,5 @@ if __name__=='__main__':
 
 
     print("It's working!")
+
+

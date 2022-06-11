@@ -40,12 +40,21 @@ lr_decay=1
 embd_pdrop=0
 resid_pdrop=0
 attn_pdrop=0
-type=1
+type=2
+
+model_type='statespace'
+k_size=4
+n_ss_model=1024
+n_state=256
 
 
 timestamp=$(date +%m-%d-%Y_%H-%M-%S)
 logging_path_root=./runs_basenji/
-logging_path="${logging_path_root}load/classic/lr$lr/lrdecay$lr_decay/bs$batch_size/n_att_layer$n_attention_layer/head$n_head/n_embd$n_embd/seq_len$seq_len/epoch$epochs/nlines$numlines/$timestamp"
+if [ "$model_type" = "bert" ]; then
+    logging_path="${logging_path_root}load/classic/bert/lr$lr/lrdecay$lr_decay/bs$batch_size/n_att_layer$n_attention_layer/head$n_head/n_embd$n_embd/seq_len$seq_len/epoch$epochs/nlines$numlines/$timestamp"
+else
+    logging_path="${logging_path_root}load/classic/statespace/lr$lr/lrdecay$lr_decay/bs$batch_size/n_att_layer$n_attention_layer/k_size$k_size/n_ss$n_ss_model/n_state$n_state/n_embd$n_embd/seq_len$seq_len/epoch$epochs/nlines$numlines/$timestamp"
+
 
 #logging_path="${logging_path_root}_test"
 mkdir -p $logging_path
@@ -67,6 +76,10 @@ python submit_basenji_load_classic.py \
 --resid_pdrop $resid_pdrop \
 --attn_pdrop $attn_pdrop \
 --type $type \
+--model_type $model_type \
+--k_size $k_size \
+--n_ss_model $n_ss_model \
+--n_state $n_state \
 
 
 

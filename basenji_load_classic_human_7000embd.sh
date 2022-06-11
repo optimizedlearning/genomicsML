@@ -45,6 +45,14 @@ resid_pdrop=0
 attn_pdrop=0
 type=2
 
+
+
+model_type='bert'
+k_size=4
+n_ss_model=1024
+n_state=256
+
+
 #loading_path="${logging_path_root}load/classic/human/lr$lr/lrdecay$lr_decay/bs$batch_size/n_att_layer$n_attention_layer/head$n_head/n_embd$n_embd/seq_len$seq_len/epoch$epochs/nlines$numlines/$timestamp"
 loading_path="./runs/embd_lr3e-4/lrdecay1/bs16/n_att_layer1/head10/n_embd7000/seq_len100000/em_dr0/res_dr0/att_dr/epoch20/nlines100000/04-15-2022_02-39-58/model"
 
@@ -54,7 +62,12 @@ logging_path_root=./runs_basenji/
 #logging_path="${logging_path_root}load/classic/human/lr$lr/lrdecay$lr_decay/bs$batch_size/n_att_layer$n_attention_layer/head$n_head/n_embd$n_embd/seq_len$seq_len/epoch$epochs/nlines$numlines/$timestamp"
 
 
-logging_path="${logging_path_root}_test"
+if [ "$model_type" = "bert" ]; then
+    logging_path="${logging_path_root}/load/classic/bert/lr$lr/lrdecay$lr_decay/bs$batch_size/n_att_layer$n_attention_layer/head$n_head/n_embd$n_embd/seq_len$seq_len/epoch$epochs/nlines$numlines/$timestamp"
+else
+    logging_path="${logging_path_root}/classic/statespace/lr$lr/lrdecay$lr_decay/bs$batch_size/n_att_layer$n_attention_layer/k_size$k_size/n_ss$n_ss_model/n_state$n_state/n_embd$n_embd/seq_len$seq_len/epoch$epochs/nlines$numlines/$timestamp"
+
+#logging_path="${logging_path_root}_test"
 mkdir -p $logging_path
 
 
@@ -76,3 +89,8 @@ python submit_basenji_load_classic.py \
 --resid_pdrop $resid_pdrop \
 --attn_pdrop $attn_pdrop \
 --type $type \
+--model_type $model_type \
+--k_size $k_size \
+--n_ss_model $n_ss_model \
+--n_state $n_state \
+

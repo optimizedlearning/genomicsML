@@ -25,7 +25,7 @@ class BERTConfig:
     resid_pdrop = 0
     attn_pdrop = 0
 
-    n_embd= 1024 
+    n_embd= 1024
     block_size =100000
     n_head = 8
     n_attention_layer = 6
@@ -52,16 +52,16 @@ class Conv_Embedding(nn.Module):
         self.encod = nn.Embedding(config.n_encod,config.n_encod)
         # The first parameter is num_embeddings (int) – size of the dictionary of embeddings
         # The second parameter is embedding_dim (int) – the size of each embedding vector
-        # The n_encod is 5. 
-        # Our volcab size is 5(4+1). So the first dimension is 5 = n_encod. 
-        # For each number, we want a (5,1) vector to represent it. So the second dimension is n_encod. 
-        
+        # The n_encod is 5.
+        # Our volcab size is 5(4+1). So the first dimension is 5 = n_encod.
+        # For each number, we want a (5,1) vector to represent it. So the second dimension is n_encod.
+
         self.cnn1 = nn.Conv1d(in_channels=config.n_encod, out_channels=64, kernel_size=8, stride=4, padding = 3)
         self.cnn2 = nn.Conv1d(in_channels=64, out_channels=256, kernel_size=10, stride=5, padding = 4)
         self.cnn3 = nn.Conv1d(in_channels=256, out_channels=config.n_embd, kernel_size=10, stride=5, padding = 4)
-        
+
     def forward(self, x):
-        
+
         x = self.encod(x)#.view(b,small_seq_len,w)
         #print("after encod", x.size())
         b, small_seq_len, w = x.size()
@@ -75,7 +75,7 @@ class Conv_Embedding(nn.Module):
         #print("after conv3", x.size())
         x = F.relu(x)
         x = x.transpose(1, 2)
-        return x 
+        return x
 
 
 class Postion_Embeddings(nn.Module):
@@ -87,11 +87,11 @@ class Postion_Embeddings(nn.Module):
 
     def forward(self, tensor):
         b, seq_len,n_input_val = tensor.size() # t must be sequence length  # I doubt b is the bs
-        
+
         position_embeddings = self.pos_emb[:,:seq_len,:]
         #tensor= self.tok_emb(tensor)
         tensor = self.drop(tensor + position_embeddings)
-        
+
         return tensor
 
 class SelfAttention(nn.Module):
@@ -118,13 +118,13 @@ class SelfAttention(nn.Module):
         q = self.query(x).view(B, T, self.n_head, C //
                                self.n_head).transpose(1, 2)  # (B, nh, T, hs)
         v = self.value(x).view(B, T, self.n_head, C // self.n_head).transpose(1, 2)  # (B, nh, T, hs)
-        
+
         # bi-directional self-attention; Self-attend: (B, nh, T, hs) x (B, nh, hs, T) -> (B, nh, T, T)
         att = (q @ k.transpose(-2, -1)) * (1.0 / math.sqrt(k.size(-1)))
         att = F.softmax(att, dim=-1)
         att = self.attn_drop(att)
         y = att @ v  # (B, nh, T, T) x (B, nh, T, hs) -> (B, nh, T, hs)
-        
+
         y = y.transpose(1, 2).contiguous().view(B, T, C)
 
         # output projection
@@ -143,7 +143,7 @@ class Block(nn.Module):
 
         n_intermediate = config.n_intermediate
         if n_intermediate is None:
-            n_intermediate = config.n_embd#4 *config.n_embd 
+            n_intermediate = config.n_embd#4 *config.n_embd
 
         self.mlp = nn.Sequential(
             nn.Linear(config.n_embd, n_intermediate),
@@ -168,34 +168,34 @@ class BERT(nn.Module):
         super().__init__()
         self.acnn = Conv_Embedding(config)
         self.aembd = Postion_Embeddings(config)
-        
+
         self.blocks = nn.Sequential(*[Block(config)
                        for _ in range(config.n_attention_layer)])
         self.norm = nn.LayerNorm(config.n_embd)
 
         self.seq_len=config.seq_len
-        self.dimension = 1643
+        self.dimension = config.dimension
 
 
         self.basenji_last_layer = nn.Linear(config.n_embd, self.dimension, bias=True)
 
-        
-        
+
+
     def get_features(self, idx):
-        
+
         # x = idx[:,15536:115536]
-        
+
         x = self.acnn(idx)
         x = self.aembd(x) # This is the position embeding layer
         x = self.blocks(x)
         x = self.norm(x)
-        
-        
+
+
 
         return x
     def forward(self, idx):
         features = self.get_features(idx)
-        
+
         x = features[:,52:948,:]
         # c_basenji_last_layer = cparam(self.basenji_last_layer)
         # print("c_basenji_last_layer: ",c_basenji_last_layer)
@@ -209,7 +209,7 @@ class BERT(nn.Module):
         # print("c_embd: ",c_embd)
         # c_blocks = cparam( self.blocks)
         # print("c_blocks: ",c_blocks)
-        
+
         return x.view(b,896,self.dimension)#unroll#.transpose(1, 2)
 
 
