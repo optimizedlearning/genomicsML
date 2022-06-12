@@ -200,20 +200,18 @@ class BERT(nn.Module):
         features = self.get_features(idx)
 
         x = features[:,52:948,:]
-        # c_basenji_last_layer = cparam(self.basenji_last_layer)
-        # print("c_basenji_last_layer: ",c_basenji_last_layer)
+        
         x = self.basenji_last_layer(x)
-        #print("####after expand", expand.size())
+        
         b, small_seq_len, w = x.size()
 
-        # c_cnn = cparam( self.acnn)
-        # print("c_cnn: ",c_cnn)
-        # c_embd = cparam( self.aembd)
-        # print("c_embd: ",c_embd)
-        # c_blocks = cparam( self.blocks)
-        # print("c_blocks: ",c_blocks)
-        #print("self.exp_num ", self.exp_num)
-        return x.view(b,896,self.exp_num)#unroll#.transpose(1, 2)
+        
+        unroll = x.view(b,896,self.exp_num)
+        # print("unroll 1 ", unroll)
+        
+        unroll = F.softplus(unroll, 1, 20)
+        # print("unroll 2 ", unroll)
+        return unroll#.transpose(1, 2)
 
 
     def get_save_dict(self, config_key=CONFIG_KEY_DEFAULT, state_dict_key=STATE_DICT_KEY_DEFAULT):
