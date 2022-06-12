@@ -88,7 +88,7 @@ class Trainer:
 
         # r = torch.cuda.memory_reserved(0)
         # print("89 reserved", r)
-        def run_epoch(it_total=0):
+        def run_epoch(it_total=0, ex_total=0):
 
             # r = torch.cuda.memory_reserved(0)
             # print("92 reserved", r)
