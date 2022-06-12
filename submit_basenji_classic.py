@@ -43,12 +43,12 @@ for arg in vars(args):
 
 
 # GPU setting: Define the device
-device = 'cpu'# if no GPU then it is cpu 
+device = 'cpu'# if no GPU then it is cpu
 if torch.cuda.is_available():
     print("Let's use", torch.cuda.device_count(), "GPUs!")
-    device = torch.cuda.current_device() # if there is GPU then use GPU 
+    device = torch.cuda.current_device() # if there is GPU then use GPU
 
-# Settings 
+# Settings
 # r = torch.cuda.memory_reserved(0)
 # print("53 reserved", r)
 #pickle_path = 'basenji_human_test2.pickle'
@@ -64,7 +64,7 @@ n_attention_layer = args.n_attention_layer
 n_head=args.n_head
 seq_len=args.seq_len
 epochs=args.epochs
-numlines=(args.numlines-(args.numlines%args.batch_size)) 
+numlines=(args.numlines-(args.numlines%args.batch_size))
 validation_numlines=args.validation_numlines
 logdir=args.logdir
 n_embd=args.n_embd
@@ -114,7 +114,7 @@ tconf = TrainerConfig(epochs=epochs, batch_size=batch_size,
 
 # r = torch.cuda.memory_reserved(0)
 # print("116 reserved", r)
-trainer = Trainer(model, train_dataset=train_dataset, validation_dataset=validation_dataset,config=tconf,type=human_mouse)
+trainer = Trainer(model, train_dataset=train_dataset, validation_dataset=validation_dataset,config=tconf)
 # r = torch.cuda.memory_reserved(0)
 # print("119 reserved", r)
 # Train
