@@ -137,6 +137,19 @@ class Trainer:
                 CAGE_index_1 = 1286
                 CAGE_index_2 = 1643
 
+            def log_metrics(metrics, prefix=''):
+                if len(prefix) > 0 and prefix[-1] != '/':
+                    prefix = prefix + '/'
+
+                for metric in metrics:
+                    for k, v in metric.result().items():
+                        result = v.numpy().mean()
+                        wandb.log({
+                            prefix + k: result,
+                            },
+                            step = it_total)
+                        writer.add_scalar(k, result, it_total)
+
 
             for it , one_seq in pbar:
 
@@ -271,34 +284,14 @@ class Trainer:
                         # r = torch.cuda.memory_reserved(0)
                         # print(" 267 reserved", r)
 
-                        metrics_results = train_metric.result()
-                        metric_CAGE_result = train_metric_CAGE.result()
-                        metric_DNASE_result = train_metric_DNASE.result()
-                        metric_ATAC_result = train_metric_ATAC.result()
-                        metric_CHIP_result = train_metric_CHIP.result()
-
-                        # r = torch.cuda.memory_reserved(0)
-                        # print(" 271 reserved", r)
-
-                        for k, v in metrics_results.items():
-                            # print(k, v.numpy().mean())
-                            writer.add_scalar(k, v.numpy().mean(), it_total)
-
-                        for k, v in metric_CAGE_result.items():
-                            # print(k, v.numpy().mean())
-                            writer.add_scalar(k, v.numpy().mean(), it_total)
-
-                        for k, v in metric_DNASE_result.items():
-                            # print(k, v.numpy().mean())
-                            writer.add_scalar(k, v.numpy().mean(), it_total)
-
-                        for k, v in metric_CHIP_result.items():
-                            # print(k, v.numpy().mean())
-                            writer.add_scalar(k, v.numpy().mean(), it_total)
-
-                        for k, v in metric_ATAC_result.items():
-                            # print(k, v.numpy().mean())
-                            writer.add_scalar(k, v.numpy().mean(), it_total)
+                        train_metrics = [
+                                train_metric,
+                                train_metric_CAGE,
+                                train_metric_DNASE,
+                                train_metric_ATAC,
+                                train_metric_CHIP
+                                ]
+                        log_metrics(train_metrics, prefix='train')
 
 
 
