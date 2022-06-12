@@ -89,7 +89,7 @@ class Trainer:
         # r = torch.cuda.memory_reserved(0)
         # print("89 reserved", r)
         def run_epoch(it_total=0):
-            
+
             # r = torch.cuda.memory_reserved(0)
             # print("92 reserved", r)
             ##########################################################################
@@ -127,7 +127,7 @@ class Trainer:
                 train_metric_DNASE = eval_enformer.MetricDict({'train_PearsonR_mouse_DNASE': eval_enformer.PearsonR(reduce_axis=(0,1))})
                 train_metric_ATAC = eval_enformer.MetricDict({'train_PearsonR_mouse_ATAC': eval_enformer.PearsonR(reduce_axis=(0,1))})
                 train_metric_CHIP = eval_enformer.MetricDict({'train_PearsonR_mouse_CHIP': eval_enformer.PearsonR(reduce_axis=(0,1))})
-                train_metric_DNASE = eval_enformer.MetricDict({'train_PearsonR_mouse_CAGE': eval_enformer.PearsonR(reduce_axis=(0,1))})
+                train_metric_CAGE = eval_enformer.MetricDict({'train_PearsonR_mouse_CAGE': eval_enformer.PearsonR(reduce_axis=(0,1))})
                 DNASE_index_1 = 0
                 DNASE_index_2 = 101
                 ATAC_index_1 = 101
@@ -153,7 +153,7 @@ class Trainer:
                 x = one_seq[0].long().clone().detach()
                 #x = torch.tensor(x,dtype=torch.long)
                 x = x.to(self.device)
-                
+
                 # r = torch.cuda.memory_reserved(0)
                 # print("154 reserved", r)
 
@@ -186,7 +186,7 @@ class Trainer:
                             param_group['lr'] = lr
                     else:
                         lr = config.learning_rate
-                    
+
                     # r = torch.cuda.memory_reserved(0)
                     # print("187 reserved", r)
                     logits = model(x)
@@ -195,7 +195,7 @@ class Trainer:
                     loss = None
                     # r = torch.cuda.memory_reserved(0)
                     # print("193 reserved", r)
-                    
+
                     if targets is not None:
                         loss = loss_function(logits,targets)
                     # r = torch.cuda.memory_reserved(0)
@@ -215,7 +215,7 @@ class Trainer:
                     optimizer.step()  #update the parameters
                     # r = torch.cuda.memory_reserved(0)
                     # print("215 reserved", r)
-                    #Speed 
+                    #Speed
                     current_time = time.monotonic()
                     delta_time = current_time - last_time
                     last_time = current_time
@@ -250,7 +250,7 @@ class Trainer:
                     # r = torch.cuda.memory_reserved(0)
                     # # print("245 reserved", r)
                     # t = torch.cuda.get_device_properties(0).total_memory
-                    
+
                     # a = torch.cuda.memory_allocated(0)
                     # f = r-a  # free inside reserved
                     # #print(" Where 229: free inside reserved", f)
@@ -258,7 +258,7 @@ class Trainer:
                     # r = torch.cuda.memory_reserved(0)
                     # print("251 reserved", r)
                     # #print("")
-                    # # print(" 258 reserved", r) 
+                    # # print(" 258 reserved", r)
                     # print("gpu_memory_small_count",gpu_memory_small_count)
                     if it_total >2:
                         train_metric.update_state(targets, logits)
@@ -270,7 +270,7 @@ class Trainer:
                         train_metric_CAGE.update_state(targets[:,:,CAGE_index_1:CAGE_index_2], logits[:,:,CAGE_index_1:CAGE_index_2])
                         # r = torch.cuda.memory_reserved(0)
                         # print(" 267 reserved", r)
-                
+
                         metrics_results = train_metric.result()
                         metric_CAGE_result = train_metric_CAGE.result()
                         metric_DNASE_result = train_metric_DNASE.result()
@@ -279,7 +279,7 @@ class Trainer:
 
                         # r = torch.cuda.memory_reserved(0)
                         # print(" 271 reserved", r)
-    
+
                         for k, v in metrics_results.items():
                             # print(k, v.numpy().mean())
                             writer.add_scalar(k, v.numpy().mean(), it_total)
@@ -295,13 +295,13 @@ class Trainer:
                         for k, v in metric_CHIP_result.items():
                             # print(k, v.numpy().mean())
                             writer.add_scalar(k, v.numpy().mean(), it_total)
-                        
+
                         for k, v in metric_ATAC_result.items():
                             # print(k, v.numpy().mean())
                             writer.add_scalar(k, v.numpy().mean(), it_total)
 
-            
-            
+
+
 
             ##########################################################################
             #
