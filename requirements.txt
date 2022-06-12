@@ -1,1 +1,4 @@
 pyranges
+kipoiseq
+wandb
+
