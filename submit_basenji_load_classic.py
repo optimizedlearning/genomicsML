@@ -133,7 +133,7 @@ tconf = TrainerConfig(epochs=epochs, batch_size=batch_size,
                     organism=human_mouse)
 
 
-trainer = Trainer(model, train_dataset, validation_dataset, tconf,type=human_mouse)
+trainer = Trainer(model, train_dataset, validation_dataset, tconf)
 
 # Train
 trainer.train()
