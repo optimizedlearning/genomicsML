@@ -78,11 +78,11 @@ if human_mouse=='mouse':
     exp_num = 1643
     #type = 'mouse'
 
-                        metrics_results = train_metric.result()
-                        metric_CAGE_result = train_metric_CAGE.result()
-                        metric_DNASE_result = train_metric_DNASE.result()
-                        metric_ATAC_result = train_metric_ATAC.result()
-                        metric_CHIP_result = train_metric_CHIP.result()
+    # metrics_results = train_metric.result()
+    # metric_CAGE_result = train_metric_CAGE.result()
+    # metric_DNASE_result = train_metric_DNASE.result()
+    # metric_ATAC_result = train_metric_ATAC.result()
+    # metric_CHIP_result = train_metric_CHIP.result()
 if human_mouse=='human':
     pickle_path= 'basenji_human_test2.pickle'
     exp_num = 5313
@@ -125,8 +125,5 @@ trainer = Trainer(model, train_dataset=train_dataset, validation_dataset=validat
 # print("119 reserved", r)
 # Train
 trainer.train()
-
-
-
 
 
