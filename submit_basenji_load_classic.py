@@ -22,7 +22,7 @@ parser.add_argument('--human_mouse', type=str, default='human', choices=['human'
 parser.set_defaults(lr_decay=False)
 parser.add_argument('--n_attention_layer', type=int, default=12)
 parser.add_argument('--n_head', type=int, default=12)
-parser.add_argument('--type', type=int, default=1)
+#parser.add_argument('--type', type=int, default=1)
 parser.add_argument('--n_embd', type=int, default=768)
 parser.add_argument('--numlines', type=int, default=992, help='number of lines of training data to process')
 parser.add_argument('--validation_numlines', type=int, default=992, help='number of lines of validation data to process')
@@ -133,7 +133,7 @@ tconf = TrainerConfig(epochs=epochs, batch_size=batch_size,
                     organism=human_mouse)
 
 
-trainer = Trainer(model, train_dataset, validation_dataset, tconf)
+trainer = Trainer(model, train_dataset, validation_dataset, tconf,type=human_mouse)
 
 # Train
 trainer.train()

@@ -35,6 +35,7 @@ class BERTConfig:
     seq_len=100000
     n_encod = 5
     exp_num = 1643
+     
 
 
     def __init__(self, n_input_val, n_output, seq_len,**kwargs):
@@ -175,17 +176,19 @@ class BERT(nn.Module):
 
         self.seq_len=config.seq_len
         self.dimension = config.exp_num
+        self.exp_num = config.exp_num
 
 
-        self.basenji_last_layer = nn.Linear(config.n_embd, self.dimension, bias=True)
+        self.basenji_last_layer = nn.Linear(config.n_embd, self.exp_num, bias=True)
 
 
 
     def get_features(self, idx):
 
         # x = idx[:,15536:115536]
-
+        #print(" in model x size ",idx.size())
         x = self.acnn(idx)
+        
         x = self.aembd(x) # This is the position embeding layer
         x = self.blocks(x)
         x = self.norm(x)
@@ -209,8 +212,8 @@ class BERT(nn.Module):
         # print("c_embd: ",c_embd)
         # c_blocks = cparam( self.blocks)
         # print("c_blocks: ",c_blocks)
-
-        return x.view(b,896,self.dimension)#unroll#.transpose(1, 2)
+        #print("self.exp_num ", self.exp_num)
+        return x.view(b,896,self.exp_num)#unroll#.transpose(1, 2)
 
 
     def get_save_dict(self, config_key=CONFIG_KEY_DEFAULT, state_dict_key=STATE_DICT_KEY_DEFAULT):

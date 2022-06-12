@@ -2,6 +2,10 @@ import random
 from torch.utils.data import Dataset
 import io
 import pickle
+import numpy as np
+from typing import Any, Callable, Dict, Optional, Text, Union, Iterable
+
+
 
 
 class SeqDataset(Dataset):
@@ -32,7 +36,7 @@ class SeqDataset(Dataset):
             
             raise StopIteration
             
-        return one_seq
+        return one_seq#self.one_hot_encode(''.join(one_seq))
     def restart(self):
         self.count=0
         self.pickle_file = open(self.input_file_name, "rb")
@@ -44,6 +48,10 @@ class SeqDataset(Dataset):
             pickle.load(self.pickle_file)
             # if i== (self.skip_numlines-1):
             #     print("i", i)
-            
+    
+    
+    
+
+
         
 

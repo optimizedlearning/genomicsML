@@ -26,7 +26,7 @@
 
 module load python3/3.8.10
 module load tensorflow/2.3.1
-module load pytorch/1.7.0
+module load pytorch/1.11.0
 
 lr=3e-4
 batch_size=4

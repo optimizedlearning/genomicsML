@@ -34,7 +34,9 @@ class CorrelationStats(tf.keras.metrics.Metric):
     weight_kwargs = dict(shape=self._shape, initializer='zeros')
     self._count = self.add_weight(name='count', **weight_kwargs)
     self._product_sum = self.add_weight(name='product_sum', **weight_kwargs)
+
     self._true_sum = self.add_weight(name='true_sum', **weight_kwargs)
+    # print("self._true_sum",self._true_sum)
     self._true_squared_sum = self.add_weight(name='true_squared_sum',
                                              **weight_kwargs)
     self._pred_sum = self.add_weight(name='pred_sum', **weight_kwargs)
@@ -54,7 +56,13 @@ class CorrelationStats(tf.keras.metrics.Metric):
         the weight of individual observations.
     """
     # print("")
-    # print(" Where 1 ")
+    # t = torch.cuda.get_device_properties(0).total_memory
+    # r = torch.cuda.memory_reserved(0)
+    # a = torch.cuda.memory_allocated(0)
+    # f = r-a  # free inside reserved
+    # # print(" Where 63: free inside reserved", f)
+    # print("63 reserved", r)
+    #print(" total: ", t)
     # print("")
     if self._shape is None:
       # Explicit initialization check.
@@ -65,15 +73,23 @@ class CorrelationStats(tf.keras.metrics.Metric):
     assert y_true.shape == y_pred.shape
     y_true = tf.cast(y_true, 'float32')
     y_pred = tf.cast(y_pred, 'float32')
+    
     # print("")
-    # print(" Where 2 ")
+    # t = torch.cuda.get_device_properties(0).total_memory
+    # r = torch.cuda.memory_reserved(0)
+    # a = torch.cuda.memory_allocated(0)
+    # f = r-a  # free inside reserved
+    # print(" Where 80: free inside reserved", f)
+    # print(" total: ", t)
     # print("")
+    
     self._product_sum.assign_add(
         tf.reduce_sum(y_true * y_pred, axis=self._reduce_axis))
 
     self._true_sum.assign_add(
         tf.reduce_sum(y_true, axis=self._reduce_axis))
 
+    # print("self._true_sum",self._true_sum)
     self._true_squared_sum.assign_add(
         tf.reduce_sum(tf.math.square(y_true), axis=self._reduce_axis))
 
@@ -85,9 +101,17 @@ class CorrelationStats(tf.keras.metrics.Metric):
 
     self._count.assign_add(
         tf.reduce_sum(tf.ones_like(y_true), axis=self._reduce_axis))
+    
     # print("")
-    # print(" Where 3 ")
+    # t = torch.cuda.get_device_properties(0).total_memory
+    # r = torch.cuda.memory_reserved(0)
+    # a = torch.cuda.memory_allocated(0)
+    # f = r-a  # free inside reserved
+    # # print(" Where 189: free inside reserved", f)
+    # print("189 reserved", r)
+    #print(" total: ", t)
     # print("")
+
   def result(self):
     raise NotImplementedError('Must be implemented in subclasses.')
 
@@ -118,7 +142,8 @@ class PearsonR(CorrelationStats):
     # print("")
     # print(" Where pearson R result 1 ")
     # print("")
-    
+    # print("self._count",self._count)
+    # print("self._true_sum",self._true_sum)
     true_mean = self._true_sum / self._count
     pred_mean = self._pred_sum / self._count
 
@@ -135,31 +160,35 @@ class PearsonR(CorrelationStats):
     tp_var = tf.math.sqrt(true_var) * tf.math.sqrt(pred_var)
     
 
-    is_neg_true= true_var>0
-    is_neg_pred= pred_var>0
+    is_neg_true_var= true_var<0
+    is_neg_pred_var= pred_var<0
     
     is_nan= tf.math.is_nan(tp_var)
-    #print("is_nan",is_nan)
+    # print("is_nan",is_nan)
     #sum_nan = tf.reduce_sum(is_nan).numpy()
 
     sum_nan = tf.math.reduce_any(is_nan)
     #print("sum_nan",sum_nan)
     if sum_nan==True:
-      print("is neg_true", tf.math.reduce_any(is_neg_true))
-      print("is neg_pred", tf.math.reduce_any(is_neg_pred))
-      print("sum_nan",sum_nan)
-      print("true_mean",true_mean)
-      print("pred_mean",pred_mean)
-      print("self._count",self._count)
-      print("self._true_sum",self._true_sum)
-      print("self._pred_sum",self._pred_sum)
-      print("self._true_squared_sum",self._true_squared_sum)
-      print("self._pred_squared_sum",self._pred_squared_sum)
-      print("self._count * tf.math.square(true_mean)",self._count * tf.math.square(true_mean))
-      print("self._count * tf.math.square(pred_mean)",self._count * tf.math.square(pred_mean))
-      print("tp_var", tp_var)
-      print("is neg_true", tf.math.reduce_any(is_neg_true))
-      print("is neg_pred", tf.math.reduce_any(is_neg_pred))
+      print("")
+      print("")
+      print("")
+    print("sum_nan", sum_nan)
+    print("is neg_true_var", tf.math.reduce_any(is_neg_true_var))
+    print("is neg_pred_var", tf.math.reduce_any(is_neg_pred_var))
+    print("sum_nan",sum_nan)
+    print("true_mean",true_mean)
+    print("pred_mean",pred_mean)
+    print("self._count",self._count)
+    print("self._true_sum",self._true_sum)
+    print("self._pred_sum",self._pred_sum)
+    print("self._true_squared_sum",self._true_squared_sum)
+    print("self._pred_squared_sum",self._pred_squared_sum)
+    print("self._count * tf.math.square(true_mean)",self._count * tf.math.square(true_mean))
+    print("self._count * tf.math.square(pred_mean)",self._count * tf.math.square(pred_mean))
+    print("tp_var", tp_var)
+    print("")
+  
     
 
 
@@ -211,35 +240,26 @@ class MetricDict:
     return {k: metric.result() for k, metric in self._metrics.items()}
 
 #def evaluate_model(model, dataset, head, max_steps=None):
-def evaluate_model(model, dataset, max_steps=None):
+# def evaluate_model(model, dataset, max_steps=None):
   
-  metric = MetricDict({'PearsonR': PearsonR(reduce_axis=(0,1))})
+#   metric = MetricDict({'PearsonR': PearsonR(reduce_axis=(0,1))})
   
-  @tf.function
-  def predict(x):
-    #model(x)
-    # print("")
-    # print(" Where 188 ")
-    # print("")
-    x = torch.tensor(x,dtype=torch.long)
-    y = model(x)
-
-    # print("")
-    # print(" Where 193 ")
-    # print("")
-    return y#model(x, is_training=False)#[head]
-
-  for i, batch in tqdm(enumerate(dataset)):
-    if max_steps is not None and i > max_steps:
-      break
-    # metric.update_state(batch['target'], predict(batch['sequence']))
+#   @tf.function
+#   def predict(x):
     
-    # print("")
-    # print(" Where 195 ")
-    # print("")
-    metric.update_state(batch[1], predict(batch[0]))
-    # print("")
-    # print(" Where 197 ")
-    # print("")
+#     x = torch.tensor(x,dtype=torch.long)
+#     y = model(x)
 
-  return metric.result()
+#     return y#model(x, is_training=False)#[head]
+
+#   for i, batch in tqdm(enumerate(dataset)):
+#     if max_steps is not None and i > max_steps:
+#       break
+#     # metric.update_state(batch['target'], predict(batch['sequence']))
+    
+    
+    
+#     metric.update_state(batch[1], predict(batch[0]))
+    
+
+#   return metric.result()

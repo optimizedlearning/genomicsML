@@ -7,6 +7,7 @@ from torch.utils.tensorboard import SummaryWriter
 from torch.nn import functional as F
 import time #Speed
 import math
+from model.helpers import cparam
 
 
 class TrainerConfig:
@@ -50,6 +51,7 @@ class Trainer:
         if torch.cuda.is_available():
             print("Let's use", torch.cuda.device_count(), "GPUs!")
             self.device = torch.cuda.current_device() # if there is GPU then use GPU 
+            print(" self.device", self.device)
             self.model = torch.nn.DataParallel(self.model).to(self.device) 
                             # I think this is a combination of 2 lines of code: 
                             # 1. self.model = torch.nn.DataParallel(self.model)
@@ -58,6 +60,9 @@ class Trainer:
     def train(self):
         model, config = self.model, self.config
 
+        total_params = cparam(model)
+        print("Total_Params:", total_params)    
+        print("")    
         optimizer = optim.AdamW(model.parameters(), lr=config.learning_rate, betas=config.betas)
 
         if self.reg_or_classify=='classify':
@@ -74,16 +79,17 @@ class Trainer:
             
             loader = DataLoader(data, batch_size=config.batch_size, num_workers=config.num_workers)
 
-            
+            #print("it_total", it_total)
             #Assuming progress bar is always TRUE
             pbar = tqdm(enumerate(loader), total=len(loader))
+            #print("len(loader) ", len(loader))
             running_loss = 0.0
             last_time = time.monotonic()
 
             printed = False
             
             for it , example in pbar:
-                
+                #print("it", it)
                 # X -> Mask sequence
                 x = example[0].long()
                 x = x.to(self.device)
@@ -170,7 +176,7 @@ class Trainer:
 
         it_total = 0
         for epoch in range(config.epochs):
-            
+            print("config.epochs: ", config.epochs)
             it_total= run_epoch(it_total)
             self.train_dataset.restart()
             

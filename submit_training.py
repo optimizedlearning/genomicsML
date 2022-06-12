@@ -12,7 +12,6 @@ import loader.pickledataset as dataset
 
 ################################################################
 import argparse
-
 parser = argparse.ArgumentParser(description='Pretrain a BERT model on genomic data.')
 
 parser.add_argument('--learning_rate', '-lr', type=float, default= 3e-4)
@@ -95,9 +94,8 @@ TrainerConfig = trainer.TrainerConfig
 tconf = TrainerConfig(epochs=epochs, batch_size=batch_size,
                     learning_rate= lr,logdir= logdir,lr_decay = lr_decay,
                     model_name= logdir+'/model')
-#tconf = TrainerConfig(batch_size=batch_size,
-#                     logdir= './runs/Mar31/fix_spike/1000lines', 
-#                     model_name= 'trained_model/Mar31/fix_spike.model')
+
+
 trainer = Trainer(model, train_dataset, tconf)
 
 # Train

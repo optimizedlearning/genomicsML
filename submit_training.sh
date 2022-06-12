@@ -42,12 +42,9 @@ attn_pdrop=0.1
 
 timestamp=$(date +%m-%d-%Y_%H-%M-%S)
 logging_path_root=./runs/
-logging_path="${logging_path_root}lr_$lr/lr_decay_$lr_decay/batch_size$batch_size/n_attention_layer$n_attention_layer/n_head$n_head/n_embd_$n_embd/seq_size$seq_size/embd_pdrop$embd_pdrop/resid_pdrop$resid_pdrop/attn_pdrop$attn_pdrop/epochs$epochs/numlines$numlines/run_$timestamp"
+#logging_path="${logging_path_root}lr_$lr/lr_decay_$lr_decay/batch_size$batch_size/n_attention_layer$n_attention_layer/n_head$n_head/n_embd_$n_embd/seq_size$seq_size/embd_pdrop$embd_pdrop/resid_pdrop$resid_pdrop/attn_pdrop$attn_pdrop/epochs$epochs/numlines$numlines/run_$timestamp"
+logging_path="${logging_path_root}_test"
 mkdir -p $logging_path
-
-#logging_path="${logging_path_root}/$genome_file_name/blank_$prob_blank/random_$prob_random/seq_$seq_size/shift_$shift_size/token_$token_size/layer_$n_layer/head_$n_head/embd_$n_embd/lr_$lr/wd_$weight_decay/batchsize_$batch_size/z_resid_${use_z_residuals}/control_$random_control/run_$timestamp"
-
-#mkdir -p $logging_path/checkpoints
 
 
 python submit_training.py \

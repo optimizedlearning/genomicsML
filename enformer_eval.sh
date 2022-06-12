@@ -1,21 +1,21 @@
 #!/bin/bash -l
 
 # Request 4 CPUs
-#$ -pe omp 2
+#$ -pe omp 1
 
 # Request 4 GPU
-#$ -l gpus=1
+# -l gpus=0
 
 # Request at least capability 3.5/6.0/7.0
-#$ -l gpu_c=3.5
+# -l gpu_c=3.5
 
-#$ -l gpu_memory=16
+# -l gpu_memory=16
 
 #specify a project
 #$ -P aclab
 
 #merge the error and output
-# -j y
+#$ -j y
 
 #send email at the end
 #$ -m e
@@ -24,9 +24,12 @@
 #$ -l h_rt=300:00:00
 
 
-module load python3/3.8.10
-module load tensorflow/2.3.1
-module load pytorch/1.11.0
+module load python3/3.8.6
+module load tensorflow/2.4.1
+module load pytorch/1.7.0
+
+source eval_enformer_q36_5/bin/activate
+
 
 lr=3e-4
 batch_size=4
@@ -54,7 +57,7 @@ logging_path_root=./runs_basenji/
 #logging_path="${logging_path_root}load/classic/human/lr$lr/lrdecay$lr_decay/bs$batch_size/n_att_layer$n_attention_layer/head$n_head/n_embd$n_embd/seq_len$seq_len/epoch$epochs/nlines$numlines/$timestamp"
 
 
-logging_path="$./runs_test/test/"
+logging_path="./runs_test/test/"
 mkdir -p $logging_path
 
 

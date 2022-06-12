@@ -54,18 +54,18 @@ class SeqDataset(Dataset):
 
 
     def get_dataset(organism, subset, num_threads=8):
-        print("in get dataset 1: ", torch.cuda.current_device())
+        #print("in get dataset 1: ", torch.cuda.current_device())
         metadata = SeqDataset.get_metadata(organism)
-        print("in get dataset 2: ", torch.cuda.current_device())
+        #print("in get dataset 2: ", torch.cuda.current_device())
         dataset = tf.data.TFRecordDataset(SeqDataset.tfrecord_files(organism, subset),
-                                        compression_type='ZLIB',
-                                        num_parallel_reads=num_threads)
+                                        compression_type='ZLIB',num_parallel_reads=1)
+                                        #num_parallel_reads=num_threads)
 
-        print("HERE!!!!!!!!!! The current_device changed from 0 to 1.")                                
-        print("in get dataset 3: ", torch.cuda.current_device())
-        dataset = dataset.map(functools.partial(SeqDataset.deserialize, metadata=metadata))
+        print("HERE!!!!!!!!!! The current_device changed from 0 to 1.")                    
+        #print("in get dataset 3: ", torch.cuda.current_device())
+        dataset = dataset.map(functools.partial(SeqDataset.deserialize, metadata=metadata),num_parallel_calls=1)
                             #num_parallel_calls=num_threads)
-        print("in get dataset 4: ", torch.cuda.current_device())
+        #print("in get dataset 4: ", torch.cuda.current_device())
         return dataset
 
 
@@ -80,12 +80,12 @@ class SeqDataset(Dataset):
 
     def tfrecord_files(organism, subset):
         # Sort the values by int(*).
-        print("in get dataset 2.1: ", torch.cuda.current_device())
+        #print("in get dataset 2.1: ", torch.cuda.current_device())
 
         k = sorted(tf.io.gfile.glob(os.path.join(
         SeqDataset.organism_path(organism), 'tfrecords', f'{subset}-*.tfr'
         )), key=lambda x: int(x.split('-')[-1].split('.')[0]))
-        print("in get dataset 2.2: ", torch.cuda.current_device())
+        #print("in get dataset 2.2: ", torch.cuda.current_device())
         return k
         # return sorted(tf.io.gfile.glob(os.path.join(
         # SeqDataset.organism_path(organism), 'tfrecords', f'{subset}-*.tfr'
