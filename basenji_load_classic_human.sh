@@ -24,9 +24,11 @@
 #$ -l h_rt=300:00:00
 
 
-module load python3/3.8.10
-module load tensorflow/2.3.1
-module load pytorch/1.11.0
+module load python3
+module load pytorch
+module load tensorflow
+[ ! -d "env" ] && virtualenv --system-site-packages env
+source env/bin/activate
 
 lr=3e-4
 batch_size=4
@@ -44,6 +46,7 @@ embd_pdrop=0
 resid_pdrop=0
 attn_pdrop=0
 human_mouse='human'
+script_name=$FOO
 
 #loading_path="${logging_path_root}load/classic/human/lr$lr/lrdecay$lr_decay/bs$batch_size/n_att_layer$n_attention_layer/head$n_head/n_embd$n_embd/seq_len$seq_len/epoch$epochs/nlines$numlines/$timestamp"
 loading_path="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/runs/embd_lr3e-4/lrdecay1/bs16/n_att_layer1/head20/n_embd6000/seq_len100000/em_dr0/res_dr0/att_dr/epoch20/nlines100000/04-15-2022_02-37-06/model"
@@ -77,3 +80,5 @@ python submit_basenji_load_classic.py \
 --attn_pdrop $attn_pdrop \
 --human_mouse $human_mouse \
 --wandb_project testmanualproject \
+--script_name $script_name \
+
