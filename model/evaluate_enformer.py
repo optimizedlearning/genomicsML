@@ -2,6 +2,7 @@ from tqdm import tqdm
 import tensorflow as tf
 import torch
 import numpy as np
+import pickle
 
 def _reduced_shape(shape, axis):
   if axis is None:
@@ -36,7 +37,7 @@ class CorrelationStats(tf.keras.metrics.Metric):
     self._product_sum = self.add_weight(name='product_sum', **weight_kwargs)
 
     self._true_sum = self.add_weight(name='true_sum', **weight_kwargs)
-    # print("self._true_sum",self._true_sum)
+    
     self._true_squared_sum = self.add_weight(name='true_squared_sum',
                                              **weight_kwargs)
     self._pred_sum = self.add_weight(name='pred_sum', **weight_kwargs)
@@ -55,15 +56,7 @@ class CorrelationStats(tf.keras.metrics.Metric):
       sample_weight: 1D tensor aligned with y_true batch dimension specifying
         the weight of individual observations.
     """
-    # print("")
-    # t = torch.cuda.get_device_properties(0).total_memory
-    # r = torch.cuda.memory_reserved(0)
-    # a = torch.cuda.memory_allocated(0)
-    # f = r-a  # free inside reserved
-    # # print(" Where 63: free inside reserved", f)
-    # print("63 reserved", r)
-    #print(" total: ", t)
-    # print("")
+    
     if self._shape is None:
       # Explicit initialization check.
       self._initialize(y_true.shape)
@@ -74,44 +67,44 @@ class CorrelationStats(tf.keras.metrics.Metric):
     y_true = tf.cast(y_true, 'float32')
     y_pred = tf.cast(y_pred, 'float32')
     
-    # print("")
-    # t = torch.cuda.get_device_properties(0).total_memory
-    # r = torch.cuda.memory_reserved(0)
-    # a = torch.cuda.memory_allocated(0)
-    # f = r-a  # free inside reserved
-    # print(" Where 80: free inside reserved", f)
-    # print(" total: ", t)
-    # print("")
     
     self._product_sum.assign_add(
         tf.reduce_sum(y_true * y_pred, axis=self._reduce_axis))
-
+    if tf.math.reduce_any(tf.math.is_nan(self._product_sum))==True:
+      print("self._product_sum.shape",self._product_sum.shape)
+      print("is nan this", tf.math.reduce_any(tf.math.is_nan(self._product_sum)))
+    
     self._true_sum.assign_add(
         tf.reduce_sum(y_true, axis=self._reduce_axis))
-
-    # print("self._true_sum",self._true_sum)
+    if tf.math.reduce_any(tf.math.is_nan(self._true_sum))==True:
+      print("self._true_sum.shape",self._true_sum.shape)
+      print("is nan this", tf.math.reduce_any(tf.math.is_nan(self._true_sum)))
+    
     self._true_squared_sum.assign_add(
         tf.reduce_sum(tf.math.square(y_true), axis=self._reduce_axis))
+    if tf.math.reduce_any(tf.math.is_nan(self._true_squared_sum))==True:
+      print("self._true_squared_sum.shape",self._true_squared_sum.shape)
+      print("is nan this", tf.math.reduce_any(tf.math.is_nan(self._true_squared_sum)))
 
     self._pred_sum.assign_add(
         tf.reduce_sum(y_pred, axis=self._reduce_axis))
+    #if tf.math.reduce_any(tf.math.is_nan(self._pred_sum))==True:
+    # print("self._pred_sum.shape",self._pred_sum.shape)
+    # print("self._pred_sum",self._pred_sum)
+    #print("is nan this", tf.math.reduce_any(tf.math.is_nan(self._pred_sum)))
 
     self._pred_squared_sum.assign_add(
         tf.reduce_sum(tf.math.square(y_pred), axis=self._reduce_axis))
+    if tf.math.reduce_any(tf.math.is_nan(self._pred_squared_sum))==True:
+      print("self._pred_squared_sum.shape",self._pred_squared_sum.shape)
+      print("is nan this", tf.math.reduce_any(tf.math.is_nan(self._pred_squared_sum)))
 
     self._count.assign_add(
         tf.reduce_sum(tf.ones_like(y_true), axis=self._reduce_axis))
+    if tf.math.reduce_any(tf.math.is_nan(self._count))==True:
+      print("self._count.shape",self._count.shape)
+      print("is nan this", tf.math.reduce_any(tf.math.is_nan(self._count)))
     
-    # print("")
-    # t = torch.cuda.get_device_properties(0).total_memory
-    # r = torch.cuda.memory_reserved(0)
-    # a = torch.cuda.memory_allocated(0)
-    # f = r-a  # free inside reserved
-    # # print(" Where 189: free inside reserved", f)
-    # print("189 reserved", r)
-    #print(" total: ", t)
-    # print("")
-
   def result(self):
     raise NotImplementedError('Must be implemented in subclasses.')
 
@@ -122,13 +115,12 @@ class CorrelationStats(tf.keras.metrics.Metric):
 
 
 class PearsonR(CorrelationStats):
-  """Pearson correlation coefficient.
-
+  """Pearson correlation coefficient
   Computed as:
   ((x - x_avg) * (y - y_avg) / sqrt(Var[x] * Var[y])
   """
 
-  def __init__(self, reduce_axis=(0,), name='pearsonr'):
+  def __init__(self, NaNdir, reduce_axis=(0,), name='pearsonr'):
     """Pearson correlation coefficient.
 
     Args:
@@ -137,74 +129,83 @@ class PearsonR(CorrelationStats):
     """
     super(PearsonR, self).__init__(reduce_axis=reduce_axis,
                                    name=name)
-
+    self.NaNdir = NaNdir
   def result(self):
-    # print("")
-    # print(" Where pearson R result 1 ")
-    # print("")
-    # print("self._count",self._count)
-    # print("self._true_sum",self._true_sum)
+    
     true_mean = self._true_sum / self._count
     pred_mean = self._pred_sum / self._count
-
-    #print("true_mean", true_mean)
-    #print("pred_mean", pred_mean)
+    
     covariance = (self._product_sum
                   - true_mean * self._pred_sum
                   - pred_mean * self._true_sum
                   + self._count * true_mean * pred_mean)
 
-
     true_var = self._true_squared_sum - self._count * tf.math.square(true_mean)
+    # print("self._true_squared_sum.shape",self._true_squared_sum.shape)
+    # print("self._count * tf.math.square(true_mean)",(self._count * tf.math.square(true_mean)).shape)
     pred_var = self._pred_squared_sum - self._count * tf.math.square(pred_mean)
-    tp_var = tf.math.sqrt(true_var) * tf.math.sqrt(pred_var)
-    
+    tp_var = tf.math.sqrt(true_var+0.0000000001) * tf.math.sqrt(pred_var+0.0000000001)
+    correlation = covariance / (tp_var+0.0000000001)
 
     is_neg_true_var= true_var<0
     is_neg_pred_var= pred_var<0
     
-    is_nan= tf.math.is_nan(tp_var)
-    # print("is_nan",is_nan)
-    #sum_nan = tf.reduce_sum(is_nan).numpy()
+    sum_nan_covariance = tf.math.reduce_any(tf.math.is_nan(covariance))
+    sum_nan_tp_var = tf.math.reduce_any(tf.math.is_nan(tp_var))
+    sum_nan = tf.math.reduce_any(tf.math.is_nan(correlation))
 
-    sum_nan = tf.math.reduce_any(is_nan)
-    #print("sum_nan",sum_nan)
+    def find_index(matrix):
+      (A,)= matrix.shape
+      print("A",A)
+      count_NaN=0
+      NaN_index=-1
+      for a in range(0,A):
+        if matrix[a]==True:
+          count_NaN+=1
+          NaN_index=a
+          print("count_NaN ", count_NaN)
+          print("NaN_index ", NaN_index)
+      return NaN_index
+
     if sum_nan==True:
-      print("")
-      print("")
-      print("")
-    print("sum_nan", sum_nan)
-    print("is neg_true_var", tf.math.reduce_any(is_neg_true_var))
-    print("is neg_pred_var", tf.math.reduce_any(is_neg_pred_var))
-    print("sum_nan",sum_nan)
-    print("true_mean",true_mean)
-    print("pred_mean",pred_mean)
-    print("self._count",self._count)
-    print("self._true_sum",self._true_sum)
-    print("self._pred_sum",self._pred_sum)
-    print("self._true_squared_sum",self._true_squared_sum)
-    print("self._pred_squared_sum",self._pred_squared_sum)
-    print("self._count * tf.math.square(true_mean)",self._count * tf.math.square(true_mean))
-    print("self._count * tf.math.square(pred_mean)",self._count * tf.math.square(pred_mean))
-    print("tp_var", tp_var)
-    print("")
-  
     
+      print("")
+      # print("")
+      a= find_index(tf.math.is_nan(correlation))
+      print("NaN index ",a)
+      print("sum_nan_covariance", sum_nan_covariance)
+      print("sum_nan_tp_var", sum_nan_tp_var)
+      print("tf.math.is_nan(correlation)[a]",tf.math.is_nan(correlation)[a])
+      print("tf.math.is_nan(tp_var)[a]",tf.math.is_nan(tp_var)[a])
+      print("tf.math.is_nan(covariance)[a]",tf.math.is_nan(covariance)[a])
+      print("is_neg_true_var[a]",is_neg_true_var[a])
+      print("is_neg_pred_var[a]",is_neg_pred_var[a])
+      print("self._true_squared_sum[a]",self._true_squared_sum[a])
+      print("self._pred_squared_sum[a]",self._pred_squared_sum[a])
+      print("self._count * tf.math.square(true_mean)[a]",(self._count * tf.math.square(true_mean))[a])
+      # print("self._count * tf.math.square(true_mean)[a]",self._count * tf.math.square(true_mean)[a])
+      print("self._count * tf.math.square(pred_mean)[a]",(self._count * tf.math.square(pred_mean))[a])
+      print("self._count[a]",self._count[a])
+      print("self._true_sum[a]",self._true_sum[a])
+      print("self._pred_sum[a]",self._pred_sum[a])
+      file_name=self.NaNdir+'/debug_pickle'
+      with open(file_name, 'ab') as f:
+        pickle.dump(["1true_mean,2pred_mean,3covariance,4true_var,5pred_var,6tp_var,7correlation,8a,9tf.math.is_nan(correlation)[a],10tf.math.is_nan(tp_var)[a],11tf.math.is_nan(covariance)[a],12is_neg_true_var[a],13is_neg_pred_var[a],14self._true_squared_sum[a],15self._pred_squared_sum[a],16self._count * tf.math.square(true_mean)[a],17self._count * tf.math.square(pred_mean)[a],18self._count[a],19self._true_sum[a],20self._pred_sum[a],21self._product_sum,22self._true_sum,23self._true_squared_sum,24self._pred_sum,25self._pred_squared_sum",
+        true_mean,pred_mean,covariance,true_var,pred_var,tp_var,correlation,a,
+        tf.math.is_nan(correlation)[a],tf.math.is_nan(tp_var)[a],tf.math.is_nan(covariance)[a],
+        is_neg_true_var[a],is_neg_pred_var[a],self._true_squared_sum[a],self._pred_squared_sum[a],
+        (self._count * tf.math.square(true_mean)[a]),(self._count * tf.math.square(pred_mean)[a]),
+        self._count[a],self._true_sum[a],self._pred_sum[a],self._product_sum,self._true_sum,self._true_squared_sum,
+        self._pred_sum,self._pred_squared_sum
+        ], f)
 
-
-    correlation = covariance / tp_var
-
-    #print("correlation", correlation.numpy().mean())
-    # print("")
-    # print(" Where pearson R result 2")
-    # print("")
+      print("")
     
     return correlation
 
 
 class R2(CorrelationStats):
   """R-squared  (fraction of explained variance)."""
-
   def __init__(self, reduce_axis=None, name='R2'):
     """R-squared metric.
 
@@ -232,9 +233,6 @@ class MetricDict:
     
     for k, metric in self._metrics.items():
       metric.update_state(y_true, y_pred)
-      # print("")
-      # print(" Where 8 ")
-      # print("")
 
   def result(self):
     return {k: metric.result() for k, metric in self._metrics.items()}
@@ -243,7 +241,6 @@ class MetricDict:
 # def evaluate_model(model, dataset, max_steps=None):
   
 #   metric = MetricDict({'PearsonR': PearsonR(reduce_axis=(0,1))})
-  
 #   @tf.function
 #   def predict(x):
     
@@ -257,9 +254,6 @@ class MetricDict:
 #       break
 #     # metric.update_state(batch['target'], predict(batch['sequence']))
     
-    
-    
 #     metric.update_state(batch[1], predict(batch[0]))
     
-
 #   return metric.result()
