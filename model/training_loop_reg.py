@@ -85,13 +85,11 @@ class Trainer:
             loss_function= torch.nn.PoissonNLLLoss()#torch.nn.MSELoss()
 
         writer = SummaryWriter(config.logdir)
-
-        # r = torch.cuda.memory_reserved(0)
-        # print("89 reserved", r)
+        wandb.init()
+        
         def run_epoch(it_total=0, ex_total=0):
 
-            # r = torch.cuda.memory_reserved(0)
-            # print("92 reserved", r)
+            
             ##########################################################################
             model.train
             data = self.train_dataset
@@ -106,13 +104,13 @@ class Trainer:
             printed = False
 
 
-            train_metric = eval_enformer.MetricDict({'train_PearsonR': eval_enformer.PearsonR(reduce_axis=(0,1))})
+            train_metric = eval_enformer.MetricDict({'train_PearsonR': eval_enformer.PearsonR(reduce_axis=(0,1),NaNdir=config.logdir)})
 
             if self.organism =='human':
-                train_metric_DNASE = eval_enformer.MetricDict({'train_PearsonR_human_DNASE': eval_enformer.PearsonR(reduce_axis=(0,1))})
-                train_metric_ATAC = eval_enformer.MetricDict({'train_PearsonR_human_ATAC': eval_enformer.PearsonR(reduce_axis=(0,1))})
-                train_metric_CHIP = eval_enformer.MetricDict({'train_PearsonR_human_CHIP': eval_enformer.PearsonR(reduce_axis=(0,1))})
-                train_metric_CAGE = eval_enformer.MetricDict({'train_PearsonR_human_CAGE': eval_enformer.PearsonR(reduce_axis=(0,1))})
+                train_metric_DNASE = eval_enformer.MetricDict({'train_PearsonR_human_DNASE': eval_enformer.PearsonR(reduce_axis=(0,1),NaNdir=config.logdir)})
+                train_metric_ATAC = eval_enformer.MetricDict({'train_PearsonR_human_ATAC': eval_enformer.PearsonR(reduce_axis=(0,1),NaNdir=config.logdir)})
+                train_metric_CHIP = eval_enformer.MetricDict({'train_PearsonR_human_CHIP': eval_enformer.PearsonR(reduce_axis=(0,1),NaNdir=config.logdir)})
+                train_metric_CAGE = eval_enformer.MetricDict({'train_PearsonR_human_CAGE': eval_enformer.PearsonR(reduce_axis=(0,1),NaNdir=config.logdir)})
                 DNASE_index_1 = 0
                 DNASE_index_2 = 674
                 ATAC_index_1 = 674
@@ -124,10 +122,10 @@ class Trainer:
 
             elif self.organism == 'mouse':
 
-                train_metric_DNASE = eval_enformer.MetricDict({'train_PearsonR_mouse_DNASE': eval_enformer.PearsonR(reduce_axis=(0,1))})
-                train_metric_ATAC = eval_enformer.MetricDict({'train_PearsonR_mouse_ATAC': eval_enformer.PearsonR(reduce_axis=(0,1))})
-                train_metric_CHIP = eval_enformer.MetricDict({'train_PearsonR_mouse_CHIP': eval_enformer.PearsonR(reduce_axis=(0,1))})
-                train_metric_CAGE = eval_enformer.MetricDict({'train_PearsonR_mouse_CAGE': eval_enformer.PearsonR(reduce_axis=(0,1))})
+                train_metric_DNASE = eval_enformer.MetricDict({'train_PearsonR_mouse_DNASE': eval_enformer.PearsonR(reduce_axis=(0,1),NaNdir=config.logdir)})
+                train_metric_ATAC = eval_enformer.MetricDict({'train_PearsonR_mouse_ATAC': eval_enformer.PearsonR(reduce_axis=(0,1),NaNdir=config.logdir)})
+                train_metric_CHIP = eval_enformer.MetricDict({'train_PearsonR_mouse_CHIP': eval_enformer.PearsonR(reduce_axis=(0,1),NaNdir=config.logdir)})
+                train_metric_CAGE = eval_enformer.MetricDict({'train_PearsonR_mouse_CAGE': eval_enformer.PearsonR(reduce_axis=(0,1),NaNdir=config.logdir)})
                 DNASE_index_1 = 0
                 DNASE_index_2 = 101
                 ATAC_index_1 = 101
@@ -143,6 +141,7 @@ class Trainer:
 
                 for metric in metrics:
                     for k, v in metric.result().items():
+                        # print(k,v)
                         result = v.numpy().mean()
                         wandb.log({
                             prefix + k: result,
@@ -153,28 +152,12 @@ class Trainer:
 
             for it , one_seq in pbar:
 
-                # print("")
-                # t = torch.cuda.get_device_properties(0).total_memory
-                # r = torch.cuda.memory_reserved(0)
-                # a = torch.cuda.memory_allocated(0)
-                # f = r-a  # free inside reserved
-                # # print(" Where 144: free inside reserved", f)
-                # print("144 reserved", r)
-                # # print(" total: ", t)
-                # print("")
-
                 x = one_seq[0].long().clone().detach()
-                #x = torch.tensor(x,dtype=torch.long)
+                # x = torch.tensor(x,dtype=torch.long)
                 x = x.to(self.device)
-
-                # r = torch.cuda.memory_reserved(0)
-                # print("154 reserved", r)
 
                 targets = one_seq[1].clone().detach()
                 targets = targets.to(self.device)
-
-                # r = torch.cuda.memory_reserved(0)
-                # print("160 reserved", r)
 
                 b, d, m, n = targets.size()
                 targets = targets.view(b,m,n)
@@ -200,34 +183,28 @@ class Trainer:
                     else:
                         lr = config.learning_rate
 
-                    # r = torch.cuda.memory_reserved(0)
-                    # print("187 reserved", r)
+                    
                     logits = model(x)
                     #logits = model.predict_on_batch(x)
                     #If we are given some desired targets also calculate the loss
                     loss = None
-                    # r = torch.cuda.memory_reserved(0)
-                    # print("193 reserved", r)
+                    
 
                     if targets is not None:
                         loss = loss_function(logits,targets)
-                    # r = torch.cuda.memory_reserved(0)
-                    # print("201 reserved", r)
+                    
                     #Backprop and update the parameters
                     #Zero all of the gradients for the variables it will update
                     optimizer.zero_grad() #Should this be like this or model.zero_grad()
-                    # r = torch.cuda.memory_reserved(0)
-                    # print("206 reserved", r)
+                    
                     #BackwardPass: compute gradient of the loss with respect to model
                     loss.backward()
-                    # r = torch.cuda.memory_reserved(0)
-                    # print("209 reserved", r)
+                    
                     #gradient clipping
                     torch.nn.utils.clip_grad_norm_(model.parameters(), config.grad_norm_clip)
 
                     optimizer.step()  #update the parameters
-                    # r = torch.cuda.memory_reserved(0)
-                    # print("215 reserved", r)
+                    
                     #Speed
                     current_time = time.monotonic()
                     delta_time = current_time - last_time
@@ -255,43 +232,28 @@ class Trainer:
                     #pbar.set_description(f"epoch {epoch+1} iter {it}: train loss {loss.item():.5f}. , running loss {running_loss:0.5f}, Iteration/second {1.0/delta_time}")
                     pbar.set_description(f"epoch {epoch+1} iter {it}")
 
-                    #print("problem 220")
-                    # r = torch.cuda.memory_reserved(0)
-                    # print("241 reserved", r)
-                    targets= targets.detach().cpu()
-                    logits= logits.detach().cpu()
-                    # r = torch.cuda.memory_reserved(0)
-                    # # print("245 reserved", r)
-                    # t = torch.cuda.get_device_properties(0).total_memory
+                    
+                targets= targets.detach().cpu()
+                logits= logits.detach().cpu()
+                    
 
-                    # a = torch.cuda.memory_allocated(0)
-                    # f = r-a  # free inside reserved
-                    # #print(" Where 229: free inside reserved", f)
-                    # #print(" total: ", t)
-                    # r = torch.cuda.memory_reserved(0)
-                    # print("251 reserved", r)
-                    # #print("")
-                    # # print(" 258 reserved", r)
-                    # print("gpu_memory_small_count",gpu_memory_small_count)
-                    if it_total >2:
-                        train_metric.update_state(targets, logits)
-                        # r = torch.cuda.memory_reserved(0)
-                        # print(" 261 reserved", r)
-                        train_metric_DNASE.update_state(targets[:,:,DNASE_index_1:DNASE_index_2], logits[:,:,DNASE_index_1:DNASE_index_2])
-                        train_metric_ATAC.update_state(targets[:,:,ATAC_index_1:ATAC_index_2], logits[:,:,ATAC_index_1:ATAC_index_2])
-                        train_metric_CHIP.update_state(targets[:,:,CHIP_index_1:CHIP_index_2], logits[:,:,CHIP_index_1:CHIP_index_2])
-                        train_metric_CAGE.update_state(targets[:,:,CAGE_index_1:CAGE_index_2], logits[:,:,CAGE_index_1:CAGE_index_2])
-                        # r = torch.cuda.memory_reserved(0)
-                        # print(" 267 reserved", r)
+                if it_total >2:
+                    train_metric.update_state(targets, logits)
+                    
+                    train_metric_DNASE.update_state(targets[:,:,DNASE_index_1:DNASE_index_2], logits[:,:,DNASE_index_1:DNASE_index_2])
+                    train_metric_ATAC.update_state(targets[:,:,ATAC_index_1:ATAC_index_2], logits[:,:,ATAC_index_1:ATAC_index_2])
+                    train_metric_CHIP.update_state(targets[:,:,CHIP_index_1:CHIP_index_2], logits[:,:,CHIP_index_1:CHIP_index_2])
+                    train_metric_CAGE.update_state(targets[:,:,CAGE_index_1:CAGE_index_2], logits[:,:,CAGE_index_1:CAGE_index_2])
 
-                        train_metrics = [
-                                train_metric,
-                                train_metric_CAGE,
-                                train_metric_DNASE,
-                                train_metric_ATAC,
-                                train_metric_CHIP
-                                ]
-                        log_metrics(train_metrics, prefix='train')
+
+                    train_metrics = [
+                            train_metric,
+                            train_metric_CAGE,
+                            train_metric_DNASE,
+                            train_metric_ATAC,
+                            train_metric_CHIP
+                            ]
+                    log_metrics(train_metrics, prefix='train')
 
 
 
@@ -315,13 +277,13 @@ class Trainer:
 
             def validate():
 
-                validation_metric = eval_enformer.MetricDict({'validation_PearsonR': eval_enformer.PearsonR(reduce_axis=(0,1))})
+                validation_metric = eval_enformer.MetricDict({'validation_PearsonR': eval_enformer.PearsonR(reduce_axis=(0,1),NaNdir=config.logdir)})
 
                 if self.organism =='human':
-                    validation_metric_DNASE = eval_enformer.MetricDict({'validation_PearsonR_human_DNASE': eval_enformer.PearsonR(reduce_axis=(0,1))})
-                    validation_metric_ATAC = eval_enformer.MetricDict({'validation_PearsonR_human_ATAC': eval_enformer.PearsonR(reduce_axis=(0,1))})
-                    validation_metric_CHIP = eval_enformer.MetricDict({'validation_PearsonR_human_CHIP': eval_enformer.PearsonR(reduce_axis=(0,1))})
-                    validation_metric_CAGE = eval_enformer.MetricDict({'validation_PearsonR_human_CAGE': eval_enformer.PearsonR(reduce_axis=(0,1))})
+                    validation_metric_DNASE = eval_enformer.MetricDict({'validation_PearsonR_human_DNASE': eval_enformer.PearsonR(reduce_axis=(0,1),NaNdir=config.logdir)})
+                    validation_metric_ATAC = eval_enformer.MetricDict({'validation_PearsonR_human_ATAC': eval_enformer.PearsonR(reduce_axis=(0,1),NaNdir=config.logdir)})
+                    validation_metric_CHIP = eval_enformer.MetricDict({'validation_PearsonR_human_CHIP': eval_enformer.PearsonR(reduce_axis=(0,1),NaNdir=config.logdir)})
+                    validation_metric_CAGE = eval_enformer.MetricDict({'validation_PearsonR_human_CAGE': eval_enformer.PearsonR(reduce_axis=(0,1),NaNdir=config.logdir)})
                     DNASE_index_1 = 0
                     DNASE_index_2 = 674
                     ATAC_index_1 = 674
@@ -333,10 +295,10 @@ class Trainer:
 
                 elif self.organism == 'mouse':
 
-                    validation_metric_DNASE = eval_enformer.MetricDict({'validation_PearsonR_mouse_DNASE': eval_enformer.PearsonR(reduce_axis=(0,1))})
-                    validation_metric_ATAC = eval_enformer.MetricDict({'validation_PearsonR_mouse_ATAC': eval_enformer.PearsonR(reduce_axis=(0,1))})
-                    validation_metric_CHIP = eval_enformer.MetricDict({'validation_PearsonR_mouse_CHIP': eval_enformer.PearsonR(reduce_axis=(0,1))})
-                    validation_metric_DNASE = eval_enformer.MetricDict({'validation_PearsonR_mouse_CAGE': eval_enformer.PearsonR(reduce_axis=(0,1))})
+                    validation_metric_DNASE = eval_enformer.MetricDict({'validation_PearsonR_mouse_DNASE': eval_enformer.PearsonR(reduce_axis=(0,1),NaNdir=config.logdir)})
+                    validation_metric_ATAC = eval_enformer.MetricDict({'validation_PearsonR_mouse_ATAC': eval_enformer.PearsonR(reduce_axis=(0,1),NaNdir=config.logdir)})
+                    validation_metric_CHIP = eval_enformer.MetricDict({'validation_PearsonR_mouse_CHIP': eval_enformer.PearsonR(reduce_axis=(0,1),NaNdir=config.logdir)})
+                    validation_metric_DNASE = eval_enformer.MetricDict({'validation_PearsonR_mouse_CAGE': eval_enformer.PearsonR(reduce_axis=(0,1),NaNdir=config.logdir)})
                     DNASE_index_1 = 0
                     DNASE_index_2 = 101
                     ATAC_index_1 = 101
