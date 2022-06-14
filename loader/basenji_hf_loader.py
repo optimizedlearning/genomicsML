@@ -3,7 +3,7 @@
 import datasets
 import torch
 
-def get_basenji(organism, split=None):
+def get_basenji(organism, expanded=True, split=None):
     # TODO: make it so this path thing is less hacky and hard-coded...
 
     # WARNING: this function takes a very long time to load (could be like 30 min even
@@ -11,16 +11,23 @@ def get_basenji(organism, split=None):
     # indexing overhead going on with the Arrow module datasets uses internally.
     # Since we're just going to iterate through the dataset this seems unnecessarily long
     # startup time, but we get fast loading afterwards.
-    ds = datasets.load_dataset('loader/basenji_tfrecord_loader.py',
-                               'basenji_'+organism,
+    if expanded:
+        name = 'basenji_expanded_' + organism
+        load_script = 'loader/gen_expanded_basenji.py'
+    else:
+        name = 'basenji_' + organism
+        load_script = 'loader/basenji_tfrecord_loader.py'
+    ds = datasets.load_dataset(load_script,
+                               name,
                                split=split,
                                cache_dir='basenji/cached_dataset/',
-                               ignore_verifications=True)
+                               ignore_verifications=True,
+                               streaming=True)
     return ds
 
 
 def get_dataloader(ds, split, batch_size, num_workers=4, **data_loader_kwargs):
-    # I messed up and forgot to store the shapes, so we hard-code for now
+    # I messed up and forgot to store the shapes in the first cache, so we hard-code for now
     # but allow for dynamic shape specification later.
     target_shape = lambda batch: (len(batch), 896, -1)
     if 'target_shape' in ds[split].features:
