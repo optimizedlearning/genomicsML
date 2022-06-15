@@ -9,6 +9,7 @@ import model.model_classic_basenji as model
 import model.training_loop_reg as trainer
 import loader.pickledataset as dataset
 
+import wandb
 
 ################################################################
 import argparse
@@ -31,9 +32,16 @@ parser.add_argument('--resid_pdrop', type=float, default=0.1)
 parser.add_argument('--attn_pdrop', type=float, default=0.1)
 parser.add_argument('--seq_len', type=int, default=100000, help='number of base pairs in one training sequences.')
 parser.add_argument('--logdir', default='./runs/', help='Tensorboard logdir')
+parser.add_argument('--wandb_project', default=None, help='set wandb project default loads from wand login setting in environment variable')
+parser.add_argument('--script_name', default=None, help='name and time stamp of the submit script')
 args = parser.parse_args()
 ################################################################
 
+
+
+wandb.init(project=args.wandb_project)
+# send all the arguments as wandb config so they are easily accessible from the web ui.
+wandb.config.update(args)
 
 
 

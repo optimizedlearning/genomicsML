@@ -16,6 +16,9 @@ to use scc interactive sessions:
 qrsh -P aclab -l gpus=1 -l gpu_c=3.5 -pe omp 1
 ```
 
+## job submission
+You can submit bash files on the scc using `generic_submit.sh` with the following syntax: `bash genetic_submit.sh job_script.sh arg1 arg2 arg3`. This is roughly equivalent to `qsub job_script.sh arg1 arg2 arg3`, but will first copy `job_script` into the `submitted_jobs` directory with a unique name `job_script.sh.TIMESTAMP` and then submit that script instead. This means you can repeatedly modify and resubmit `job_script` even while jobs are queued without having to worry that you will not know which job id corresponds to which submission.
+
 
 todo document: [https://docs.google.com/document/d/13_bqoY-QVdy0iWQ_1Lw2UZjNDIb-9Z1oajCBCx8evQ8/edit](https://docs.google.com/document/d/13_bqoY-QVdy0iWQ_1Lw2UZjNDIb-9Z1oajCBCx8evQ8/edit)
 
