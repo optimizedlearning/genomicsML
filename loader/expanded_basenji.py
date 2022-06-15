@@ -1,7 +1,12 @@
-# generates basenji data with expanded sequence as a hugggingface dataset
+# generates basenji data with expanded sequence 
 # sequence expansion code based off https://github.com/lucidrains/enformer-tensorflow-sonnet-training-script/blob/main/sequence.py
 
-import datasets
+# run from command line to genrate dataset (see arguments at end of script).
+
+# to use dataset, import in a script and use the dataset class BasenjiDataset:
+# dataset = BasenjiDataset('human', 'test')  # -> returns a IterableDataset object
+# loader = DataLoader(dataset, batch_size=2, num_workers=4)
+
 from pyfaidx import Fasta
 import numpy as np
 import pandas as pd
@@ -9,39 +14,18 @@ import os
 import json
 import functools
 import tensorflow as tf
-import pyarrow as pa
-
-import pysam
-
-logger = datasets.logging.get_logger(__name__)
-
-
-_VERSION = datasets.Version("0.0.1")
-_DESCRIPTION = "basenji dataset"
-_CITATION = "idk"
-_HOMEPAGE = "gs://basenji_barnyard/data"
-_LICENSE = "why is all this not optional seriously"
+from tqdm import tqdm
+import pickle
+from torch.utils.data import Dataset, IterableDataset
+import torch
+import glob
+import math
 
 
-# ok now for an actually useful constant:
-_DATA_DIRECTORY = "basenji/data"
+_BASENJI_INPUT = "basenji/data"
+_BASNEJI_OUTPUT = "/projectnb/aclab/datasets/basenji/expanded"
 _GENOME_DIRECTORY = "/projectnb2/aclab/genome_ref"
-
-class BasenjiExpandedConfig(datasets.BuilderConfig):
-    """BuilderConfig for Basenji."""
-
-    def __init__(self, organism, sequence_length, **kwargs):
-        """BuilderConfig for Basenji.
-        Args:
-          organism: string, either 'human' or 'mouse'
-          **kwargs: keyword arguments forwarded to super.
-        """
-        super().__init__(
-            name='basenji_expanded_'+str(organism), description=f" Basenji dataset for {organism}.", **kwargs
-        )
-        self.organism = organism
-        self.sequence_length = sequence_length
-
+_DEFAULT_SEQ_LENGTH = 196_608
 # vocab
 embed = np.zeros(256,dtype=int)
 embed[ord('A')] = 0
@@ -97,7 +81,11 @@ def build_index(df, genome, shard_length=20):
 
 def decode_sequence(sequence):
     embed = np.array(['A', 'C', 'G', 'T', 'N', '.'])
-    return ''.join(embed[sequence])
+    try:
+        return ''.join(embed[sequence])
+    except:
+        print(sequence)
+        raise IndexError
 
 
 def lookup_array(index, sequence_array, **debug_kwargs):
@@ -170,7 +158,13 @@ def expand_sequence(bed_row, genome, expanded_length):
     expanded_sequence = '.'*left_padding + str(ref_seq) + '.'*right_padding
     assert len(expanded_sequence) == expanded_length, f"expanded sequence has length {len(expanded_sequence)} instead of desired {expanded_length}.\nsmall start: {small_start}, small end: {small_end}\nrestricted_start: {restricted_start}, restricted end: {restricted_end}\nchromosome: {chrname}"
 
-    return expanded_sequence, start_offset
+    return {
+        'sequence': expanded_sequence,
+        'start_offset': start_offset,
+        'start': start,
+        'end': end,
+        'chr': chrname
+    }
 
 
 
@@ -253,90 +247,260 @@ def deserialize(serialized_example, metadata):
             'target': target}
 
 
-class BasenjiExpanded(datasets.ArrowBasedBuilder):
-    """Basenji dataset."""
+KB = 2**10
+MB = 2**10 * KB
+GB = 2**10 * MB
 
-    BUILDER_CONFIGS = [
-        BasenjiExpandedConfig(
-            version=_VERSION,
-            organism=org,
-            sequence_length=196_608
-        )
-        for org in ['mouse', 'human']
-    ]
 
-    def _info(self):
-        return datasets.DatasetInfo(
-            description= _DESCRIPTION,
-            version = _VERSION,
-            citation = _CITATION,
-            license = _LICENSE,
-            homepage = _HOMEPAGE,
-            #features=datasets.Features(
-            #    {
-                    #"sequence": [[datasets.Value("float")]],
-                    #"target": [[datasets.Value("float")]],
-            #        "sequence": datasets.features.Sequence(datasets.features.Sequence(datasets.Value("float"))),#[[datasets.Value("float")]],
-            #        "target": datasets.features.Sequence(datasets.features.Sequence(datasets.Value("float"))),
-            #    }),
-            supervised_keys=None,
-        )
+def get_shard_dir(output_dir, sequence_length, organism, split):
+    # we don't need split, but maybe things will change later
+    return os.path.join(output_dir, organism,  str(sequence_length))
 
-    def _split_generators(self, dl_manager):
-        """Returns SplitGenerators."""
+def get_shard_filename_pattern(sequence_length, organism, split):
+    # we only need split, but maybe things will change later
+    return split+'-*.pickle'
 
-        organism = self.config.organism
 
-        return [
-            datasets.SplitGenerator(
-                name=datasets.Split.TRAIN,
-                gen_kwargs={
-                    "directory": f"{_DATA_DIRECTORY}/",
-                    "split": "train",
-                    "organism": organism,
-                    },
-            ),
-            datasets.SplitGenerator(
-                name=datasets.Split.VALIDATION,
-                gen_kwargs={
-                    "directory": f"{_DATA_DIRECTORY}/",
-                    "split": "valid",
-                    "organism": organism,
-                    },
-            ),
-            datasets.SplitGenerator(
-                name=datasets.Split.TEST,
-                gen_kwargs={
-                    "directory": f"{_DATA_DIRECTORY}/",
-                    "split": "test",
-                    "organism": organism,
-                    },
-            ),
-        ]
+def get_shard_path(output_dir, sequence_length, organism, split, shard_index, mkdir=False):
+    shard_dir = get_shard_dir(output_dir, sequence_length, organism, split)
+    if mkdir:
+        os.makedirs(shard_dir, exist_ok=True)
+    pattern = get_shard_filename_pattern(sequence_length, organism, split)
 
-    def _generate_tables(self, directory, organism, split):
-        """Yields examples."""
-        print("split: ",split)
-        tf_dataset = get_dataset(directory, organism, split)
-        genome = get_genome(organism)
-        bed_file = get_bedfile(directory, organism, split)
-        print("building index...")
-        index = build_index(bed_file, genome)
-        print("done!")
-        for id_, record in enumerate(tf_dataset):
-            original_sequence = record["sequence"].numpy()
-            target = record["target"].numpy()
-            bed_row = lookup_array(index, original_sequence, idx=id_)
+    # insert {split} in place of * in the filename pattern
+    prefix, postfix = pattern.split('*')
+    filename = prefix + str(shard_index) + postfix
 
-            sequence_length = self.config.sequence_length
-            expanded_sequence, offset = expand_sequence(bed_row, genome, sequence_length)
-            expanded_sequence = encode_sequence_as_array(expanded_sequence)
-            verify_sequence(expanded_sequence, original_sequence, offset, bed_row=bed_row, idx=id_)
-            pa_table = pa.Table.from_pydict({
-                "sequence": [expanded_sequence],
-                "target": [target.ravel()],
-                "target_shape": [target.shape]
-                })
-            yield id_, pa_table
+    return os.path.join(shard_dir, filename)
+
+def get_shard_fp(output_dir, sequence_length, organism, split, shard_index):
+    path = get_shard_path(output_dir, sequence_length, organism, split, shard_index, mkdir=True)
+    return open(path, 'wb'), path
+
+
+
+def get_standardized_chr_name(chrname, maxlen=10):
+    # we want all names to have the same length to make each entry the same size
+    chrname = chrname[:maxlen]
+    return chrname + '_'*(maxlen - len(chrname))
+
+
+def generate_split(input_dir,
+                   sequence_length,
+                   organism,
+                   split,
+                   output_dir,
+                   shard_size):
+    """
+    generates basenji dataset.
+    will generate the dataset as a bunch of pickle files (called "shards") with filenames of the form
+    path/organism/sequence_length/split-shardid.pickle
+    where shardid is an integer counting up from 0.
+    each such shard will be roughly shard_size in size (except possibly the last one)
+    """
+    tf_dataset = get_dataset(input_dir, organism, split)
+    genome = get_genome(organism)
+    bed_file = get_bedfile(input_dir, organism, split)
+    print("building index...")
+    index = build_index(bed_file, genome)
+    print("done!")
+    current_shard_index = 0
+
+    current_fp, current_shard_path = get_shard_fp(output_dir, sequence_length, organism, split, current_shard_index)
+
+    pbar = tqdm(enumerate(tf_dataset))
+    
+    for id_, record in pbar:
+        original_sequence = record["sequence"].numpy()
+        target = record["target"].numpy()
+        bed_row = lookup_array(index, original_sequence, idx=id_)
+
+        expand_info = expand_sequence(bed_row, genome, sequence_length)
+        expand_info['target'] = target
+
+        expanded_sequence = encode_sequence_as_array(expand_info['sequence'])
+        expand_info['sequence'] = expanded_sequence
+
+        expand_info['chr'] = get_standardized_chr_name(expand_info['chr'])
+
+
+        verify_sequence(expand_info['sequence'], original_sequence, expand_info['start_offset'], bed_row=bed_row, idx=id_)
+
+        pickle.dump(expand_info, current_fp)
+
+        file_size = current_fp.tell()
+
+        if file_size > shard_size:
+            current_fp.close()
+            current_shard_index += 1
+            current_fp, current_shard_path = get_shard_fp(output_dir, sequence_length, organism, split, current_shard_index)
+
+        file_size_KB = file_size // KB
+        file_size_MB = file_size_KB // 2**10
+        file_size_KB = file_size_KB - 2**10 * file_size_MB
+
+        file_size_GB = file_size_MB // 2**10
+        file_size_MB = file_size_MB - 2**10 * file_size_GB
+
+        pbar.set_description(f"current path: {current_shard_path}, file size: {file_size} ({file_size_GB} GB, {file_size_MB} MB)")
+    current_fp.close()
+
+
+
+def examples_in_shards(shards):
+    #ok this maye be only an estimate...
+
+    if len(shards) == 0:
+        return 0 # this really shouldn't happen
+
+    def get_num_entries(path):
+        fp = open(path, 'rb')
+        _ = pickle.load(fp)
+        entry_size = fp.tell()
+        fp.seek(0, 2)
+        file_size = fp.tell()
+
+        return int(math.ceil(file_size / (1+entry_size)))
+
+    length = get_num_entries(shards[0])
+    if len(shards) == 1:
+        return length
+    else:
+        # deal with possibly smaller final file:
+        length = length * (len(shards)-1)
+        length = length + get_num_entries(shards[-1])
+        return length
+
+
+class BasenjiDataset(IterableDataset):
+    def __init__(self, organism, split, sequence_length=_DEFAULT_SEQ_LENGTH ,data_dir=_BASNEJI_OUTPUT):
+        super().__init__()
+
+        self.current_shard = None
+        self.data_dir = data_dir
+        self.organism = organism
+        self.sequence_length = sequence_length
+        self.split = split
+
+        self.shard_dir = get_shard_dir(data_dir, sequence_length, organism, split)
+        self.shard_filename_pattern = get_shard_filename_pattern(sequence_length, organism, split)
+        self.shard_pattern = os.path.join(self.shard_dir, self.shard_filename_pattern)
+        # I doubt we'll ever have so many shards that this list takes up a lot of memory.
+        self.shard_names = glob.glob(self.shard_pattern)
+
+        self.full_shard_paths = [os.path.join(self.shard_dir, filename) for filename in self.shard_names]
+
+
+    def __len__(self):
+        return examples_in_shards(self.full_shard_paths)
+    def __iter__(self):
+
+        # deal with potential num_workers
+        worker_info = torch.utils.data.get_worker_info()
+        if worker_info is None:
+            # there is no multiprocessing
+            useable_shards = self.full_shard_paths
+        else:
+            # we assign roughly 1/num_workers shards to each worker.
+            shards_per_worker = int(math.ceil(len(self.full_shard_paths) / float(worker_info.num_workers)))
+            worker_id = worker_info.id
+            start = worker_id * shards_per_worker
+            end = min(start + shards_per_worker, len(self.full_shard_paths))
+
+            useable_shards = self.full_shard_paths[start:end]
+
+        self.useable_shards = useable_shards
+
+        return BasenjiIterator(self.useable_shards)
+
+class BasenjiIterator:
+    def __init__(self, shards):
+        self.shards = shards
+        if len(shards) == 0:
+            return
+
+        self.current_shard_id = 0
+        self.shard_fp = open(self.shards[self.current_shard_id], 'rb')
+
+    def __len__(self):
+        #ok this maye be only an estimate...
+
+        if len(self.shards) == 0:
+            return 0 # this really shouldn't happen
+
+        def get_num_entries(path):
+            fp = open(path, 'rb')
+            entry = pickle.load(fp)
+            entry_size = len(pickle.dumps(entry))
+            fp.seek(0, 2)
+            file_size = fp.tell()
+
+            return int(math.ceil(file_size / entry_size))
+
+        length = get_num_entries(self.shards[0])
+        if len(self.shards) == 1:
+            return length
+        else:
+            # deal with possibly smaller final file:
+            length = length * (len(self.shards)-1)
+            length = length + get_num_entries(self.shards[-1])
+            return length
+
+        raise NotImplementedError("we should never reach this point...")
+
+    def __next__(self):
+        if len(self.shards) == 0:
+            raise StopIteration
+        try:
+            next_item = pickle.load(self.shard_fp)
+        except EOFError:
+            self.current_shard_id += 1
+            if self.current_shard_id >= len(self.shards):
+                raise StopIteration
+            self.shard_fp = open(self.shards[self.current_shard_id], 'rb')
+            next_item = pickle.load(self.shard_fp)
+        
+        sequence = next_item['sequence']
+        target = next_item['target']
+
+        return sequence, target
+
+
+
+
+
+if __name__ == '__main__':
+    import argparse
+
+    parser = argparse.ArgumentParser(description='expand the basenji dataset')
+
+    parser.add_argument('--input_dir', type=str, default= _BASENJI_INPUT)
+    parser.add_argument('--organism', type=str, default='human')
+    parser.add_argument('--sequence_length', type=int, default=_DEFAULT_SEQ_LENGTH)
+    parser.add_argument('--shard_size', type=int, default=8, help='shard size in GB')
+    parser.add_argument('--output_dir', type=str, default=_BASNEJI_OUTPUT, help='where to store the output')
+    parser.add_argument('--split', type=str, default='test')
+    args = parser.parse_args()
+
+    print(f"about to generate split with args:")
+    for arg in vars(args):
+        print(arg, getattr(args, arg))
+
+    generate_split(args.input_dir,
+                   args.sequence_length,
+                   args.organism,
+                   args.split,
+                   args.output_dir,
+                   args.shard_size * GB)
+
+
+    
+
+
+
+
+
+
+        
 
 
