@@ -2,6 +2,7 @@
 # sequence expansion code based off https://github.com/lucidrains/enformer-tensorflow-sonnet-training-script/blob/main/sequence.py
 
 # run from command line to genrate dataset (see arguments at end of script).
+# see run_encode_datasets.sh for a script that generates all the splits
 
 # to use dataset, import in a script and use the dataset class BasenjiDataset:
 # dataset = BasenjiDataset('human', 'test')  # -> returns a IterableDataset object
