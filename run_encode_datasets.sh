@@ -24,5 +24,12 @@ module load tensorflow
 
 source env/bin/activate
 
-python encode_dataset.py
+python loader/expanded_basenji.py --organism 'human' --split 'test'
+python loader/expanded_basenji.py --organism 'human' --split 'valid'
+python loader/expanded_basenji.py --organism 'human' --split 'train'
+
+
+python loader/expanded_basenji.py --organism 'mouse' --split 'test'
+python loader/expanded_basenji.py --organism 'mouse' --split 'valid'
+python loader/expanded_basenji.py --organism 'mouse' --split 'train'
 
