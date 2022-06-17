@@ -29,7 +29,7 @@ source env/bin/activate
 
 # Share variables
 lr=3e-4
-batch_size=4
+batch_size=2
 numlines=29295
 #numlines=8
 validation_numlines=2213
@@ -41,9 +41,10 @@ embd_pdrop=0
 resid_pdrop=0
 attn_pdrop=0
 organism_tag='human'
-pretrain_tag='3500' # this variable can be 'no_pretrain','3500', '6000', '7000'
+pretrain_tag='6000' # this variable can be 'no_pretrain','3500', '6000', '7000'
 model_type_tag='classic'
-script_name='test'#$FOO
+script_name=$FOO
+#wandb_project='compare_training'
 
 timestamp=$(date +%m-%d-%Y_%H-%M-%S)
 logging_path_root=./runs_basenji
@@ -64,11 +65,9 @@ elif [ $pretrain_tag == '6000' ]; then
     loading_path="./runs/embd_lr3e-4/lrdecay1/bs16/n_att_layer1/head20/n_embd6000/seq_len100000/em_dr0/res_dr0/att_dr/epoch20/nlines100000/04-15-2022_02-37-06/model"
 elif [ $pretrain_tag == '7000' ]; then 
     # The following 3 variables might not be changed because only one model of this n_embd is trained
-    #echo "inside here 1"
     n_attention_layer=1
     n_head=10
     n_embd=7000
-    #echo "inside here 2"
     logging_path="${logging_path_root}/$organism_tag/$model_type_tag/$pretrain_tag/lr$lr/lrdecay$lr_decay/bs$batch_size/n_att_layer$n_attention_layer/head$n_head/n_embd$n_embd/seq_len$seq_len/epoch$epochs/nlines$numlines/$timestamp"
     loading_path="./runs/embd_lr3e-4/lrdecay1/bs16/n_att_layer1/head10/n_embd7000/seq_len100000/em_dr0/res_dr0/att_dr/epoch20/nlines100000/04-15-2022_02-39-58/model"
 elif [ $pretrain_tag == '3500' ]; then 

@@ -10,6 +10,7 @@ import model.training_loop_reg as trainer
 import loader.pickledataset as dataset
 import wandb
 
+from loader.expanded_basenji import BasenjiDataset
 ################################################################
 import argparse
 
@@ -87,19 +88,14 @@ organism_tag=args.organism_tag
 model_type_tag=args.model_type_tag
 pretrain_tag=args.pretrain_tag
 
-
-
 if organism_tag=='mouse':
-    pickle_path= 'basenji_mouse_test.pickle'
     exp_num = 1643
-elif organism_tag=='human':
-    pickle_path= 'basenji_human_test2.pickle'
+    
+if organism_tag=='human':
     exp_num = 5313
-else:
-    raise ValueError(f'unknown organism {organism_tag} (argparse should prevent this error from happening)')
-#train_dataset = dataset.SeqDataset(numlines=numlines,type ='mouse')
-train_dataset = dataset.SeqDataset(pickle_path,numlines=numlines,skip_numlines=validation_numlines)
-validation_dataset = dataset.SeqDataset(pickle_path,numlines=validation_numlines,skip_numlines=0)
+
+train_dataset = BasenjiDataset('human', 'train')  # -> returns a IterableDataset object
+validation_dataset = BasenjiDataset('human', 'valid') 
 
 # Model part
 # Extract class
@@ -115,7 +111,7 @@ model = BERT(mconf)
 if not pretrain_tag=="none":
     model =torch.nn.DataParallel(model)
 
-    load_path = loaddir #'./runs_performer/classic_transformer_4embd_lr3e-4/lrdecay1/bs8/n_att_layer5/head4/n_embd3500/seq_len100000/epoch20/nlines100000/04-23-2022_13-33-43/model'
+    load_path = loaddir 
     loaded_model_dict = torch.load(load_path, map_location=torch.device('cpu')).state_dict()
     
     # initial model state

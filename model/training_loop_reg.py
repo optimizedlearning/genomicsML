@@ -43,7 +43,7 @@ class TrainerConfig:
 
 
 class Trainer:
-    def __init__(self, model, train_dataset,validation_dataset, config):
+    def __init__(self, model, train_dataset,validation_dataset, config,pretrain_tag):
         self.model = model
         self.config = config
         self.train_dataset = train_dataset
@@ -51,6 +51,7 @@ class Trainer:
         self.reg_or_classify = 'reg'
         self.tokens = 0
         self.organism = config.organism
+        self.pretrain_tag=pretrain_tag
 
 
         self.device = 'cpu'# if no GPU then it is cpu
@@ -63,7 +64,8 @@ class Trainer:
             self.device = torch.cuda.current_device() # if there is GPU then use GPU  #torch.device("cuda")#
 
             print("in training loop self.device", self.device)
-            # self.model = torch.nn.DataParallel(self.model)#.to(self.device)
+            if pretrain_tag=="none":
+                self.model = torch.nn.DataParallel(self.model)#.to(self.device)
             self.model.to(self.device)
             #self.model.to(1)
 
@@ -149,18 +151,32 @@ class Trainer:
                             step = it_total)
                         writer.add_scalar(k, result, it_total)
 
+            def convert45(sequence):
+                    """Convert a 4 base letter sequence to 4-row x-cols hot coded sequence"""
+                    # initialise empty
+                    b,length= sequence.shape
+                    # converted_sequence = sequence
+                    
+                    for j in range(b):
+                        for i in range(length):
+                            # print("sequence[b,i]",sequence[j,i])
+                            if sequence[j,i] == 5:
+                                sequence[j,i] = 4
+                    return sequence
 
             for it , one_seq in pbar:
 
-                x = one_seq[0].long().clone().detach()
-                # x = torch.tensor(x,dtype=torch.long)
+
+                
+                x = one_seq[0]
+                x = convert45(x).long().clone().detach()
                 x = x.to(self.device)
 
                 targets = one_seq[1].clone().detach()
                 targets = targets.to(self.device)
 
-                b, d, m, n = targets.size()
-                targets = targets.view(b,m,n)
+                b,m, n = targets.size()
+                #targets = targets.view(b,m,n)
 
                 # forward the model
                 with torch.set_grad_enabled(True):
