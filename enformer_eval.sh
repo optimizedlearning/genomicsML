@@ -1,10 +1,10 @@
 #!/bin/bash -l
 
 # Request 4 CPUs
-#$ -pe omp 1
+#$ -pe omp 2
 
 # Request 4 GPU
-# -l gpus=0
+# -l gpus=1
 
 # Request at least capability 3.5/6.0/7.0
 # -l gpu_c=3.5
@@ -53,7 +53,7 @@ embd_pdrop=0
 resid_pdrop=0
 attn_pdrop=0
 human_mouse='human'
-script_name='test'#$FOO
+script_name=$FOO
 
 #loading_path="${logging_path_root}load/classic/human/lr$lr/lrdecay$lr_decay/bs$batch_size/n_att_layer$n_attention_layer/head$n_head/n_embd$n_embd/seq_len$seq_len/epoch$epochs/nlines$numlines/$timestamp"
 loading_path="./runs/embd_lr3e-4/lrdecay1/bs16/n_att_layer1/head20/n_embd6000/seq_len100000/em_dr0/res_dr0/att_dr/epoch20/nlines100000/04-15-2022_02-37-06/model"
