@@ -86,9 +86,7 @@ class Trainer:
         inputs_cropped = enformer.TargetLengthCrop1D(SEQ_LENGTH)(inputs)
         # #'''
 
-        # restored_predictions = enformer_model(inputs_cropped, is_training=False)
-        # print("1", restored_predictions)
-
+        
         latest = tf.train.latest_checkpoint(checkpoint_path)
         print(latest)
         status = checkpoint.restore(latest)
@@ -97,33 +95,14 @@ class Trainer:
         restored_predictions = enformer_model(inputs_cropped, is_training=False)
         print("1", restored_predictions)
 
-        # if torch.cuda.is_available():
-        #     #torch.cuda.empty_cache()
-        #     # print("torch._C._cuda_getDevice()",torch._C._cuda_getDevice())
-        #     # print("torch.cuda.current_device()", torch.cuda.current_device() )
-        #     print("Let's use", torch.cuda.device_count(), "GPUs!")
-        #     #with torch.cuda.device(0):
-        #     # self.device = torch.cuda.current_device() # if there is GPU then use GPU  #torch.device("cuda")#
-
-        #     print("in training loop self.device", self.device)
-        #     # if pretrain_tag=="none":
-        #     #     self.model = torch.nn.DataParallel(self.model)#.to(self.device)
-        #     # self.model.to(self.device)
-        #     #self.model.to(1)
-
+        
 
 
 
 
     def train(self):
         model, config = self.model, self.config
-        #config =self.config
-
-        # total_params = cparam(model)
-        # print("Total_Params:", total_params)
-        # print("")
-        # optimizer = optim.AdamW(model.parameters(), lr=config.learning_rate, betas=config.betas)
-
+        
         if self.reg_or_classify=='classify':
             loss_function= torch.nn.CrossEntropyLoss()
         else :
@@ -184,32 +163,31 @@ class Trainer:
                     """Convert a 4 base letter sequence to 4-row x-cols hot coded sequence"""
                     # initialise empty
                     b,length= sequence.shape
-                    hotsequence = np.zeros((b,length,4))
-                    # print("hotsequence.shape",hotsequence.shape)
-                    # set hot code 1 according to gathered sequence
+                    one_hot_sequence = tf.zeros((b,length,4),dtype=tf.dtypes.float32)
+                    
                     for j in range(b):
                         for i in range(length):
                             # print("sequence[b,i]",sequence[j,i])
                             if sequence[j,i] == '0':
-                                hotsequence[j,i,0] = 1
+                                one_hot_sequence[j,i,0] = 1.0
                             elif sequence[j,i] == '1':
-                                hotsequence[j,i,1] = 1
+                                one_hot_sequence[j,i,1] = 1.0
                             elif sequence[j,i] == '2':
-                                hotsequence[j,i,2] = 1
+                                one_hot_sequence[j,i,2] = 1.0
                             elif sequence[j,i] == '3':
-                                hotsequence[j,i,3] = 1
+                                one_hot_sequence[j,i,3] = 1.0
                             elif sequence[j,i] == '4':
-                                hotsequence[j,i,0] = 0.25
-                                hotsequence[j,i,1] = 0.25
-                                hotsequence[j,i,2] = 0.25
-                                hotsequence[j,i,3] = 0.25
+                                one_hot_sequence[j,i,0] = 0.25
+                                one_hot_sequence[j,i,1] = 0.25
+                                one_hot_sequence[j,i,2] = 0.25
+                                one_hot_sequence[j,i,3] = 0.25
                             elif sequence[j,i] == '5':
-                                hotsequence[j,i,0] = 0
-                                hotsequence[j,i,1] = 0
-                                hotsequence[j,i,2] = 0
-                                hotsequence[j,i,3] = 0
+                                one_hot_sequence[j,i,0] = 0.0
+                                one_hot_sequence[j,i,1] = 0.0
+                                one_hot_sequence[j,i,2] = 0.0
+                                one_hot_sequence[j,i,3] = 0.0
                             # return the numpy array
-                    return hotsequence
+                    return one_hot_sequence
 
             def log_metrics(metrics, prefix=''):
                 if len(prefix) > 0 and prefix[-1] != '/':
@@ -228,75 +206,32 @@ class Trainer:
 
             for it , one_seq in pbar:
 
-                x = one_seq[0].numpy()#.long().clone().detach()
-                #x = tf.convert_to_tensor(x)
-                # x = torch.tensor(x,dtype=torch.long)
-                #x = x.to(self.device)
-
-                targets = one_seq[1]#.numpy()#.clone().detach()
+                x = one_seq[0].numpy()
                 
-                #targets = targets.to(self.device)
-                # print("targets.shape", targets.shape)
+                targets = one_seq[1]
+                
+                
                 b, d, n = targets.shape
                 
-                #targets = targets.view(b,m,n).numpy()
-                targets = targets.numpy()
                 targets = tf.convert_to_tensor(targets)
-                # targets=targets.numpy()
-
-                # forward the model
-                # with torch.set_grad_enabled(True):
-
-                    # if config.lr_decay:
-                    #     self.tokens += 1000000#(targets >= 0).sum() # number of tokens processed this step (i.e. label is not -100)
-                    #     if self.tokens < config.warmup_tokens:
-                    #         # linear warmup
-                    #         lr_mult = float(self.tokens) / float(max(1, config.warmup_tokens))
-                    #     else:
-                    #         if not printed:
-                    #             #print("finished warmup!")
-                    #             printed = True
-                    #         # cosine learning rate decay
-                    #         progress = float(self.tokens - config.warmup_tokens) / float(max(1, config.final_tokens - config.warmup_tokens))
-                    #         lr_mult = max(0.1, 0.5 * (1.0 + math.cos(math.pi * progress)))
-                    #     lr = config.learning_rate * lr_mult
-                    #     for param_group in optimizer.param_groups:
-                    #         param_group['lr'] = lr
-                    # else:
-                    #     lr = config.learning_rate
-                # print("x.type",x.dtype)
-                # print("x",x.shape)
-                # print("x",x)
                 
-                # print("x before",x.shape)
-                x=get_one_hot_encoded_seq(x)
-                # print("x after",x.shape)
-                x = tf.convert_to_tensor(x,dtype='float32')
+                x= get_one_hot_encoded_seq(x)
+
                 logits = model(x, is_training=False)['human']
+                print("logits.dtype", logits.dtype)
                 # logits = model(x)
                 #logits = model.predict_on_batch(x)
-                #If we are given some desired targets also calculate the loss
                 loss = None
                 
 
                 # if targets is not None:
-                print(torch.tensor(logits.numpy()).dtype)
-                print(torch.tensor(targets.numpy()).dtype)
-                #loss = loss_function(torch.tensor(logits.numpy()),torch.tensor(targets.numpy()))
+                # print("torch version targets",(torch.tensor(targets)).dtype)
+                # print("torch version logits",(torch.tensor(logits)).dtype)
+                # loss = loss_function(torch.tensor(logits),torch.tensor(targets))
                 loss = loss_function(torch.tensor(logits.numpy()),torch.tensor(targets.numpy()))
-                    
-                    # #Backprop and update the parameters
-                    # #Zero all of the gradients for the variables it will update
-                    # optimizer.zero_grad() #Should this be like this or model.zero_grad()
-                    
-                    # #BackwardPass: compute gradient of the loss with respect to model
-                    # loss.backward()
-                    
-                    # #gradient clipping
-                    # torch.nn.utils.clip_grad_norm_(model.parameters(), config.grad_norm_clip)
-
-                    # optimizer.step()  #update the parameters
-                    
+                print("logits ", logits.dtype)
+                print("targets ", targets.dtype)
+                   
                 #Speed
                 current_time = time.monotonic()
                 delta_time = current_time - last_time
