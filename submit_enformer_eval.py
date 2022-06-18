@@ -37,6 +37,7 @@ parser.add_argument('--seq_len', type=int, default=100000, help='number of base 
 parser.add_argument('--logdir', default='./runs/', help='Tensorboard logdir')
 parser.add_argument('--wandb_project', default=None, help='set wandb project default loads from wand login setting in environment variable')
 parser.add_argument('--script_name', default=None, help='name and time stamp of the submit script')
+parser.add_argument('--notes', default=None, help='any special thing that this trial has')
 args = parser.parse_args()
 ################################################################
 

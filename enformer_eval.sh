@@ -54,6 +54,9 @@ resid_pdrop=0
 attn_pdrop=0
 human_mouse='human'
 script_name=$FOO
+wandb_project='compare'
+notes="this_one_uses_non-library_poisson_loss"
+
 
 #loading_path="${logging_path_root}load/classic/human/lr$lr/lrdecay$lr_decay/bs$batch_size/n_att_layer$n_attention_layer/head$n_head/n_embd$n_embd/seq_len$seq_len/epoch$epochs/nlines$numlines/$timestamp"
 loading_path="./runs/embd_lr3e-4/lrdecay1/bs16/n_att_layer1/head20/n_embd6000/seq_len100000/em_dr0/res_dr0/att_dr/epoch20/nlines100000/04-15-2022_02-37-06/model"
@@ -86,3 +89,6 @@ python submit_enformer_eval.py \
 --resid_pdrop $resid_pdrop \
 --attn_pdrop $attn_pdrop \
 --human_mouse $human_mouse \
+--notes $notes \
+# --script_name $script_name \
+# --wandb_project $wandb_project \

@@ -103,10 +103,17 @@ class Trainer:
     def train(self):
         model, config = self.model, self.config
         
+        def log(t, eps = 1e-20):
+            return torch.log(t.clamp(min = eps))
+        def poisson_loss(pred, target):
+            return (pred - target * log(pred)).mean()
+
         if self.reg_or_classify=='classify':
             loss_function= torch.nn.CrossEntropyLoss()
         else :
-            loss_function= torch.nn.PoissonNLLLoss()#torch.nn.MSELoss()
+            loss_function= poisson_loss #torch.nn.PoissonNLLLoss()#torch.nn.MSELoss()#
+
+
 
         # writer = SummaryWriter(config.logdir)
         wandb.init()
@@ -160,34 +167,32 @@ class Trainer:
                 CAGE_index_2 = 1643
 
             def get_one_hot_encoded_seq(sequence):
-                    """Convert a 4 base letter sequence to 4-row x-cols hot coded sequence"""
-                    # initialise empty
-                    b,length= sequence.shape
-                    one_hot_sequence = tf.zeros((b,length,4),dtype=tf.dtypes.float32)
-                    
-                    for j in range(b):
-                        for i in range(length):
-                            # print("sequence[b,i]",sequence[j,i])
-                            if sequence[j,i] == '0':
-                                one_hot_sequence[j,i,0] = 1.0
-                            elif sequence[j,i] == '1':
-                                one_hot_sequence[j,i,1] = 1.0
-                            elif sequence[j,i] == '2':
-                                one_hot_sequence[j,i,2] = 1.0
-                            elif sequence[j,i] == '3':
-                                one_hot_sequence[j,i,3] = 1.0
-                            elif sequence[j,i] == '4':
-                                one_hot_sequence[j,i,0] = 0.25
-                                one_hot_sequence[j,i,1] = 0.25
-                                one_hot_sequence[j,i,2] = 0.25
-                                one_hot_sequence[j,i,3] = 0.25
-                            elif sequence[j,i] == '5':
-                                one_hot_sequence[j,i,0] = 0.0
-                                one_hot_sequence[j,i,1] = 0.0
-                                one_hot_sequence[j,i,2] = 0.0
-                                one_hot_sequence[j,i,3] = 0.0
-                            # return the numpy array
-                    return one_hot_sequence
+                b,length= sequence.shape
+                one_hot_sequence = np.zeros((b,length,4),dtype=np.float32)
+                
+                for j in range(b):
+                    for i in range(length):
+                        # print("sequence[b,i]",sequence[j,i])
+                        if sequence[j,i] == 0:
+                            one_hot_sequence[j,i,0] = 1.0
+                        elif sequence[j,i] == 1:
+                            one_hot_sequence[j,i,1] = 1.0
+                        elif sequence[j,i] == 2:
+                            one_hot_sequence[j,i,2] = 1.0
+                        elif sequence[j,i] == 3:
+                            one_hot_sequence[j,i,3] = 1.0
+                        elif sequence[j,i] == 4:
+                            one_hot_sequence[j,i,0] = 0.25
+                            one_hot_sequence[j,i,1] = 0.25
+                            one_hot_sequence[j,i,2] = 0.25
+                            one_hot_sequence[j,i,3] = 0.25
+                        elif sequence[j,i] == 5:
+                            one_hot_sequence[j,i,0] = 0.0
+                            one_hot_sequence[j,i,1] = 0.0
+                            one_hot_sequence[j,i,2] = 0.0
+                            one_hot_sequence[j,i,3] = 0.0
+                        # return the numpy array
+                return one_hot_sequence
 
             def log_metrics(metrics, prefix=''):
                 if len(prefix) > 0 and prefix[-1] != '/':
@@ -201,37 +206,32 @@ class Trainer:
                             prefix + k: result,
                             },
                             step = it_total)
-                        # writer.add_scalar(k, result, it_total)
-
+                        
 
             for it , one_seq in pbar:
 
                 x = one_seq[0].numpy()
+                x= get_one_hot_encoded_seq(x)
+                # print(x)
                 
                 targets = one_seq[1]
-                
-                
                 b, d, n = targets.shape
-                
                 targets = tf.convert_to_tensor(targets)
                 
-                x= get_one_hot_encoded_seq(x)
-
+                
                 logits = model(x, is_training=False)['human']
-                print("logits.dtype", logits.dtype)
-                # logits = model(x)
-                #logits = model.predict_on_batch(x)
+                
                 loss = None
                 
 
                 # if targets is not None:
-                # print("torch version targets",(torch.tensor(targets)).dtype)
-                # print("torch version logits",(torch.tensor(logits)).dtype)
-                # loss = loss_function(torch.tensor(logits),torch.tensor(targets))
+                # print("torch.tensor(logits.numpy())",torch.tensor(logits.numpy()))
+                # print("torch.tensor(targets.numpy())",torch.tensor(targets.numpy()))
                 loss = loss_function(torch.tensor(logits.numpy()),torch.tensor(targets.numpy()))
-                print("logits ", logits.dtype)
-                print("targets ", targets.dtype)
-                   
+                print("loss", loss)
+                # print("logits ", logits.dtype)
+                # print("targets ", targets.dtype)
+                
                 #Speed
                 current_time = time.monotonic()
                 delta_time = current_time - last_time
@@ -259,14 +259,12 @@ class Trainer:
                 #pbar.set_description(f"epoch {epoch+1} iter {it}: train loss {loss.item():.5f}. , running loss {running_loss:0.5f}, Iteration/second {1.0/delta_time}")
                 pbar.set_description(f"epoch {epoch+1} iter {it}")
 
-                    
-                # targets= targets.detach().cpu()
-                # logits= logits.detach().cpu()
+                
                     
 
                 if it_total >2:
+
                     train_metric.update_state(targets, logits)
-                    
                     train_metric_DNASE.update_state(targets[:,:,DNASE_index_1:DNASE_index_2], logits[:,:,DNASE_index_1:DNASE_index_2])
                     train_metric_ATAC.update_state(targets[:,:,ATAC_index_1:ATAC_index_2], logits[:,:,ATAC_index_1:ATAC_index_2])
                     train_metric_CHIP.update_state(targets[:,:,CHIP_index_1:CHIP_index_2], logits[:,:,CHIP_index_1:CHIP_index_2])
