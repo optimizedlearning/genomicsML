@@ -12,6 +12,7 @@ from model.helpers import cparam
 #from model.evaluate_enformer import evaluate_model
 import model.evaluate_enformer as eval_enformer
 import wandb
+import math
 
 
 class TrainerConfig:
@@ -30,7 +31,7 @@ class TrainerConfig:
 
 #For DATALOADER
     batch_size = 16
-    num_workers = 0 # for DataLoader
+    num_workers = 3 # for DataLoader
     lr_decay = False
     warmup_tokens = 375e6 # these two numbers come from the GPT-3 paper, but may not be good defaults elsewhere
     final_tokens = 260e9 # (at what point we reach 10% of original LR)
@@ -80,11 +81,17 @@ class Trainer:
         print("Total_Params:", total_params)
         print("")
         optimizer = optim.AdamW(model.parameters(), lr=config.learning_rate, betas=config.betas)
+        
+        def log(t, eps = 1e-20):
+            return torch.log(t.clamp(min = eps))
+        def poisson_loss(pred, target):
+            return (pred - target * log(pred)).mean()
 
         if self.reg_or_classify=='classify':
             loss_function= torch.nn.CrossEntropyLoss()
         else :
-            loss_function= torch.nn.PoissonNLLLoss()#torch.nn.MSELoss()
+            loss_function= poisson_loss #torch.nn.PoissonNLLLoss()#torch.nn.MSELoss()#
+
 
         writer = SummaryWriter(config.logdir)
         wandb.init()
@@ -208,6 +215,7 @@ class Trainer:
 
                     if targets is not None:
                         loss = loss_function(logits,targets)
+                        # print("loss",loss)
                     
                     #Backprop and update the parameters
                     #Zero all of the gradients for the variables it will update
