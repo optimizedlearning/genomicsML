@@ -25,7 +25,8 @@ class TrainerConfig:
     weight_decay = 0.1 # only applied on matmul weights
     logdir = './runs/'
     organism = 'human'
-
+    pretrain_tag='None'
+    loss_type='MSE'
 
     model_name = 'trained_model/test_model_1000line.model'
 
@@ -44,34 +45,29 @@ class TrainerConfig:
 
 
 class Trainer:
-    def __init__(self, model, train_dataset,validation_dataset, config,pretrain_tag):
+    def __init__(self, model, train_dataset,validation_dataset, config):
         self.model = model
         self.config = config
         self.train_dataset = train_dataset
         self.validation_dataset = validation_dataset
-        self.reg_or_classify = 'reg'
+        # self.reg_or_classify = 'reg'
         self.tokens = 0
         self.organism = config.organism
-        self.pretrain_tag=pretrain_tag
+        self.pretrain_tag = config.pretrain_tag
 
 
         self.device = 'cpu'# if no GPU then it is cpu
         if torch.cuda.is_available():
-            #torch.cuda.empty_cache()
-            # print("torch._C._cuda_getDevice()",torch._C._cuda_getDevice())
-            # print("torch.cuda.current_device()", torch.cuda.current_device() )
+            
             print("Let's use", torch.cuda.device_count(), "GPUs!")
-            #with torch.cuda.device(0):
+            
             self.device = torch.cuda.current_device() # if there is GPU then use GPU  #torch.device("cuda")#
 
             print("in training loop self.device", self.device)
-            if pretrain_tag=="none":
+            if self.pretrain_tag=="none":
                 self.model = torch.nn.DataParallel(self.model)#.to(self.device)
             self.model.to(self.device)
-            #self.model.to(1)
-
-
-
+            
 
 
     def train(self):
@@ -82,15 +78,27 @@ class Trainer:
         print("")
         optimizer = optim.AdamW(model.parameters(), lr=config.learning_rate, betas=config.betas)
         
-        def log(t, eps = 1e-20):
-            return torch.log(t.clamp(min = eps))
-        def poisson_loss(pred, target):
-            return (pred - target * log(pred)).mean()
 
-        if self.reg_or_classify=='classify':
-            loss_function= torch.nn.CrossEntropyLoss()
-        else :
-            loss_function= poisson_loss #torch.nn.PoissonNLLLoss()#torch.nn.MSELoss()#
+        if config.loss_type == 'MSE':
+            loss_function = torch.nn.MSELoss()
+            
+
+        elif config.loss_type == 'manual_poisson': 
+            def log(t, eps = 1e-20):
+                return torch.log(t.clamp(min = eps))
+            def poisson_loss(pred, target):
+                return (pred - target * log(pred)).mean()
+
+            loss_function = poisson_loss
+            
+
+        elif config.loss_type == 'torch_poisson': 
+            loss_function=torch.nn.PoissonNLLLoss()
+            
+
+        elif config.loss_type == 'cross_entropy' :
+            loss_function = torch.nn.CrossEntropyLoss()
+            
 
 
         writer = SummaryWriter(config.logdir)
@@ -98,7 +106,6 @@ class Trainer:
         
         def run_epoch(it_total=0, ex_total=0):
 
-            
             ##########################################################################
             model.train
             data = self.train_dataset
@@ -111,8 +118,6 @@ class Trainer:
             last_time = time.monotonic()
 
             printed = False
-
-
             train_metric = eval_enformer.MetricDict({'train_PearsonR': eval_enformer.PearsonR(reduce_axis=(0,1),NaNdir=config.logdir)})
 
             if self.organism =='human':
@@ -173,8 +178,6 @@ class Trainer:
 
             for it , one_seq in pbar:
 
-
-                
                 x = one_seq[0]
                 x = convert45(x).long().clone().detach()
                 x = x.to(self.device)
@@ -337,17 +340,16 @@ class Trainer:
                 validation_it_total=0
                 for it , one_seq in validation_pbar:
 
-                    x = one_seq[0].long().clone().detach()
-
+                    
+                    x = one_seq[0]
+                    x = convert45(x).long().clone().detach()
                     x = x.to(self.device)
+
                     targets = one_seq[1].clone().detach()
                     targets = targets.to(self.device)
 
-                    b, d, m, n = targets.size()
-                    #print("b, d, m, n ",b, d, m, n )
-                    targets = targets.view(b,m,n)
-
-
+                    b, m, n = targets.size()
+                    
                     # forward the model
                     with torch.set_grad_enabled(False):
 

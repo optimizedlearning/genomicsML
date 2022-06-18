@@ -38,8 +38,9 @@ parser.add_argument('--script_name', default=None, help='name and time stamp of 
 parser.add_argument('--timestamp', default=None, help='time stamp of the submit script')
 parser.add_argument('--organism_tag',type=str, default='human',choices=['human', 'mouse'])
 parser.add_argument('--pretrain_tag',type=str, default='no_pretrain',choices=['no_pretrain', '6000', '7000', '3500'])
-#parser.add_argument('--human_mouse', type=str, default='human', choices=['human', 'mouse'])
 parser.add_argument('--model_type_tag',type=str, default='classic', help='model_type_tag')
+parser.add_argument('--notes', default=None,type=str, help='any special thing that this trial has')
+parser.add_argument('--loss_type', default=None,type=str, help='type of loss function',choices=['manual_poisson', 'torch_poisson', 'MSE','cross_entropy'])
 args = parser.parse_args()
 ################################################################
 
@@ -87,6 +88,7 @@ script_name=args.script_name
 organism_tag=args.organism_tag
 model_type_tag=args.model_type_tag
 pretrain_tag=args.pretrain_tag
+loss_type=args.loss_type
 
 if organism_tag=='mouse':
     exp_num = 1643
@@ -136,10 +138,12 @@ TrainerConfig = trainer.TrainerConfig
 tconf = TrainerConfig(epochs=epochs, batch_size=batch_size,
                     learning_rate= lr,logdir= logdir,lr_decay = lr_decay,
                     model_name= logdir+'/model',
-                    organism=organism_tag)
+                    organism=organism_tag,
+                    pretrain_tag=pretrain_tag,
+                    loss_type=loss_type)
 
 
-trainer = Trainer(model, train_dataset, validation_dataset, tconf,pretrain_tag=pretrain_tag)
+trainer = Trainer(model, train_dataset, validation_dataset, tconf)
 
 # Train
 trainer.train()
