@@ -1,6 +1,6 @@
 from tracemalloc import start
 import torch
-#import tensorflow
+import tensorflow as tf
 from tqdm import tqdm
 import torch.optim as optim
 from torch.utils.data.dataloader import DataLoader
@@ -71,6 +71,9 @@ class Trainer:
 
 
     def train(self):
+        
+        tf.config.set_visible_devices([], 'GPU')
+        
         model, config = self.model, self.config
 
         total_params = cparam(model)
@@ -78,7 +81,6 @@ class Trainer:
         print("")
         optimizer = optim.AdamW(model.parameters(), lr=config.learning_rate, betas=config.betas)
         
-
         if config.loss_type == 'MSE':
             loss_function = torch.nn.MSELoss()
             
@@ -165,13 +167,11 @@ class Trainer:
 
             def convert45(sequence):
                     """Convert a 4 base letter sequence to 4-row x-cols hot coded sequence"""
-                    # initialise empty
                     b,length= sequence.shape
-                    # converted_sequence = sequence
                     
                     for j in range(b):
                         for i in range(length):
-                            # print("sequence[b,i]",sequence[j,i])
+                            
                             if sequence[j,i] == 5:
                                 sequence[j,i] = 4
                     return sequence
@@ -211,7 +211,7 @@ class Trainer:
 
                     
                     logits = model(x)
-                    #logits = model.predict_on_batch(x)
+                    
                     #If we are given some desired targets also calculate the loss
                     loss = None
                     
@@ -389,8 +389,7 @@ class Trainer:
 
                 ##########################################################################
             validate()
-            self.validation_dataset.restart()
-            self.train_dataset.restart()
+            
 
             return it_total, ex_total
 
