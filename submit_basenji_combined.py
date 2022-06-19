@@ -150,7 +150,7 @@ elif args.model_tag == 'statespace':
     ss_config_args = {argname[len(ss_prefix):]: argval for argname, argval in vars(args).iteritems() if argname.find(ss_prefix) == 0}
     ss_config_args['output_size'] = exp_num
     model_config = ss_model.SSModelConfig(**ss_config_args)
-    model = ss_model.SSMOdel(model_config)
+    model = ss_model.SSModel(model_config)
 else:
     raise ValueError('unknown model tag!')
 
