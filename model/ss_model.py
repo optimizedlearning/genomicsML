@@ -16,11 +16,11 @@ class SSModelConfig:
     k_size = 4
     stride = 3
     n_embd = 1024
-    n_ss_model = 1024 # this and n_state may need some refactoring (possibly in tandem with SimpleState in fftconv.py eventually).
+    n_model = 1024    # this and n_state may need some refactoring (possibly in tandem with SimpleState in fftconv.py eventually).
                       # given that we initialize frequencies using random distribution rather than the deterministic hippo initialization,
                       # it's not so obvious that n_state > 1 (or 2 for bidirectional) is particularly useful.
-                      # This is basically just making a factorized linear map from to n_embd to a n_ss_model * n_state dimensional vector by factorizing
-                      # through n_ss_model dimensional vector first.
+                      # This is basically just making a factorized linear map from to n_embd to a n_model * n_state dimensional vector by factorizing
+                      # through n_model dimensional vector first.
     n_state = 256
     n_layer = 6
     activation = 'gelu'
@@ -30,16 +30,11 @@ class SSModelConfig:
 
     target_len = 896
 
-    output_size = None # should eventually be either 53313 for human of 1643 for mouse
+    output_size = None # should eventually be either 5313 for human of 1643 for mouse
 
     def __init__(self, **kwargs):
         for k,v in kwargs.items():
             setattr(self, k, v)
-parser.add_argument('--ss_nlayer', type=int, default=12, help='number of layers for statespace model')
-parser.add_argument('--ss_ksize', type=int, default=5, help='kernel size for initial convolution in statespace model')
-parser.add_argument('--ss_stride', type=int, default=3, help='kernel stride for initial convolution in statespace model')
-parser.add_argument('--ss_embd', type=int, default=512, help='embedding dimension for statespace model')
-parser.add_argument('--ss_nstate', type=int, default=128, help='number of states for statespace model')
 
 def activation(config):
     if config.activation == 'gelu':
@@ -71,17 +66,17 @@ class Block(nn.Module):
         self.config = config
 
         self.norm1 = nn.LayerNorm(config.n_embd)
-        self.fc1 = nn.Linear(config.n_embd, config.n_ss_model)
+        self.fc1 = nn.Linear(config.n_embd, config.n_model)
         self.activation = activation(config)
 
-        self.ss = fftconv.SimpleState(config.n_ss_model,
+        self.ss = fftconv.SimpleState(config.n_model,
                                       config.n_state,
                                       real_init=-np.abs(config.ss_real_init),
                                       transposed=False,
                                       do_output_state=False,
                                       direction=direction)
 
-        self.fc2 = nn.Linear(config.n_ss_model, config.n_embd)
+        self.fc2 = nn.Linear(config.n_model, config.n_embd)
 
     def forward(self, x):
         '''
