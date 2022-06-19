@@ -42,6 +42,7 @@ parser.add_argument('--model_type_tag',type=str, default='classic', help='model_
 parser.add_argument('--notes', default=None,type=str, help='any special thing that this trial has')
 parser.add_argument('--loss_type', default=None,type=str, help='type of loss function',choices=['manual_poisson', 'torch_poisson', 'MSE','cross_entropy'])
 parser.add_argument('--freeze_pretrained_layers', default='False',type=str, choices=['True', 'False'])
+parser.add_argument('--unfreeze_pretrained_layers', type=int, default=0)
 args = parser.parse_args()
 ################################################################
 
@@ -96,8 +97,7 @@ organism_tag=args.organism_tag
 model_type_tag=args.model_type_tag
 pretrain_tag=args.pretrain_tag
 loss_type=args.loss_type
-
-
+unfreeze_pretrained_layers=args.unfreeze_pretrained_layers
 freeze_pretrained_layers=args.freeze_pretrained_layers
 
 if organism_tag=='mouse':
@@ -144,9 +144,12 @@ if not pretrain_tag=="none":
     model.load_state_dict(model_dict)
     
     if args.freeze_pretrained_layers=='True':
+        freeze_pretrained_layers=True
         for name, param in model.named_parameters():
             if param.requires_grad and 'basenji_last_layer' not in name:
                 param.requires_grad = False
+    else:
+        freeze_pretrained_layers=False
     # for name, param in model.named_parameters():
     #     if param.requires_grad:print(name)
     
@@ -163,7 +166,9 @@ tconf = TrainerConfig(epochs=epochs, batch_size=batch_size,
                     model_name= logdir+'/model',
                     organism=organism_tag,
                     pretrain_tag=pretrain_tag,
-                    loss_type=loss_type)
+                    loss_type=loss_type,
+                    freeze_pretrained_layers=freeze_pretrained_layers,
+                    unfreeze_pretrained_layers=unfreeze_pretrained_layers)
 
 
 trainer = Trainer(model, train_dataset, validation_dataset, tconf)

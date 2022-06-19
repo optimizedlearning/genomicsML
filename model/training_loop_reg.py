@@ -27,6 +27,8 @@ class TrainerConfig:
     organism = 'human'
     pretrain_tag='None'
     loss_type='MSE'
+    unfreeze_pretrained_layers=0
+    freeze_pretrained_layers=False
 
     model_name = 'trained_model/test_model_1000line.model'
 
@@ -253,6 +255,13 @@ class Trainer:
                     writer.add_scalar('Iteration/second', 1.0/delta_time, it_total)
                     it_total = it_total+1
                     ex_total += b
+
+
+                    if config.freeze_pretrained_layers and it_total>config.unfreeze_pretrained_layers:
+                        for name, param in model.named_parameters():
+                            param.requires_grad = True
+                    for name, param in model.named_parameters():
+                        if param.requires_grad:print(name)
 
                     #Returns the loses
                     running_loss += (loss.item() - running_loss)/min(it+1.0, 1000.0)
