@@ -61,8 +61,10 @@ class CorrelationStats(tf.keras.metrics.Metric):
       # Explicit initialization check.
       self._initialize(y_true.shape)
     #y_true.shape.assert_is_compatible_with(y_pred.shape)
-    # print("y_true.shape", y_true.shape)
-    # print("y_pred.shape", y_pred.shape)
+    # print("y_true.shape", y_true.dtype)
+    # print("y_pred.shape", y_pred.dtype)
+    # print("y_true.shape", y_true)
+    # print("y_pred.shape", y_pred)
     assert y_true.shape == y_pred.shape
     y_true = tf.cast(y_true, 'float32')
     y_pred = tf.cast(y_pred, 'float32')
@@ -140,12 +142,15 @@ class PearsonR(CorrelationStats):
                   - pred_mean * self._true_sum
                   + self._count * true_mean * pred_mean)
 
-    true_var = self._true_squared_sum - self._count * tf.math.square(true_mean)
-    # print("self._true_squared_sum.shape",self._true_squared_sum.shape)
-    # print("self._count * tf.math.square(true_mean)",(self._count * tf.math.square(true_mean)).shape)
-    pred_var = self._pred_squared_sum - self._count * tf.math.square(pred_mean)
-    tp_var = tf.math.sqrt(true_var+0.0000000001) * tf.math.sqrt(pred_var+0.0000000001)
-    correlation = covariance / (tp_var+0.0000000001)
+    # true_var = self._true_squared_sum - self._count * tf.math.square(true_mean)
+    # pred_var = self._pred_squared_sum - self._count * tf.math.square(pred_mean)
+    true_var = self._true_squared_sum - self._count * (true_mean) * (true_mean)
+    pred_var = self._pred_squared_sum - self._count * (pred_mean) * (pred_mean)
+    #tp_var = tf.math.sqrt(true_var+0.0000000001) * tf.math.sqrt(pred_var+0.0000001)
+    tp_var = tf.math.sqrt(true_var+0.00001 * self._count) * tf.math.sqrt(pred_var+0.00001 * self._count)
+    # print("self._count", self._count)
+    # correlation = covariance / (tp_var+0.00001 * self._count)
+    correlation = covariance / (tp_var)
 
     is_neg_true_var= true_var<0
     is_neg_pred_var= pred_var<0
@@ -156,15 +161,15 @@ class PearsonR(CorrelationStats):
 
     def find_index(matrix):
       (A,)= matrix.shape
-      print("A",A)
+      # print("A",A)
       count_NaN=0
       NaN_index=-1
       for a in range(0,A):
         if matrix[a]==True:
           count_NaN+=1
           NaN_index=a
-          print("count_NaN ", count_NaN)
-          print("NaN_index ", NaN_index)
+          # print("count_NaN ", count_NaN)
+          # print("NaN_index ", NaN_index)
       return NaN_index
 
     if sum_nan==True:
@@ -174,6 +179,7 @@ class PearsonR(CorrelationStats):
       a= find_index(tf.math.is_nan(correlation))
       print("NaN index ",a)
       print("sum_nan_covariance", sum_nan_covariance)
+      print("covariance[a]", )
       print("sum_nan_tp_var", sum_nan_tp_var)
       print("tf.math.is_nan(correlation)[a]",tf.math.is_nan(correlation)[a])
       print("tf.math.is_nan(tp_var)[a]",tf.math.is_nan(tp_var)[a])

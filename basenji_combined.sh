@@ -45,10 +45,11 @@ pretrain_tag='6000' # this variable can be 'no_pretrain', '3500', '6000', '7000'
 model_type_tag='classic'
 script_name=$FOO
 wandb_project='compare'
-loss_type='MSE' # options: MSE, manual_poisson, torch_poisson, cross_entropy
-notes="this_one_uses_MSE_loss"
+loss_type='manual_poisson' # options: MSE, manual_poisson, torch_poisson, cross_entropy
 freeze_pretrained_layers='False' #'True'# haven't figured uot how to use boolean so string for now 
 unfreeze_pretrained_layers=0 # if this number more than 0 then unfreeze the pretrained layers after # iteration
+zero_last_layer='True' 
+notes="this_one_uses_MSE_loss"
 
 timestamp=$(date +%m-%d-%Y_%H-%M-%S)
 logging_path_root=./runs_basenji
@@ -115,6 +116,7 @@ python submit_basenji_combined.py \
 --notes $notes \
 --freeze_pretrained_layers $freeze_pretrained_layers \
 --unfreeze_pretrained_layers $unfreeze_pretrained_layers \
+--zero_last_layer $zero_last_layer \
 # --script_name $script_name \
 # --wandb_project $wandb_project \
 

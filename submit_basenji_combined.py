@@ -42,6 +42,7 @@ parser.add_argument('--model_type_tag',type=str, default='classic', help='model_
 parser.add_argument('--notes', default=None,type=str, help='any special thing that this trial has')
 parser.add_argument('--loss_type', default=None,type=str, help='type of loss function',choices=['manual_poisson', 'torch_poisson', 'MSE','cross_entropy'])
 parser.add_argument('--freeze_pretrained_layers', default='False',type=str, choices=['True', 'False'])
+parser.add_argument('--zero_last_layer', default='True',type=str, choices=['True', 'False'])
 parser.add_argument('--unfreeze_pretrained_layers', type=int, default=0)
 args = parser.parse_args()
 ################################################################
@@ -153,6 +154,14 @@ if not pretrain_tag=="none":
     # for name, param in model.named_parameters():
     #     if param.requires_grad:print(name)
     
+if args.zero_last_layer=='True':
+    zero_last_layer=True
+    for name, param in model.named_parameters():
+        if 'basenji_last_layer' in name:
+            # param.requires_grad = False
+            torch.nn.init.zeros_(param)
+        # if 'basenji_last_layer' in name:
+            # print(name, param)
 
 
 # Trainer part
