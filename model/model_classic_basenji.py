@@ -35,6 +35,7 @@ class BERTConfig:
     seq_len=100000
     n_encod = 5
     exp_num = 1643
+    target_len = 896
      
 
 
@@ -162,6 +163,22 @@ class Block(nn.Module):
         #print("after each attention mlp")
         return x
 
+def extract_center(x, target_len):
+    '''
+    extracts the middle seq_len of a sequence.
+    '''
+
+    B, L, H = x.size()
+
+    excess_size = target_len - L
+    start = max(0, excess_size // 2)
+    end = start + target_len
+
+    answer = x[:, start:end, :]
+
+    assert answer.size()[1] == target_len, f"error in extract center, target_len: {target_len}, input shape: {x.size()}, but returned shape {answer.size()}"
+
+    return answer
 
 class BERT(nn.Module):
 
@@ -199,7 +216,8 @@ class BERT(nn.Module):
     def forward(self, idx):
         features = self.get_features(idx)
 
-        x = features[:,52:948,:]
+        x = extract_center(x, self.config.target_len)
+        # x = features[:,52:948,:]
         
         x = self.basenji_last_layer(x)
         

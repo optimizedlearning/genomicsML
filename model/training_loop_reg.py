@@ -27,6 +27,8 @@ class TrainerConfig:
     organism = 'human'
     pretrain_tag='None'
     loss_type='MSE'
+    max_train_examples = 0
+    validate = True
 
     model_name = 'trained_model/test_model_1000line.model'
 
@@ -106,16 +108,21 @@ class Trainer:
         writer = SummaryWriter(config.logdir)
         wandb.init()
         
-        def run_epoch(it_total=0, ex_total=0):
+        def run_epoch(it_total=0, ex_total=0, max_examples=0):
 
             ##########################################################################
+            ex_initial = ex_total
             model.train
             data = self.train_dataset
 
             loader = DataLoader(data, batch_size=config.batch_size, num_workers=config.num_workers)
 
             #Assuming progress bar is always TRUE
-            pbar = tqdm(enumerate(loader), total=len(loader))
+            if max_examples > 0:
+                length = max(len(loader), max_examples)
+            else:
+                length = len(loader)
+            pbar = tqdm(enumerate(loader), total=length)
             running_loss = 0.0
             last_time = time.monotonic()
 
@@ -167,6 +174,8 @@ class Trainer:
 
             def convert45(sequence):
                     """Convert a 4 base letter sequence to 4-row x-cols hot coded sequence"""
+                    sequence[sequence == 5] = 4
+                    return sequence
                     b,length= sequence.shape
                     
                     for j in range(b):
@@ -177,12 +186,13 @@ class Trainer:
                     return sequence
 
             for it , one_seq in pbar:
+                
 
                 x = one_seq[0]
-                x = convert45(x).long().clone().detach()
+                x = convert45(x)#.long().clone().detach()
                 x = x.to(self.device)
 
-                targets = one_seq[1].clone().detach()
+                targets = one_seq[1]#.clone().detach()
                 targets = targets.to(self.device)
 
                 b,m, n = targets.size()
@@ -258,6 +268,8 @@ class Trainer:
                     running_loss += (loss.item() - running_loss)/min(it+1.0, 1000.0)
                     #pbar.set_description(f"epoch {epoch+1} iter {it}: train loss {loss.item():.5f}. , running loss {running_loss:0.5f}, Iteration/second {1.0/delta_time}")
                     pbar.set_description(f"epoch {epoch+1} iter {it}")
+                    if ex_total - ex_initial > max_examples:
+                        break
 
                     
                 targets= targets.detach().cpu()
@@ -388,7 +400,8 @@ class Trainer:
                 log_metrics(validation_metrics, prefix='validation')
 
                 ##########################################################################
-            validate()
+            if config.validate:
+                validate()
             
 
             return it_total, ex_total
@@ -397,7 +410,7 @@ class Trainer:
         ex_total = 0
         for epoch in range(config.epochs):
 
-            it_total, ex_total = run_epoch(it_total, ex_total)
+            it_total, ex_total = run_epoch(it_total, ex_total, config.max_train_examples)
 
 
         # Eventually, final model

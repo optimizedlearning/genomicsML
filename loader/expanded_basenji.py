@@ -94,7 +94,7 @@ def lookup_array(index, sequence_array, **debug_kwargs):
     shard_length = index['shard_length']
     genome = index['genome']
     shard = sequence_string[:shard_length]
-    assert shard in index, f"couldn't find a entry for {sequence_string[0:1000]}!\ndebugging infor: {debyg_kwargs}"
+    assert shard in index, f"couldn't find a entry for {sequence_string[0:1000]}!\ndebugging info: {debug_kwargs}"
     candidates = index[shard]
     if len(candidates) == 1:
         return candidates[0]
@@ -131,15 +131,8 @@ def expand_sequence(bed_row, genome, expanded_length):
     '''
     chrname, small_start, small_end, *_ = bed_row
 
-    # the basenji bed files seem to be 1-based indexing rather than 0-based for some reason...
-    #start += 1
-    #end += 1
-
     chromosome = genome[chrname]
     chrom_length = len(chromosome)
-    #chrom_length = genome.get_reference_length(chrname)
-
-    #expanded_length = end-start
 
     excess_length = expanded_length - (small_end - small_start)
 
@@ -187,7 +180,6 @@ def get_genome(organism):
 
     genome = Fasta(genome_path, sequence_always_upper=True)
 
-    #genome = pysam.Fastafile(genome_path)#Fasta(genome_path)
     return genome
 
 
@@ -360,6 +352,7 @@ def examples_in_shards(shards):
         entry_size = fp.tell()
         fp.seek(0, 2)
         file_size = fp.tell()
+        fp.close()
 
         return int(math.ceil(file_size / (1+entry_size)))
 

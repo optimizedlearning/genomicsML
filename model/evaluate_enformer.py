@@ -104,6 +104,7 @@ class CorrelationStats(tf.keras.metrics.Metric):
     if tf.math.reduce_any(tf.math.is_nan(self._count))==True:
       print("self._count.shape",self._count.shape)
       print("is nan this", tf.math.reduce_any(tf.math.is_nan(self._count)))
+    self.last_y_pred = y_pred
     
   def result(self):
     raise NotImplementedError('Must be implemented in subclasses.')
@@ -144,8 +145,8 @@ class PearsonR(CorrelationStats):
     # print("self._true_squared_sum.shape",self._true_squared_sum.shape)
     # print("self._count * tf.math.square(true_mean)",(self._count * tf.math.square(true_mean)).shape)
     pred_var = self._pred_squared_sum - self._count * tf.math.square(pred_mean)
-    tp_var = tf.math.sqrt(true_var+0.0000000001) * tf.math.sqrt(pred_var+0.0000000001)
-    correlation = covariance / (tp_var+0.0000000001)
+    tp_var = tf.math.sqrt(true_var+0.00001 * self._count) * tf.math.sqrt(pred_var+0.00001 * self._count)
+    correlation = covariance / (tp_var+0.00001 * self._count)
 
     is_neg_true_var= true_var<0
     is_neg_pred_var= pred_var<0
@@ -163,8 +164,8 @@ class PearsonR(CorrelationStats):
         if matrix[a]==True:
           count_NaN+=1
           NaN_index=a
-          print("count_NaN ", count_NaN)
-          print("NaN_index ", NaN_index)
+          # print("count_NaN ", count_NaN)
+          # print("NaN_index ", NaN_index)
       return NaN_index
 
     if sum_nan==True:
@@ -173,6 +174,7 @@ class PearsonR(CorrelationStats):
       # print("")
       a= find_index(tf.math.is_nan(correlation))
       print("NaN index ",a)
+      print(self.last_y_pred[:,:,a])
       print("sum_nan_covariance", sum_nan_covariance)
       print("sum_nan_tp_var", sum_nan_tp_var)
       print("tf.math.is_nan(correlation)[a]",tf.math.is_nan(correlation)[a])
@@ -180,6 +182,8 @@ class PearsonR(CorrelationStats):
       print("tf.math.is_nan(covariance)[a]",tf.math.is_nan(covariance)[a])
       print("is_neg_true_var[a]",is_neg_true_var[a])
       print("is_neg_pred_var[a]",is_neg_pred_var[a])
+      print("true_var[a]",true_var[a])
+      print("pred_var[a]",pred_var[a])
       print("self._true_squared_sum[a]",self._true_squared_sum[a])
       print("self._pred_squared_sum[a]",self._pred_squared_sum[a])
       print("self._count * tf.math.square(true_mean)[a]",(self._count * tf.math.square(true_mean))[a])

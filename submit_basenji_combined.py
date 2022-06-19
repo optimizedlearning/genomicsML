@@ -28,12 +28,12 @@ parser.add_argument('--n_embd', type=int, default=768)
 parser.add_argument('--numlines', type=int, default=992, help='number of lines of training data to process')
 parser.add_argument('--validation_numlines', type=int, default=992, help='number of lines of validation data to process')
 parser.add_argument('--lr_decay', type=int, default=0)
-parser.add_argument('--embd_pdrop', type=float, default=0.1)
-parser.add_argument('--resid_pdrop', type=float, default=0.1)
-parser.add_argument('--attn_pdrop', type=float, default=0.1)
+parser.add_argument('--embd_pdrop', type=float, default=0.0)
+parser.add_argument('--resid_pdrop', type=float, default=0.0)
+parser.add_argument('--attn_pdrop', type=float, default=0.0)
 parser.add_argument('--seq_len', type=int, default=100000, help='number of base pairs in one training sequences.')
 parser.add_argument('--logdir', default='./runs/', help='Tensorboard logdir')
-parser.add_argument('--loaddir', default='./runs/', help='Pretrained model loaddir')
+parser.add_argument('--loaddir', default='/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/runs/embd_lr3e-4/lrdecay1/bs16/n_att_layer1/head20/n_embd6000/seq_len100000/em_dr0/res_dr0/att_dr/epoch20/nlines100000/04-15-2022_02-37-06/model', help='Pretrained model loaddir')
 parser.add_argument('--wandb_project', default=None, help='set wandb project default loads from wand login setting in environment variable')
 parser.add_argument('--script_name', default=None, help='name and time stamp of the submit script')
 parser.add_argument('--timestamp', default=None, help='time stamp of the submit script')
@@ -41,18 +41,25 @@ parser.add_argument('--organism_tag',type=str, default='human',choices=['human',
 parser.add_argument('--pretrain_tag',type=str, default='no_pretrain',choices=['no_pretrain', '6000', '7000', '3500'])
 parser.add_argument('--model_type_tag',type=str, default='classic', help='model_type_tag')
 
+parser.add_argument('--model_architecture', type=str, default='bert', help='which kind of model to run (i.e. bert vs statespace)')
+
+parser.add_argument('--max_train_examples', type=int, default=0, help='maximum number of examples to run in one epoch. 0=use entire training set')
+parser.add_argument('--validate', dest='validate', default=True, action='store_true')
+parser.add_argument('--no-validate', dest='validate', action='store_false')
+parser.set_defaults(feature=True)
 # State space parameters
-parser.add_argument('--ss_n_encod', type-int, default=6, help='number of items in the encoding vocab')
+parser.add_argument('--ss_n_encode', type=int, default=6, help='number of items in the encoding vocab')
 parser.add_argument('--ss_n_layer', type=int, default=12, help='number of layers for statespace model')
 parser.add_argument('--ss_k_size', type=int, default=5, help='kernel size for initial convolution in statespace model')
 parser.add_argument('--ss_stride', type=int, default=3, help='kernel stride for initial convolution in statespace model')
-parser.add_argument('--ss_n_embd', type=int, default=512, help='embedding dimension for statespace model')
+parser.add_argument('--ss_n_embed', type=int, default=512, help='embedding dimension for statespace model')
 parser.add_argument('--ss_n_state', type=int, default=1, help='number of states for statespace model (basically a matrix factorization dimension... consider deprecating)')
 parser.add_argument('--ss_n_model', type=int, default=128, help='number of dimensions for statespace model')
 parser.add_argument('--ss_pos_embed_length', type=int, default=65536, help='length of period position embeddings.')
 parser.add_argument('--ss_real_init', type=float, default=0.01, help='initial value of model decay factor')
 parser.add_argument('--ss_activation', type=str, default='gelu', help='activation function')
-
+parser.add_argument('--ss_n_conv', type=int, default=1, help='number of initial conv layers (high reduces sequence length)')
+parser.add_argument('--ss_head_init', type=str, default='kaimeng', help='how to initialize head linear layer', choices=['kaimeng', 'zero'])
 
 parser.add_argument('--notes', default=None,type=str, help='any special thing that this trial has')
 parser.add_argument('--loss_type', default=None,type=str, help='type of loss function',choices=['manual_poisson', 'torch_poisson', 'MSE','cross_entropy'])
@@ -61,9 +68,6 @@ args = parser.parse_args()
 ################################################################
 
 
-wandb.init(project=args.wandb_project)
-# send all the arguments as wandb config so they are easily accessible from the web ui.
-wandb.config.update(args)
 
 print("Pretraining Bert with the following arguments:")
 for arg in vars(args):
@@ -115,7 +119,7 @@ if organism_tag=='human':
 train_dataset = BasenjiDataset('human', 'train')  # -> returns a IterableDataset object
 validation_dataset = BasenjiDataset('human', 'valid') 
 
-if args.model_tag == 'bert':
+if args.model_architecture == 'bert':
     # Model part
     # Extract class
     BERT = model.BERT
@@ -127,7 +131,7 @@ if args.model_tag == 'bert':
     n_output_val = 1
     mconf = BERTConfig(n_input_val,n_output_val,seq_len=seq_len,n_attention_layer=n_attention_layer,n_head=n_head,n_embd=n_embd, attn_pdrop=attn_pdrop,resid_pdrop=resid_pdrop, embd_pdrop=embd_pdrop,exp_num=exp_num)
     model = BERT(mconf)
-    if not pretrain_tag=="none":
+    if not pretrain_tag=="no_pretrain":
         model =torch.nn.DataParallel(model)
 
         load_path = loaddir 
@@ -144,15 +148,15 @@ if args.model_tag == 'bert':
 
         # load the updated initial to model
         model.load_state_dict(model_dict)
-elif args.model_tag == 'statespace':
+elif args.model_architecture == 'statespace':
     # get args that start with 'ss_'. Strip the 'ss_' from the front of the name.
     ss_prefix = 'ss_'
-    ss_config_args = {argname[len(ss_prefix):]: argval for argname, argval in vars(args).iteritems() if argname.find(ss_prefix) == 0}
+    ss_config_args = {argname[len(ss_prefix):]: argval for argname, argval in vars(args).items() if argname.find(ss_prefix) == 0}
     ss_config_args['output_size'] = exp_num
     model_config = ss_model.SSModelConfig(**ss_config_args)
     model = ss_model.SSModel(model_config)
 else:
-    raise ValueError('unknown model tag!')
+    raise ValueError('unknown model architecture!')
 
 
 # Trainer part
@@ -166,12 +170,19 @@ tconf = TrainerConfig(epochs=epochs, batch_size=batch_size,
                     model_name= logdir+'/model',
                     organism=organism_tag,
                     pretrain_tag=pretrain_tag,
-                    loss_type=loss_type)
+                    loss_type=loss_type,
+                    max_train_examples=args.max_train_examples,
+                    validate=args.validate)
 
 
 trainer = Trainer(model, train_dataset, validation_dataset, tconf)
 
 # Train
+
+wandb.init(project=args.wandb_project)
+# send all the arguments as wandb config so they are easily accessible from the web ui.
+wandb.config.update(args)
+
 trainer.train()
 
 
