@@ -29,24 +29,25 @@ source env/bin/activate
 
 # Share variables
 lr=3e-4
-batch_size=4
+batch_size=5
 numlines=29295
 #numlines=8
 validation_numlines=2213
 #validation_numlines=4
 seq_len=100000
-epochs=40
+epochs=10
 lr_decay=1
 embd_pdrop=0
 resid_pdrop=0
 attn_pdrop=0
 organism_tag='human'
-pretrain_tag='6000' # this variable can be 'no_pretrain','3500', '6000', '7000'
+pretrain_tag='6000' # this variable can be 'no_pretrain', '3500', '6000', '7000'
 model_type_tag='classic'
 script_name=$FOO
 wandb_project='compare'
-loss_type='torch_poisson' # options: MSE, manual_poisson, torch_poisson, cross_entropy
+loss_type='MSE' # options: MSE, manual_poisson, torch_poisson, cross_entropy
 notes="this_one_uses_MSE_loss"
+freeze_pretrained_layers='False' #'True'# haven't figured uot how to use boolean so string for now 
 
 
 timestamp=$(date +%m-%d-%Y_%H-%M-%S)
@@ -112,7 +113,10 @@ python submit_basenji_combined.py \
 --pretrain_tag $pretrain_tag \
 --loss_type $loss_type \
 --notes $notes \
+--freeze_pretrained_layers $freeze_pretrained_layers \
 # --script_name $script_name \
 # --wandb_project $wandb_project \
+
+
 
 

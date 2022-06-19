@@ -41,6 +41,7 @@ parser.add_argument('--pretrain_tag',type=str, default='no_pretrain',choices=['n
 parser.add_argument('--model_type_tag',type=str, default='classic', help='model_type_tag')
 parser.add_argument('--notes', default=None,type=str, help='any special thing that this trial has')
 parser.add_argument('--loss_type', default=None,type=str, help='type of loss function',choices=['manual_poisson', 'torch_poisson', 'MSE','cross_entropy'])
+parser.add_argument('--freeze_pretrained_layers', default='False',type=str, choices=['True', 'False'])
 args = parser.parse_args()
 ################################################################
 
@@ -54,6 +55,14 @@ for arg in vars(args):
     print(arg, getattr(args, arg))
 
 
+if args.freeze_pretrained_layers == 'True':
+    print("true ")
+    freeze_pretrained_layer=True
+elif args.freeze_pretrained_layers == 'False':
+    print("false ")
+    freeze_pretrained_layer=False
+
+
 # GPU setting: Define the device
 device = 'cpu'# if no GPU then it is cpu
 if torch.cuda.is_available():
@@ -61,8 +70,6 @@ if torch.cuda.is_available():
     device = torch.cuda.current_device() # if there is GPU then use GPU
 
 # Settings
-
-#pickle_path = 'basenji_human_test2.pickle'
 
 lr = args.learning_rate
 lr_decay= False
@@ -90,6 +97,9 @@ model_type_tag=args.model_type_tag
 pretrain_tag=args.pretrain_tag
 loss_type=args.loss_type
 
+
+freeze_pretrained_layers=args.freeze_pretrained_layers
+
 if organism_tag=='mouse':
     exp_num = 1643
     
@@ -108,7 +118,7 @@ BERTConfig = model.BERTConfig
 # Creat instantiation
 n_input_val = 1
 n_output_val = 1
-mconf = BERTConfig(n_input_val,n_output_val,seq_len=seq_len,n_attention_layer=n_attention_layer,n_head=n_head,n_embd=n_embd, attn_pdrop=attn_pdrop,resid_pdrop=resid_pdrop, embd_pdrop=embd_pdrop,exp_num=exp_num)
+mconf = BERTConfig(n_input_val,n_output_val,seq_len=seq_len,n_attention_layer=n_attention_layer,n_head=n_head,n_embd=n_embd, attn_pdrop=attn_pdrop,resid_pdrop=resid_pdrop, embd_pdrop=embd_pdrop,exp_num=exp_num, freeze_pretrained_layer=freeze_pretrained_layer)
 model = BERT(mconf)
 if not pretrain_tag=="none":
     model =torch.nn.DataParallel(model)
@@ -118,7 +128,12 @@ if not pretrain_tag=="none":
     
     # initial model state
     model_dict = model.state_dict()
-    #print(model.state_dict())
+    # print(model.state_dict())
+    
+    # To print the layer names 
+    # for name, param in model.named_parameters():
+    #     if param.requires_grad:print(name)
+    # print("after")
     unselected_layers = ['module.expand_layer.weight', 'module.expand_layer.bias','module.ablock.ln1.weight', 'module.ablock.ln1.bias', 'module.ablock.ln2.weight', 'module.ablock.ln2.bias', 'module.ablock.attn.key.weight', 'module.ablock.attn.key.bias', 'module.ablock.attn.query.weight', 'module.ablock.attn.query.bias', 'module.ablock.attn.value.weight', 'module.ablock.attn.value.bias', 'module.ablock.attn.proj.weight', 'module.ablock.attn.proj.bias']
 
     # update initial with loaded model dict
@@ -127,6 +142,14 @@ if not pretrain_tag=="none":
 
     # load the updated initial to model
     model.load_state_dict(model_dict)
+    
+    if args.freeze_pretrained_layers=='True':
+        for name, param in model.named_parameters():
+            if param.requires_grad and 'basenji_last_layer' not in name:
+                param.requires_grad = False
+    # for name, param in model.named_parameters():
+    #     if param.requires_grad:print(name)
+    
 
 
 # Trainer part
