@@ -1,6 +1,6 @@
 from tracemalloc import start
 import torch
-#import tensorflow
+import tensorflow as tf
 from tqdm import tqdm
 import torch.optim as optim
 from torch.utils.data.dataloader import DataLoader
@@ -12,6 +12,7 @@ from model.helpers import cparam
 #from model.evaluate_enformer import evaluate_model
 import model.evaluate_enformer as eval_enformer
 import wandb
+import math
 
 
 class TrainerConfig:
@@ -24,13 +25,14 @@ class TrainerConfig:
     weight_decay = 0.1 # only applied on matmul weights
     logdir = './runs/'
     organism = 'human'
-
+    pretrain_tag='None'
+    loss_type='MSE'
 
     model_name = 'trained_model/test_model_1000line.model'
 
 #For DATALOADER
     batch_size = 16
-    num_workers = 0 # for DataLoader
+    num_workers = 3 # for DataLoader
     lr_decay = False
     warmup_tokens = 375e6 # these two numbers come from the GPT-3 paper, but may not be good defaults elsewhere
     final_tokens = 260e9 # (at what point we reach 10% of original LR)
@@ -48,48 +50,64 @@ class Trainer:
         self.config = config
         self.train_dataset = train_dataset
         self.validation_dataset = validation_dataset
-        self.reg_or_classify = 'reg'
+        # self.reg_or_classify = 'reg'
         self.tokens = 0
         self.organism = config.organism
+        self.pretrain_tag = config.pretrain_tag
 
 
         self.device = 'cpu'# if no GPU then it is cpu
         if torch.cuda.is_available():
-            #torch.cuda.empty_cache()
-            # print("torch._C._cuda_getDevice()",torch._C._cuda_getDevice())
-            # print("torch.cuda.current_device()", torch.cuda.current_device() )
+            
             print("Let's use", torch.cuda.device_count(), "GPUs!")
-            #with torch.cuda.device(0):
+            
             self.device = torch.cuda.current_device() # if there is GPU then use GPU  #torch.device("cuda")#
 
             print("in training loop self.device", self.device)
-            # self.model = torch.nn.DataParallel(self.model)#.to(self.device)
+            if self.pretrain_tag=="none":
+                self.model = torch.nn.DataParallel(self.model)#.to(self.device)
             self.model.to(self.device)
-            #self.model.to(1)
-
-
-
+            
 
 
     def train(self):
+        
+        tf.config.set_visible_devices([], 'GPU')
+        
         model, config = self.model, self.config
 
         total_params = cparam(model)
         print("Total_Params:", total_params)
         print("")
         optimizer = optim.AdamW(model.parameters(), lr=config.learning_rate, betas=config.betas)
+        
+        if config.loss_type == 'MSE':
+            loss_function = torch.nn.MSELoss()
+            
 
-        if self.reg_or_classify=='classify':
-            loss_function= torch.nn.CrossEntropyLoss()
-        else :
-            loss_function= torch.nn.PoissonNLLLoss()#torch.nn.MSELoss()
+        elif config.loss_type == 'manual_poisson': 
+            def log(t, eps = 1e-20):
+                return torch.log(t.clamp(min = eps))
+            def poisson_loss(pred, target):
+                return (pred - target * log(pred)).mean()
+
+            loss_function = poisson_loss
+            
+
+        elif config.loss_type == 'torch_poisson': 
+            loss_function=torch.nn.PoissonNLLLoss()
+            
+
+        elif config.loss_type == 'cross_entropy' :
+            loss_function = torch.nn.CrossEntropyLoss()
+            
+
 
         writer = SummaryWriter(config.logdir)
         wandb.init()
         
         def run_epoch(it_total=0, ex_total=0):
 
-            
             ##########################################################################
             model.train
             data = self.train_dataset
@@ -102,8 +120,6 @@ class Trainer:
             last_time = time.monotonic()
 
             printed = False
-
-
             train_metric = eval_enformer.MetricDict({'train_PearsonR': eval_enformer.PearsonR(reduce_axis=(0,1),NaNdir=config.logdir)})
 
             if self.organism =='human':
@@ -149,18 +165,28 @@ class Trainer:
                             step = it_total)
                         writer.add_scalar(k, result, it_total)
 
+            def convert45(sequence):
+                    """Convert a 4 base letter sequence to 4-row x-cols hot coded sequence"""
+                    b,length= sequence.shape
+                    
+                    for j in range(b):
+                        for i in range(length):
+                            
+                            if sequence[j,i] == 5:
+                                sequence[j,i] = 4
+                    return sequence
 
             for it , one_seq in pbar:
 
-                x = one_seq[0].long().clone().detach()
-                # x = torch.tensor(x,dtype=torch.long)
+                x = one_seq[0]
+                x = convert45(x).long().clone().detach()
                 x = x.to(self.device)
 
                 targets = one_seq[1].clone().detach()
                 targets = targets.to(self.device)
 
-                b, d, m, n = targets.size()
-                targets = targets.view(b,m,n)
+                b,m, n = targets.size()
+                #targets = targets.view(b,m,n)
 
                 # forward the model
                 with torch.set_grad_enabled(True):
@@ -185,13 +211,14 @@ class Trainer:
 
                     
                     logits = model(x)
-                    #logits = model.predict_on_batch(x)
+                    
                     #If we are given some desired targets also calculate the loss
                     loss = None
                     
 
                     if targets is not None:
                         loss = loss_function(logits,targets)
+                        # print("loss",loss)
                     
                     #Backprop and update the parameters
                     #Zero all of the gradients for the variables it will update
@@ -313,17 +340,16 @@ class Trainer:
                 validation_it_total=0
                 for it , one_seq in validation_pbar:
 
-                    x = one_seq[0].long().clone().detach()
-
+                    
+                    x = one_seq[0]
+                    x = convert45(x).long().clone().detach()
                     x = x.to(self.device)
+
                     targets = one_seq[1].clone().detach()
                     targets = targets.to(self.device)
 
-                    b, d, m, n = targets.size()
-                    #print("b, d, m, n ",b, d, m, n )
-                    targets = targets.view(b,m,n)
-
-
+                    b, m, n = targets.size()
+                    
                     # forward the model
                     with torch.set_grad_enabled(False):
 
@@ -363,8 +389,7 @@ class Trainer:
 
                 ##########################################################################
             validate()
-            self.validation_dataset.restart()
-            self.train_dataset.restart()
+            
 
             return it_total, ex_total
 

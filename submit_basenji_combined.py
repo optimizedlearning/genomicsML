@@ -11,6 +11,7 @@ import model.training_loop_reg as trainer
 import loader.pickledataset as dataset
 import wandb
 
+from loader.expanded_basenji import BasenjiDataset
 ################################################################
 import argparse
 
@@ -38,8 +39,9 @@ parser.add_argument('--script_name', default=None, help='name and time stamp of 
 parser.add_argument('--timestamp', default=None, help='time stamp of the submit script')
 parser.add_argument('--organism_tag',type=str, default='human',choices=['human', 'mouse'])
 parser.add_argument('--pretrain_tag',type=str, default='no_pretrain',choices=['no_pretrain', '6000', '7000', '3500'])
-#parser.add_argument('--human_mouse', type=str, default='human', choices=['human', 'mouse'])
 parser.add_argument('--model_type_tag',type=str, default='classic', help='model_type_tag')
+
+# State space parameters
 parser.add_argument('--ss_n_encod', type-int, default=6, help='number of items in the encoding vocab')
 parser.add_argument('--ss_n_layer', type=int, default=12, help='number of layers for statespace model')
 parser.add_argument('--ss_k_size', type=int, default=5, help='kernel size for initial convolution in statespace model')
@@ -48,8 +50,12 @@ parser.add_argument('--ss_n_embd', type=int, default=512, help='embedding dimens
 parser.add_argument('--ss_n_state', type=int, default=1, help='number of states for statespace model (basically a matrix factorization dimension... consider deprecating)')
 parser.add_argument('--ss_n_model', type=int, default=128, help='number of dimensions for statespace model')
 parser.add_argument('--ss_pos_embed_length', type=int, default=65536, help='length of period position embeddings.')
-parser.add_argument('--ss_real)init', type=float, default=0.01, help='initial value of model decay factor')
+parser.add_argument('--ss_real_init', type=float, default=0.01, help='initial value of model decay factor')
 parser.add_argument('--ss_activation', type=str, default='gelu', help='activation function')
+
+
+parser.add_argument('--notes', default=None,type=str, help='any special thing that this trial has')
+parser.add_argument('--loss_type', default=None,type=str, help='type of loss function',choices=['manual_poisson', 'torch_poisson', 'MSE','cross_entropy'])
 
 args = parser.parse_args()
 ################################################################
@@ -98,20 +104,16 @@ script_name=args.script_name
 organism_tag=args.organism_tag
 model_type_tag=args.model_type_tag
 pretrain_tag=args.pretrain_tag
-
-
+loss_type=args.loss_type
 
 if organism_tag=='mouse':
-    pickle_path= 'basenji_mouse_test.pickle'
     exp_num = 1643
-elif organism_tag=='human':
-    pickle_path= 'basenji_human_test2.pickle'
+    
+if organism_tag=='human':
     exp_num = 5313
-else:
-    raise ValueError(f'unknown organism {organism_tag} (argparse should prevent this error from happening)')
-#train_dataset = dataset.SeqDataset(numlines=numlines,type ='mouse')
-train_dataset = dataset.SeqDataset(pickle_path,numlines=numlines,skip_numlines=validation_numlines)
-validation_dataset = dataset.SeqDataset(pickle_path,numlines=validation_numlines,skip_numlines=0)
+
+train_dataset = BasenjiDataset('human', 'train')  # -> returns a IterableDataset object
+validation_dataset = BasenjiDataset('human', 'valid') 
 
 if args.model_tag == 'bert':
     # Model part
@@ -128,7 +130,7 @@ if args.model_tag == 'bert':
     if not pretrain_tag=="none":
         model =torch.nn.DataParallel(model)
 
-        load_path = loaddir #'./runs_performer/classic_transformer_4embd_lr3e-4/lrdecay1/bs8/n_att_layer5/head4/n_embd3500/seq_len100000/epoch20/nlines100000/04-23-2022_13-33-43/model'
+        load_path = loaddir 
         loaded_model_dict = torch.load(load_path, map_location=torch.device('cpu')).state_dict()
         
         # initial model state
@@ -149,6 +151,8 @@ elif args.model_tag == 'statespace':
     ss_config_args['output_size'] = exp_num
     model_config = ss_model.SSModelConfig(**ss_config_args)
     model = ss_model.SSMOdel(model_config)
+else:
+    raise ValueError('unknown model tag!')
 
 
 # Trainer part
@@ -160,16 +164,15 @@ TrainerConfig = trainer.TrainerConfig
 tconf = TrainerConfig(epochs=epochs, batch_size=batch_size,
                     learning_rate= lr,logdir= logdir,lr_decay = lr_decay,
                     model_name= logdir+'/model',
-                    organism=organism_tag)
+                    organism=organism_tag,
+                    pretrain_tag=pretrain_tag,
+                    loss_type=loss_type)
 
 
-trainer = Trainer(model, train_dataset, validation_dataset, tconf,pretrain_tag=pretrain_tag)
+trainer = Trainer(model, train_dataset, validation_dataset, tconf)
 
 # Train
 trainer.train()
-
-
-
 
 
 
