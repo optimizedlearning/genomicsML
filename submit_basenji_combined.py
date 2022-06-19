@@ -6,6 +6,7 @@ from torch.nn import functional as F
 import sys
 
 import model.model_classic_basenji as model
+import model.ss_model as ss_model
 import model.training_loop_reg as trainer
 import loader.pickledataset as dataset
 import wandb
@@ -39,6 +40,17 @@ parser.add_argument('--organism_tag',type=str, default='human',choices=['human',
 parser.add_argument('--pretrain_tag',type=str, default='no_pretrain',choices=['no_pretrain', '6000', '7000', '3500'])
 #parser.add_argument('--human_mouse', type=str, default='human', choices=['human', 'mouse'])
 parser.add_argument('--model_type_tag',type=str, default='classic', help='model_type_tag')
+parser.add_argument('--ss_n_encod', type-int, default=6, help='number of items in the encoding vocab')
+parser.add_argument('--ss_n_layer', type=int, default=12, help='number of layers for statespace model')
+parser.add_argument('--ss_k_size', type=int, default=5, help='kernel size for initial convolution in statespace model')
+parser.add_argument('--ss_stride', type=int, default=3, help='kernel stride for initial convolution in statespace model')
+parser.add_argument('--ss_n_embd', type=int, default=512, help='embedding dimension for statespace model')
+parser.add_argument('--ss_n_state', type=int, default=1, help='number of states for statespace model (basically a matrix factorization dimension... consider deprecating)')
+parser.add_argument('--ss_n_model', type=int, default=128, help='number of dimensions for statespace model')
+parser.add_argument('--ss_pos_embed_length', type=int, default=65536, help='length of period position embeddings.')
+parser.add_argument('--ss_real)init', type=float, default=0.01, help='initial value of model decay factor')
+parser.add_argument('--ss_activation', type=str, default='gelu', help='activation function')
+
 args = parser.parse_args()
 ################################################################
 
@@ -101,34 +113,42 @@ else:
 train_dataset = dataset.SeqDataset(pickle_path,numlines=numlines,skip_numlines=validation_numlines)
 validation_dataset = dataset.SeqDataset(pickle_path,numlines=validation_numlines,skip_numlines=0)
 
-# Model part
-# Extract class
-BERT = model.BERT
-BERTConfig = model.BERTConfig
+if args.model_tag == 'bert':
+    # Model part
+    # Extract class
+    BERT = model.BERT
+    BERTConfig = model.BERTConfig
 
 
-# Creat instantiation
-n_input_val = 1
-n_output_val = 1
-mconf = BERTConfig(n_input_val,n_output_val,seq_len=seq_len,n_attention_layer=n_attention_layer,n_head=n_head,n_embd=n_embd, attn_pdrop=attn_pdrop,resid_pdrop=resid_pdrop, embd_pdrop=embd_pdrop,exp_num=exp_num)
-model = BERT(mconf)
-if not pretrain_tag=="none":
-    model =torch.nn.DataParallel(model)
+    # Creat instantiation
+    n_input_val = 1
+    n_output_val = 1
+    mconf = BERTConfig(n_input_val,n_output_val,seq_len=seq_len,n_attention_layer=n_attention_layer,n_head=n_head,n_embd=n_embd, attn_pdrop=attn_pdrop,resid_pdrop=resid_pdrop, embd_pdrop=embd_pdrop,exp_num=exp_num)
+    model = BERT(mconf)
+    if not pretrain_tag=="none":
+        model =torch.nn.DataParallel(model)
 
-    load_path = loaddir #'./runs_performer/classic_transformer_4embd_lr3e-4/lrdecay1/bs8/n_att_layer5/head4/n_embd3500/seq_len100000/epoch20/nlines100000/04-23-2022_13-33-43/model'
-    loaded_model_dict = torch.load(load_path, map_location=torch.device('cpu')).state_dict()
-    
-    # initial model state
-    model_dict = model.state_dict()
-    #print(model.state_dict())
-    unselected_layers = ['module.expand_layer.weight', 'module.expand_layer.bias','module.ablock.ln1.weight', 'module.ablock.ln1.bias', 'module.ablock.ln2.weight', 'module.ablock.ln2.bias', 'module.ablock.attn.key.weight', 'module.ablock.attn.key.bias', 'module.ablock.attn.query.weight', 'module.ablock.attn.query.bias', 'module.ablock.attn.value.weight', 'module.ablock.attn.value.bias', 'module.ablock.attn.proj.weight', 'module.ablock.attn.proj.bias']
+        load_path = loaddir #'./runs_performer/classic_transformer_4embd_lr3e-4/lrdecay1/bs8/n_att_layer5/head4/n_embd3500/seq_len100000/epoch20/nlines100000/04-23-2022_13-33-43/model'
+        loaded_model_dict = torch.load(load_path, map_location=torch.device('cpu')).state_dict()
+        
+        # initial model state
+        model_dict = model.state_dict()
+        #print(model.state_dict())
+        unselected_layers = ['module.expand_layer.weight', 'module.expand_layer.bias','module.ablock.ln1.weight', 'module.ablock.ln1.bias', 'module.ablock.ln2.weight', 'module.ablock.ln2.bias', 'module.ablock.attn.key.weight', 'module.ablock.attn.key.bias', 'module.ablock.attn.query.weight', 'module.ablock.attn.query.bias', 'module.ablock.attn.value.weight', 'module.ablock.attn.value.bias', 'module.ablock.attn.proj.weight', 'module.ablock.attn.proj.bias']
 
-    # update initial with loaded model dict
-    pretrained_dict = {k: v for k, v in loaded_model_dict.items() if (k not in unselected_layers)}
-    model_dict.update(pretrained_dict)
+        # update initial with loaded model dict
+        pretrained_dict = {k: v for k, v in loaded_model_dict.items() if (k not in unselected_layers)}
+        model_dict.update(pretrained_dict)
 
-    # load the updated initial to model
-    model.load_state_dict(model_dict)
+        # load the updated initial to model
+        model.load_state_dict(model_dict)
+elif args.model_tag == 'statespace':
+    # get args that start with 'ss_'. Strip the 'ss_' from the front of the name.
+    ss_prefix = 'ss_'
+    ss_config_args = {argname[len(ss_prefix):]: argval for argname, argval in vars(args).iteritems() if argname.find(ss_prefix) == 0}
+    ss_config_args['output_size'] = exp_num
+    model_config = ss_model.SSModelConfig(**ss_config_args)
+    model = ss_model.SSMOdel(model_config)
 
 
 # Trainer part
