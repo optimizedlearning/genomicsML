@@ -51,6 +51,8 @@ class Conv_Embedding(nn.Module):
     def __init__(self, config):
         super().__init__()
 
+        self.config = config
+
         self.encod = nn.Embedding(config.n_encod,config.n_encod)
         # The first parameter is num_embeddings (int) – size of the dictionary of embeddings
         # The second parameter is embedding_dim (int) – the size of each embedding vector
@@ -64,7 +66,8 @@ class Conv_Embedding(nn.Module):
 
     def forward(self, x):
 
-        x = self.encod(x)#.view(b,small_seq_len,w)
+        x = self.encod(x)#.view(b,small_seq_len,w) # [B, L, H]
+        x = extract_center(x, self.config.seq_len) # [B, S=seq_len, H]
         #print("after encod", x.size())
         b, small_seq_len, w = x.size()
         x = self.cnn1(x.view(b,small_seq_len,w).transpose(1, 2))
@@ -184,6 +187,8 @@ class BERT(nn.Module):
 
     def __init__(self, config):
         super().__init__()
+
+        self.config = config
         self.acnn = Conv_Embedding(config)
         self.aembd = Postion_Embeddings(config)
 
@@ -216,7 +221,7 @@ class BERT(nn.Module):
     def forward(self, idx):
         features = self.get_features(idx)
 
-        x = extract_center(x, self.config.target_len)
+        x = extract_center(features, self.config.target_len)
         # x = features[:,52:948,:]
         
         x = self.basenji_last_layer(x)
@@ -224,7 +229,7 @@ class BERT(nn.Module):
         b, small_seq_len, w = x.size()
 
         
-        unroll = x.view(b,896,self.exp_num)
+        unroll = x.view(b,self.config.target_len,self.exp_num)
         # print("unroll 1 ", unroll)
         
         unroll = F.softplus(unroll, 1, 20)

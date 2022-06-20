@@ -268,7 +268,7 @@ class Trainer:
                     running_loss += (loss.item() - running_loss)/min(it+1.0, 1000.0)
                     #pbar.set_description(f"epoch {epoch+1} iter {it}: train loss {loss.item():.5f}. , running loss {running_loss:0.5f}, Iteration/second {1.0/delta_time}")
                     pbar.set_description(f"epoch {epoch+1} iter {it}")
-                    if ex_total - ex_initial > max_examples:
+                    if max_examples > 0 and ex_total - ex_initial > max_examples:
                         break
 
                     

@@ -40,12 +40,12 @@ parser.add_argument('--timestamp', default=None, help='time stamp of the submit 
 parser.add_argument('--organism_tag',type=str, default='human',choices=['human', 'mouse'])
 parser.add_argument('--pretrain_tag',type=str, default='no_pretrain',choices=['no_pretrain', '6000', '7000', '3500'])
 parser.add_argument('--model_type_tag',type=str, default='classic', help='model_type_tag')
+parser.add_argument('--target_len', type=int, default=896, help='sequence length of targets')
 
 parser.add_argument('--model_architecture', type=str, default='bert', help='which kind of model to run (i.e. bert vs statespace)')
 
 parser.add_argument('--max_train_examples', type=int, default=0, help='maximum number of examples to run in one epoch. 0=use entire training set')
-parser.add_argument('--validate', dest='validate', default=True, action='store_true')
-parser.add_argument('--no-validate', dest='validate', action='store_false')
+parser.add_argument('--validate', type=str, default='true', choices=['true', 'false'])
 parser.set_defaults(feature=True)
 # State space parameters
 parser.add_argument('--ss_n_encode', type=int, default=6, help='number of items in the encoding vocab')
@@ -65,6 +65,8 @@ parser.add_argument('--notes', default=None,type=str, help='any special thing th
 parser.add_argument('--loss_type', default=None,type=str, help='type of loss function',choices=['manual_poisson', 'torch_poisson', 'MSE','cross_entropy'])
 
 args = parser.parse_args()
+
+args.validate = args.validate == 'true'
 ################################################################
 
 
@@ -129,7 +131,17 @@ if args.model_architecture == 'bert':
     # Creat instantiation
     n_input_val = 1
     n_output_val = 1
-    mconf = BERTConfig(n_input_val,n_output_val,seq_len=seq_len,n_attention_layer=n_attention_layer,n_head=n_head,n_embd=n_embd, attn_pdrop=attn_pdrop,resid_pdrop=resid_pdrop, embd_pdrop=embd_pdrop,exp_num=exp_num)
+    mconf = BERTConfig(n_input_val,
+                      n_output_val,
+                      seq_len=seq_len,
+                      n_attention_layer=n_attention_layer,
+                      n_head=n_head,
+                      n_embd=n_embd,
+                      attn_pdrop=attn_pdrop,
+                      resid_pdrop=resid_pdrop,
+                      embd_pdrop=embd_pdrop,
+                      exp_num=exp_num,
+                      target_len=args.target_len)
     model = BERT(mconf)
     if not pretrain_tag=="no_pretrain":
         model =torch.nn.DataParallel(model)
@@ -153,6 +165,7 @@ elif args.model_architecture == 'statespace':
     ss_prefix = 'ss_'
     ss_config_args = {argname[len(ss_prefix):]: argval for argname, argval in vars(args).items() if argname.find(ss_prefix) == 0}
     ss_config_args['output_size'] = exp_num
+    ss_config_args['target_len'] = args.target_len
     model_config = ss_model.SSModelConfig(**ss_config_args)
     model = ss_model.SSModel(model_config)
 else:
