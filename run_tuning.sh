@@ -167,7 +167,7 @@ for seq_len_trial in ${seq_len[@]}; do
 
 bert_args=" \
 --model_architecture bert \
---n_attention_layer ${n_attenion_layer_trial} \
+--n_attention_layer ${n_attention_layer_trial} \
 --n_head ${n_head_trial} \
 --n_embd ${n_embd_trial} \
 --embd_pdrop ${embd_pdrop_trial} \
