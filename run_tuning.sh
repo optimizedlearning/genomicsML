@@ -1,4 +1,31 @@
-#!/bin/bash
+#!/bin/bash -l
+
+# this script will launch an array job (see https://www.bu.edu/tech/support/research/system-usage/running-jobs/advanced-batch/#array)
+# in order to tune model parameters.
+# First, it generates a mapping of of task_id -> parameters and stores this
+# mapping in files with names of the form job_name.job_id.task_id
+# these files contain the command that the task with task_id should run.
+# Then, it launches an array job with enough tasks to use the whole mapping.
+
+# usage: bash run_tuning.sh job_name
+
+# extract the first argument
+JOBNAME=$1
+
+# get and store the process id. This is NOT the same as the
+# job id that will eventually be assigned when we run qsub, but
+# it is a unique identifier, which is the important thing.
+PID=$$
+
+TUNING_MAP_DIR="tuning_maps"
+
+mkdir -p ${TUNING_MAP_DIR}
+
+
+NAMEPREFIX="${TUNING_MAP_DIR}/${JOBNAME}.${PID}"
+
+
+
 
 # specify which architectures to tune
 do_bert=false
@@ -14,9 +41,9 @@ numlines=(100) # I think this is can be deprecated
 validation_numlines=(100) # I this can also be deprecated
 lr_decay=(1)
 batch_size=(4)
-notes=("tuning_small_batch")
+notes=("full_tuning_script")
 loss_type=('manual_poisson')
-wandb_project=("bash_tuning")
+wandb_project=("array_tuning")
 
 
 # bert model config
@@ -42,6 +69,58 @@ ss_activation=(gelu)
 ss_n_conv=(2)
 ss_head_init=(kaimeng)
 
+
+## write out the script we will use for the job:
+SCRIPTNAME="tuning_script.${PID}.sh"
+echo "writing launch script to ${SCRIPTNAME}"
+echo "\
+#!/bin/bash -l
+
+# Request CPU count
+#$ -pe omp 4
+
+# Request GPU count
+#$ -l gpus=2
+
+# Request at least capability 3.5/6.0/7.0
+#$ -l gpu_c=7.0
+
+#specify a project
+#$ -P aclab
+
+#merge the error and output
+# -j y
+
+#send email at the end
+#$ -m e
+
+# Set maximum time to 20 days 
+##$ (currently off to allow faster scheduling!!)  -l h_rt=600:00:00
+
+cd ..
+
+module load python3
+module load pytorch
+module load tensorflow
+
+source env/bin/activate
+
+# now that there is no more need for tensorboard, we don't need to carefully
+# create a logging directory.
+# this means we can just pass on the arguments easy-peasy.
+
+# extract command for this task:
+command=\`cat ${NAMEPREFIX}.\${SGD_TASK_ID}\`
+
+\$command
+
+" > $SCRIPTNAME
+
+
+
+PYTHON_SCRIPT="python submit_basenji_combined.py"
+
+task_count=0
 
 echo "launching jobs..."
 for learning_rate_trial in ${learning_rate[@]}; do
@@ -90,10 +169,16 @@ bert_args=" \
 "
 
 
-command="bash generic_submit.sh load_and_train.sh ${common_args} ${bert_args}"
 
-echo "starting launcher with command: ${command}"
-$command
+command="${PYTHON_SCRIPT} ${common_args} ${bert_args}"
+echo "printing command to ${NAMEPREFIX}.${task_count}:
+${command}"
+
+task_count=$(($task_count + 1))
+
+echo "${command}" > ${NAMEPREFIX}.${task_count}
+
+
 
 # done for bert
 done
@@ -126,21 +211,26 @@ statespace_args=" \
 --ss_n_encode ${ss_n_encode_trial} \
 --ss_n_layer ${ss_n_layer_trial} \
 --ss_k_size ${ss_k_size_trial} \
---ss_stride ${ss_stride} \
---ss_n_embed ${ss_n_embed} \
---ss_n_state ${ss_n_state} \
---ss_n_model ${ss_n_model} \
---ss_pos_embed_length ${ss_pos_embed_length} \
---ss_real_init ${ss_real_init} \
---ss_activation ${ss_activation} \
---ss_n_conv ${ss_n_conv} \
---ss_head_init ${ss_head_init}
+--ss_stride ${ss_stride_trial} \
+--ss_n_embed ${ss_n_embed_trial} \
+--ss_n_state ${ss_n_state_trial} \
+--ss_n_model ${ss_n_model_trial} \
+--ss_pos_embed_length ${ss_pos_embed_length_trial} \
+--ss_real_init ${ss_real_init_trial} \
+--ss_activation ${ss_activation_trial} \
+--ss_n_conv ${ss_n_conv_trial} \
+--ss_head_init ${ss_head_init_trial}
 "
 
 
-command="bash generic_submit.sh load_and_train.sh ${common_args} ${statespace_args}"
-echo "starting launcher with command: ${command}"
-$command
+command="${PYTHON_SCRIPT} ${common_args} ${statespace_args}"
+echo "printing command to ${NAMEPREFIX}.${task_count}:
+${command}"
+
+task_count=$(($task_count + 1))
+
+echo "${command}" > ${NAMEPREFIX}.${task_count}
+
 # done for state space
 done
 done
@@ -172,5 +262,19 @@ done
 done
 
 
-echo "done launching jobs!"
+
+
+
+
+
+
+qsubcommand="qsub -t 1-${task_count} -N ${JOBNAME} ${SCRIPTNAME}"
+echo "launching array job with command:
+${qsubcommand}
+"
+${qsubcommand}
+
+
+
+
 
