@@ -80,7 +80,7 @@ NAMEPREFIX="${TUNING_MAP_DIR}/${JOBNAME}.${PID}"
 
 
 ## write out the script we will use for the job:
-SCRIPTNAME="tuning_script.${PID}.sh"
+SCRIPTNAME="${JOBNAME}.${PID}.sh"
 echo "writing launch script to ${SCRIPTNAME}"
 echo "\
 #!/bin/bash -l
@@ -106,7 +106,6 @@ echo "\
 # Set maximum time to 20 days 
 ##$ (currently off to allow faster scheduling!!)  -l h_rt=600:00:00
 
-cd ..
 
 module load python3
 module load pytorch
@@ -119,7 +118,7 @@ source env/bin/activate
 # this means we can just pass on the arguments easy-peasy.
 
 # extract command for this task:
-command=\`cat ${NAMEPREFIX}.\${SGD_TASK_ID}\`
+command=\`cat ${NAMEPREFIX}.\${SGE_TASK_ID}\`
 
 \$command
 
