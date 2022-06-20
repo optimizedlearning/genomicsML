@@ -1,29 +1,12 @@
 #!/bin/bash -l
 
-# this script will launch an array job (see https://www.bu.edu/tech/support/research/system-usage/running-jobs/advanced-batch/#array)
-# in order to tune model parameters.
-# First, it generates a mapping of of task_id -> parameters and stores this
-# mapping in files with names of the form job_name.job_id.task_id
-# these files contain the command that the task with task_id should run.
-# Then, it launches an array job with enough tasks to use the whole mapping.
-
 # usage: bash run_tuning.sh job_name
 
-# extract the first argument
-JOBNAME=$1
-
-# get and store the process id. This is NOT the same as the
-# job id that will eventually be assigned when we run qsub, but
-# it is a unique identifier, which is the important thing.
-PID=$$
-
-TUNING_MAP_DIR="tuning_maps"
-
-mkdir -p ${TUNING_MAP_DIR}
-
-
-NAMEPREFIX="${TUNING_MAP_DIR}/${JOBNAME}.${PID}"
-
+# this will iterate over a bunch of argument values for the training script
+# In the arrays below, each possible combination of arguments will be tried.
+# So, the total number of posibilities that will be tried is the product
+# of the sizes of the arrays. Be careful - you can easily launch a combinatorial
+# explosion of jobs this way!
 
 
 
@@ -68,6 +51,32 @@ ss_real_init=(0.001)
 ss_activation=(gelu)
 ss_n_conv=(2)
 ss_head_init=(kaimeng)
+
+
+# this script will launch an array job (see https://www.bu.edu/tech/support/research/system-usage/running-jobs/advanced-batch/#array)
+# in order to tune model parameters.
+# First, it generates a mapping of of task_id -> parameters and stores this
+# mapping in files with names of the form job_name.job_id.task_id
+# these files contain the command that the task with task_id should run.
+# Then, it launches an array job with enough tasks to use the whole mapping.
+
+
+# extract the first argument
+JOBNAME=$1
+
+# get and store the process id. This is NOT the same as the
+# job id that will eventually be assigned when we run qsub, but
+# it is a unique identifier, which is the important thing.
+PID=$$
+
+TUNING_MAP_DIR="tuning_maps"
+
+mkdir -p ${TUNING_MAP_DIR}
+
+
+NAMEPREFIX="${TUNING_MAP_DIR}/${JOBNAME}.${PID}"
+
+
 
 
 ## write out the script we will use for the job:
