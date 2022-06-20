@@ -270,8 +270,8 @@ class Trainer:
                     if config.freeze_pretrained_layers and it_total>config.unfreeze_pretrained_layers:
                         for name, param in model.named_parameters():
                             param.requires_grad = True
-                    for name, param in model.named_parameters():
-                        if param.requires_grad:print(name)
+                    # for name, param in model.named_parameters():
+                    #     if param.requires_grad:print(name)
 
                     #Returns the loses
                     running_loss += (loss.item() - running_loss)/min(it+1.0, 1000.0)

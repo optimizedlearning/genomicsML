@@ -1,24 +1,23 @@
 #!/bin/bash
 
-
+# specify which architectures to tune
+do_bert=false
+do_statespace=true
 
 # insert values below to do grid search
 learning_rate=(1e-4 1e-3)
-epochs=(100)
+epochs=(10)
 organism_tag=("human")
 pretrain_tag=("no_pretrain")
 model_type_tag=("classic") # IDK what this does...
-numlines=(100) # I think this is deprecated
-validation_numlines=(100) # this is also deprecated?
+numlines=(100) # I think this is can be deprecated
+validation_numlines=(100) # I this can also be deprecated
 lr_decay=(1)
-batch_size=(8)
-notes=("tuning")
+batch_size=(4)
+notes=("tuning_small_batch")
 loss_type=('manual_poisson')
 wandb_project=("bash_tuning")
 
-
-do_bert=false
-do_statespace=true
 
 # bert model config
 n_attention_layer=(1)
