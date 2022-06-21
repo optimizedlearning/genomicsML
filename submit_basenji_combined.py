@@ -33,7 +33,7 @@ parser.add_argument('--resid_pdrop', type=float, default=0.0)
 parser.add_argument('--attn_pdrop', type=float, default=0.0)
 parser.add_argument('--seq_len', type=int, default=100000, help='number of base pairs in one training sequences.')
 parser.add_argument('--logdir', default='./runs/', help='Tensorboard logdir')
-parser.add_argument('--loaddir', default='/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/runs/embd_lr3e-4/lrdecay1/bs16/n_att_layer1/head20/n_embd6000/seq_len100000/em_dr0/res_dr0/att_dr/epoch20/nlines100000/04-15-2022_02-37-06/model', help='Pretrained model loaddir')
+parser.add_argument('--loaddir', default=None, help='Pretrained model loaddir')
 parser.add_argument('--wandb_project', default=None, help='set wandb project default loads from wand login setting in environment variable')
 parser.add_argument('--script_name', default=None, help='name and time stamp of the submit script')
 parser.add_argument('--timestamp', default=None, help='time stamp of the submit script')
@@ -124,47 +124,59 @@ loss_type=args.loss_type
 unfreeze_pretrained_layers=args.unfreeze_pretrained_layers
 freeze_pretrained_layers=args.freeze_pretrained_layers
 
+train_dataset = BasenjiDataset('human', 'train')  # -> returns a IterableDataset object
+validation_dataset = BasenjiDataset('human', 'valid') 
+
 if organism_tag=='mouse':
     exp_num = 1643
     
 if organism_tag=='human':
     exp_num = 5313
 
-train_dataset = BasenjiDataset('human', 'train')  # -> returns a IterableDataset object
-validation_dataset = BasenjiDataset('human', 'valid') 
+
 
 if args.model_architecture == 'bert':
-    # Model part
-    # Extract class
+    
     BERT = model.BERT
     BERTConfig = model.BERTConfig
-
-
-    # Creat instantiation
     n_input_val = 1
     n_output_val = 1
     mconf = BERTConfig(n_input_val,n_output_val,seq_len=seq_len,n_attention_layer=n_attention_layer,n_head=n_head,n_embd=n_embd, attn_pdrop=attn_pdrop,resid_pdrop=resid_pdrop, embd_pdrop=embd_pdrop,exp_num=exp_num, freeze_pretrained_layer=freeze_pretrained_layer)
     model = BERT(mconf)
-    if not pretrain_tag=="none":
+    if not args.pretrain_tag=="no_pretrain":
+        if args.pretrain_tag == '6000':
+    
+            n_attention_layer=1
+            n_head=20
+            n_embd=6000
+            loaddir= "./runs/embd_lr3e-4/lrdecay1/bs16/n_att_layer1/head20/n_embd6000/seq_len100000/em_dr0/res_dr0/att_dr/epoch20/nlines100000/04-15-2022_02-37-06/model"
+    
+        elif args.pretrain_tag == '7000':
+            
+            n_attention_layer=1
+            n_head=10
+            n_embd=7000
+            loaddir = "./runs/embd_lr3e-4/lrdecay1/bs16/n_att_layer1/head10/n_embd7000/seq_len100000/em_dr0/res_dr0/att_dr/epoch20/nlines100000/04-15-2022_02-39-58/model"
+
+            
+        elif args.pretrain_tag == '3500':
+            n_attention_layer=5
+            n_head=4
+            n_embd=3500
+            loaddir = "./runs_performer/classic_transformer_4embd_lr3e-4/lrdecay1/bs8/n_att_layer5/head4/n_embd3500/seq_len100000/epoch20/nlines100000/04-23-2022_13-33-43/model"
+            # loaddir= "/projectnb2/aclab/fangruih/genomicsML_v2/genomicsML/wandb/run-20220620_222258-6l8ts23t/files/model"
+    
+
         model =torch.nn.DataParallel(model)
 
         load_path = loaddir 
         loaded_model_dict = torch.load(load_path, map_location=torch.device('cpu')).state_dict()
-        
         # initial model state
         model_dict = model.state_dict()
-        # print(model.state_dict())
-        
-        # To print the layer names 
-        # for name, param in model.named_parameters():
-        #     if param.requires_grad:print(name)
-        # print("after")
         unselected_layers = ['module.expand_layer.weight', 'module.expand_layer.bias','module.ablock.ln1.weight', 'module.ablock.ln1.bias', 'module.ablock.ln2.weight', 'module.ablock.ln2.bias', 'module.ablock.attn.key.weight', 'module.ablock.attn.key.bias', 'module.ablock.attn.query.weight', 'module.ablock.attn.query.bias', 'module.ablock.attn.value.weight', 'module.ablock.attn.value.bias', 'module.ablock.attn.proj.weight', 'module.ablock.attn.proj.bias']
-
         # update initial with loaded model dict
         pretrained_dict = {k: v for k, v in loaded_model_dict.items() if (k not in unselected_layers)}
         model_dict.update(pretrained_dict)
-
         # load the updated initial to model
         model.load_state_dict(model_dict)
         
@@ -175,17 +187,16 @@ if args.model_architecture == 'bert':
                     param.requires_grad = False
         else:
             freeze_pretrained_layers=False
-        # for name, param in model.named_parameters():
-        #     if param.requires_grad:print(name)
+        
         
     if args.zero_last_layer=='True':
         zero_last_layer=True
         for name, param in model.named_parameters():
             if 'basenji_last_layer' in name:
-                # param.requires_grad = False
                 torch.nn.init.zeros_(param)
             # if 'basenji_last_layer' in name:
                 # print(name, param)
+
 elif args.model_architecture == 'statespace':
     # get args that start with 'ss_'. Strip the 'ss_' from the front of the name.
     ss_prefix = 'ss_'
@@ -205,12 +216,13 @@ TrainerConfig = trainer.TrainerConfig
 
 wandb.init(project=args.wandb_project)
 model_path = os.path.join(wandb.run.dir, 'model')
+print("model_path",model_path)
 
 # send all the arguments as wandb config so they are easily accessible from the web ui.
 args.model_path=model_path
 wandb.config.update(args)
 
-# Creat instantiation
+
 tconf = TrainerConfig(epochs=epochs, batch_size=batch_size,
                     learning_rate= lr,logdir= logdir,lr_decay = lr_decay,
                     model_name=model_path,
