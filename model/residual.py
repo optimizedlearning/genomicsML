@@ -1,6 +1,5 @@
 
 import torch
-import torch.nn.functional as F
 from einops import rearrange
 
 # TODO: make this more general!
@@ -155,122 +154,6 @@ alternating_residual = AlternatingResidualFunc.apply
 
 
 
-def tile1d(x, f, tile_size, padding_constant=0, padding_mode='center'):
-    '''
-    given an input x of shape [B, ..., L] and a function f that takes inputs of
-    shape [B, ..., tile_size], we break x into L/tile_size inputs of shape
-    [B, ..., tile_size], apply f to each of them, and then concatenate the output
-    along the last dimension. Note that the shape of the output may not
-    be the same as the shape of the input if f does not return an output
-    of the same shape as the input. We also assume that f treats the first dimension
-    as a batch dimension.
-
-    If tile_size does not divide L, then x will be padded or truncated to be divisible.
-    padding_mode can be set to 'center', 'left', 'right', 'truncate-center', 'truncate-left' or 'truncate-right'.
-    Depending on the value of padding_mode, the input x will either be padded or truncated
-    at the left or right positions, or padded or truncated equally at both ends.
-    If we are padding x, then x will be padded with padding_constant.
-
-    Examples:
-    
-    to implement a max_pooling operation:
-    def f(x):
-        # x is [..., K] in shape
-        m,_ = torch.max(x, dim=-1, keepdim=True) # shape is [..., 1]
-        return m
-
-    tilde1d(x, f, 10) is now a 1d max-pool of size 10.
-
-    to implement a tiled self-attention:
-
-    attention_layer = Attention() # some kind of attention module.
-    tilde1d(x, attention_layer, 10) will now apply attention_layer to every consecutive group of 10 tokens.
-
-
-    arguments:
-    x: Tensor of shape [B, ..., L]
-    f: function (or nn.Module etc) such that f(x) returns a Tensor.
-    padding_constant: number or Tensor
-    padding_mode: string, whether to pad or how to pattern the padding. Must be one of
-        'truncate', 'center', 'left', 'right'
-
-    '''
-
-    assert padding_mode in [
-        'truncate-center',
-        'truncate-left',
-        'truncate-right',
-        'center',
-        'left',
-        'right'], f"unrecognized padding mode: {padding_mode}"
-
-    *_, L = x.size()
-
-    remainder = L % tile_size
-
-    if 'truncate' in padding_mode:
-        if 'center' in padding_mode:
-            left_truncate = remainder // 2
-        if 'left' in padding_mode:
-            left_truncate = remainder
-        if 'right' in padding_mode:
-            left_truncate = 0
-        
-        right_truncate = L - left_truncate
-        x = x[..., left_truncate:right_truncate]
-    else:
-        to_pad = (tile_size - remainder) % tile_size
-        if 'center' in padding_mode:
-            left_pad = to_pad // 2
-        if 'left' in padding_mode:
-            left_pad = to_pad
-        if 'right' in padding_mode:
-            left_pad = 0
-
-        right_pad = to_pad - left_pad
-        x = F.pad(x, (left_pad, right_pad), 'constant', padding_constant)
-
-    *_, L = x.size()
-    assert L % tile_size == 0
-
-    num_tiles = L // tile_size
-
-    # break into tiles, fold tile index dimension (n) into the batch dimension
-    # we assume that the function f acts independently for each batch.
-    x = rearrange(x, 'b ... (n t) -> (b n) ... t', n=num_tiles)
-
-    x = f(x)
-
-    # reassemble the tiles
-    x = rearrange(x, '(b n) ... t -> b ... (n t)', n=num_tiles)
-
-    return x
-
-
-
-
-            
-
-def test_tile():
-
-    B = 3
-    C = 2
-    L = 4
-
-    tile_size = 2
-
-    x = torch.randn((B, C, L))
-
-    def f(x):
-        return torch.max(x, dim=-1, keepdim=True)[0]
-
-    x_maxpool = F.max_pool1d(x, tile_size)
-    x_tile = tile1d(x, f, tile_size)
-
-    assert torch.allclose(x_maxpool, x_tile)
-
-
-
 def test_residual():
 
     batch = 64
@@ -328,6 +211,5 @@ def test_residual():
 
 if __name__ == '__main__':
     test_residual()
-    test_tile()
     print("all good!")
     
