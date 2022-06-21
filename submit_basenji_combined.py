@@ -48,6 +48,7 @@ parser.add_argument('--model_architecture', type=str, default='bert', help='whic
 parser.add_argument('--max_train_examples', type=int, default=0, help='maximum number of examples to run in one epoch. 0=use entire training set')
 parser.add_argument('--validate', type=str, default='true', choices=['true', 'false'])
 parser.set_defaults(feature=True)
+parser.add_argument('--enformer_n_layer', type=int, default=11, help='number of attention layers in enformer')
 
 
 # State space model parameters
@@ -129,6 +130,7 @@ pretrain_tag=args.pretrain_tag
 loss_type=args.loss_type
 unfreeze_pretrained_layers=args.unfreeze_pretrained_layers
 freeze_pretrained_layers=args.freeze_pretrained_layers
+enformer_n_layer=args.enformer_n_layer
 
 train_dataset = BasenjiDataset('human', 'train')  # -> returns a IterableDataset object
 validation_dataset = BasenjiDataset('human', 'valid') 
@@ -216,7 +218,7 @@ elif args.model_architecture == 'enformer_pytorch':
     print("enter enformer_pytorch")
     model = Enformer.from_hparams(
     dim = 1536,
-    depth = 11,
+    depth = enformer_n_layer, #11,
     #depth = 11, # the orignial one is 11
     heads = 8,
     output_heads = dict(human = 5313),#, mouse = 1643),
