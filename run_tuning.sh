@@ -1,5 +1,9 @@
 #!/bin/bash -l
 
+# throw error when expanding an undefined variable.
+# apparently this breaks some bash idioms, but that is a price I'm willing to pay.
+set -u
+
 # usage: bash run_tuning.sh job_name
 
 # this will iterate over a bunch of argument values for the training script
@@ -11,7 +15,7 @@
 
 
 # specify which architectures to tune
-do_bert=false
+do_bert=true
 do_statespace=true
 
 # insert values below to do grid search
