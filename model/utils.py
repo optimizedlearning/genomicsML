@@ -125,6 +125,9 @@ def tile1d(x, f, tile_size, dim=-1, padding_constant=0, padding_mode='center'):
     be the same as the shape of the input if f does not return an output
     of the same shape as the input. This property is useful for making pooling layers.
 
+    Note that the "dim" argument allows the "L" dimension to not be at the end:
+    the input can have shape [B,... L, ...] instead.
+
     If tile_size does not divide L, then x will be padded or truncated to be divisible.
     padding_mode can be set to 'center', 'left', 'right', 'truncate-center', 'truncate-left' or 'truncate-right'.
     Depending on the value of padding_mode, the input x will either be padded or truncated
