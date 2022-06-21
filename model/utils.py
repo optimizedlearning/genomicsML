@@ -2,7 +2,6 @@ from torch.nn import functional as F
 from torch import nn
 import torch
 from einops import rearrange
-from residual import tile
 
 
 def extract_center(x, target_len):
