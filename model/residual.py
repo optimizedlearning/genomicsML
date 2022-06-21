@@ -1,5 +1,6 @@
 
 import torch
+from einops import rearrange
 
 # TODO: make this more general!
 # Ideally, we only need one function that takes x1, x2, f and returns
@@ -18,7 +19,7 @@ class AlternatingResidualFunc(torch.autograd.Function):
 
 
     @staticmethod
-    def forward(ctx, x1, x2, functions):
+    def forward(ctx, x1, x2, functions, post_funcs=None, inverse_post_funcs=None):
         '''
         implements a reversible residual layer
         
@@ -27,33 +28,39 @@ class AlternatingResidualFunc(torch.autograd.Function):
             return tensors of the same shape as x1 and x2
             variables used in these functions should not be used
             for anything else in the computation graph.
+        post_funcs: list of functions [p1, p2, ..., pL] such that pk takes
+            inputs of the same shape as fk.
+        inverse_funcs: list of functions [g1, ..., gL] such that gk is the inverse 
+            of pk.
+
+        
 
         This will compute an invertible function with two outputs y1,L and y2,L
         where L is the length of functions:
         
-        y1,1 = x1
-        y2,1 = x2 + f1(x1)
+        y1,1 = p1( x1 )
+        y2,1 = p1( x2 + f1(x1) )
 
-        y1,2 = y1,1 + f2(y2,1)
-        y2,2 = y2,1
+        y1,2 = p2( y1,1 + f2(y2,1) )
+        y2,2 = p2( y2,1 )
 
         in general, for odd i:
-        y1,i = y1,i-1
-        y2,i = y2,i-1 + fi(y1,i-1)
+        y1,i = pi( y1,i-1 )
+        y2,i = pi( y2,i-1 + fi(y1,i-1) )
 
         and for even i:
-        y1,i = y1,i-1 + fi(y2,i-1)
-        y2,i = y2,i-1
+        y1,i = pi( y1,i-1 + fi(y2,i-1) )
+        y2,i = pi( y2,i-1 )
 
 
         Each step of this process can be inverted.
         for odd i:
-        y1,i-1 = y1,i
-        y2,i-1 = y2,i - fi(y1,i-1)
+        y1,i-1 = gi( y1,i )
+        y2,i-1 = gi( y2,i ) - fi(y1,i-1)
 
         and for even i:
-        y2,i-1 = y2,i
-        y1,i-1 = y1,i - fi(y2,i-1)
+        y2,i-1 = gi( y2,i )
+        y1,i-1 = gi( y1,i ) - fi(y2,i-1)
 
         The point here is that in the forward pass we only need to remember the 
         final output y1,L and y2,L in order to produce all the gradients
@@ -68,31 +75,41 @@ class AlternatingResidualFunc(torch.autograd.Function):
         y1 = x1
         y2 = x2
 
+        if post_funcs is None or inverse_post_funcs is None:
+            assert inverse_post_funcs is None and post_funcs is None, "post_funcs and inverse_post funcs must be simultaneously None or not None."
+            
+            post_funcs = [lambda x: x for _ in functions]
+            inverse_post_funcs = [lambda x: x for _ in functions]
+
         with torch.no_grad():
-            y1, y2 = _compute_alternating_residual(y1, y2, functions)
+            y1, y2 = _compute_alternating_residual(y1, y2, functions, post_funcs)
 
         ctx.save_for_backward(y1.detach(), y2.detach())
         ctx.functions = functions
+        ctx.post_funcs = post_funcs
+        ctx.inverse_post_funcs = inverse_post_funcs
 
         return y1, y2
 
     @staticmethod
     def backward(ctx, dy1, dy2):
         functions = ctx.functions
+        post_funcs = ctx.post_funcs
+        inverse_post_funcs = ctx.inverse_post_funcs
         y1, y2 = ctx.saved_tensors
 
-        reversed_enum = list(enumerate(functions))
+        reversed_enum = list(enumerate(zip(functions, post_funcs, inverse_post_funcs)))
         reversed_enum.reverse()
 
 
         with torch.no_grad():
-            for i, f in reversed_enum:
+            for i, (f, p, g) in reversed_enum:
                 if i%2 == 1:
-                    prev_y2 = y2 - f(y1)
-                    prev_y1 = y1
+                    prev_y1 = g(y1)
+                    prev_y2 = g(y2) - f(prev_y1)
                 else:
-                    prev_y1 = y1 - f(y2)
-                    prev_y2 = y2
+                    prev_y2 = g(y2)
+                    prev_y1 = g(y1) - f(prev_y2)
 
 
 
@@ -100,14 +117,17 @@ class AlternatingResidualFunc(torch.autograd.Function):
                     prev_y1.requires_grad = True
                     prev_y2.requires_grad = True
                     if i%2 == 1:
-                            recompute_y2 = prev_y2 + f(prev_y1)
-                            recompute_y2.backward(dy2)
-                            dy1 += prev_y1.grad
-
+                            recompute_y2 = p( prev_y2 + f(prev_y1) )
+                            recompute_y1 = p( prev_y1 )
                     else:
-                            recompute_y1 = prev_y1 + f(prev_y2)
-                            recompute_y1.backward(dy1)
-                            dy2 += prev_y2.grad
+                            recompute_y1 = p( prev_y1 + f(prev_y2) )
+                            recompute_y2 = p( prev_y2 )
+
+
+                    recompute_y2.backward(dy2)
+                    recompute_y1.backward(dy1)
+                    dy1 = prev_y1.grad
+                    dy2 = prev_y2.grad
 
                 y1 = prev_y1
                 y2 = prev_y2
@@ -117,14 +137,18 @@ class AlternatingResidualFunc(torch.autograd.Function):
 
         return dy1, dy2, None
 
-def _compute_alternating_residual(y1, y2, functions):
-        for i, f in enumerate(functions):
-            if i%2 == 1:
-                y2 = y2 + f(y1)
-            else:
-                y1 = y1 + f(y2)
+def _compute_alternating_residual(y1, y2, functions, post_funcs=None):
+    if post_funcs is None:
+        post_funcs = [lambda x: x for _ in functions]
+    for i, (f, p) in enumerate(zip(functions, post_funcs)):
+        if i%2 == 1:
+            y2 = p( y2 + f(y1) )
+            y1 = p( y1 )
+        else:
+            y1 = p( y1 + f(y2) )
+            y2 = p( y2 )
 
-        return y1, y2
+    return y1, y2
 
 alternating_residual = AlternatingResidualFunc.apply
 
@@ -132,12 +156,15 @@ alternating_residual = AlternatingResidualFunc.apply
 
 if __name__ == '__main__':
 
-    batch = 5
-    dim = 5
+    batch = 64
+    dim = 1
     shape = (batch, dim)
     a = torch.randn(shape, requires_grad=True)
     b = torch.randn(shape, requires_grad=True)
-    functions = [torch.nn.Linear(dim, dim, bias=False) for _ in range(10)]
+    functions = [torch.nn.Linear(dim * 2**i, dim* 2**i, bias=False) for i in range(5)]
+    post_funcs = [lambda x: rearrange(x, '(a two) b -> a (b two)', two=2) for _ in functions]
+    inverse_post_funcs = [lambda x: rearrange(x, 'a (b two) -> (a two) b', two=2) for _ in functions]
+
 
     def get_values(a, b, functions, test_type):
         for m in functions:
@@ -150,9 +177,9 @@ if __name__ == '__main__':
         if test_type=='autograd':
             residual = _compute_alternating_residual
         else:
-            residual = alternating_residual
+            residual = lambda alternating_residual
 
-        c,d = residual(a,b, funcs_with_relus)
+        c,d = residual(a,b, funcs_with_relus, post_funcs, inverse_post_funcs)
 
         e = torch.sum(c*d)
 

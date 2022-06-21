@@ -9,6 +9,7 @@ from model.helpers import cparam
 import model.fftconv as fftconv
 from model.residual import alternating_residual
 from einops import repeat, rearrange
+import model.utils as utils
 
 
 class SSModelConfig:
@@ -39,28 +40,6 @@ class SSModelConfig:
         for k,v in kwargs.items():
             setattr(self, k, v)
 
-def activation(config):
-    if config.activation == 'gelu':
-        return F.gelu
-    if config.activation == 'relu':
-        return F.relu
-    if config.activation == 'softmax':
-        return lambda x: F.softmax(x, dim=-1)
-
-    raise ValueError(f'unrecognized activation: {config.activation}')
-
-def activation_layer(config):
-    if config.activation == 'gelu':
-        return nn.GELU()
-    if config.activation == 'relu':
-        return nn.ReLU()
-    if config.activation == 'softmax':
-        return nn.Softmax(dim=-1)
-
-    raise ValueError(f'unrecognized activation: {config.activation}')
-
-
-
 class Block(nn.Module):
 
     def __init__(self, config, direction):
@@ -70,7 +49,7 @@ class Block(nn.Module):
 
         self.norm1 = nn.LayerNorm(config.n_embed)
         self.fc1 = nn.Linear(config.n_embed, config.n_model)
-        self.activation = activation(config)
+        self.activation = utils.activation(config)
 
         self.ss = fftconv.SimpleState(config.n_model,
                                       config.n_state,
@@ -95,24 +74,6 @@ class Block(nn.Module):
         x = self.fc2(x)         # [B L H]
 
         return x   
-
-
-def extract_center(x, target_len):
-    '''
-    extracts the middle seq_len of a sequence.
-    '''
-
-    B, L, H = x.size()
-
-    excess_size = target_len - L
-    start = max(0, excess_size // 2)
-    end = start + target_len
-
-    answer = x[:, start:end, :]
-
-    assert answer.size()[1] == target_len, f"error in extract center, target_len: {target_len}, input shape: {x.size()}, but returned shape {answer.size()}"
-
-    return answer
 
 class PositionEmbed(nn.Module):
     '''
@@ -162,7 +123,7 @@ class SSModel(nn.Module):
         first_conv = nn.Conv1d(in_channels=config.n_encode, out_channels=config.n_embed, kernel_size=config.k_size, stride=config.stride)
         conv_tower = [first_conv]
         for _ in range(config.n_conv - 1):
-            conv_tower.append(activation_layer(config))
+            conv_tower.append(utils.activation_layer(config))
             conv_tower.append(nn.Conv1d(in_channels=config.n_embed, out_channels=config.n_embed, kernel_size=config.k_size, stride=config.stride))
 
         self.cnn_embed = nn.Sequential(*conv_tower)
@@ -193,7 +154,7 @@ class SSModel(nn.Module):
 
         self.final_mlp = nn.Sequential(
                 nn.Linear(2*config.n_embed, config.n_embed),
-                activation_layer(config),
+                utils.activation_layer(config),
                 nn.Linear(config.n_embed, config.n_embed)
                 )
         self.final_norm = nn.LayerNorm(config.n_embed)
@@ -257,7 +218,7 @@ class SSModel(nn.Module):
 
         x = self.get_features(idx)
 
-        x = extract_center(x, self.config.target_len)
+        x = utils.extract_center(x, self.config.target_len)
 
         logits = self.head(x)
 
