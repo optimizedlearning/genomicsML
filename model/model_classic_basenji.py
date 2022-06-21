@@ -7,6 +7,8 @@ import torch
 import torch.nn as nn
 from torch.nn import functional as F
 from model.helpers import cparam
+from einops import rearrange, reduce
+from einops.layers.torch import Rearrange
 
 
 # What is this?
@@ -98,6 +100,34 @@ class Postion_Embeddings(nn.Module):
         tensor = self.drop(tensor + position_embeddings)
 
         return tensor
+
+class AttentionPool(nn.Module):
+    def __init__(self, dim, pool_size = 2):
+        super().__init__()
+        self.pool_size = pool_size
+        self.pool_fn = Rearrange('b d (n p) -> b d n p', p = 2)
+        self.to_attn_logits = nn.Conv2d(dim, dim, 1, bias = False)
+
+    def forward(self, x):
+        b, _, n = x.shape
+        remainder = n % self.pool_size
+        needs_padding = remainder > 0
+
+        if needs_padding:
+            x = F.pad(x, (0, remainder), value = 0)
+            mask = torch.zeros((b, 1, n), dtype = torch.bool, device = x.device)
+            mask = F.pad(mask, (0, remainder), value = True)
+
+        x = self.pool_fn(x)
+        logits = self.to_attn_logits(x)
+
+        if needs_padding:
+            mask_value = -torch.finfo(logits.dtype).max
+            logits = logits.masked_fill(self.pool_fn(mask), mask_value)
+
+        attn = logits.softmax(dim = -1)
+
+        return (x * attn).sum(dim = -1)
 
 class SelfAttention(nn.Module):
     def __init__(self, config):

@@ -16,20 +16,20 @@ set -u
 
 # specify which architectures to tune
 do_bert=true
-do_statespace=true
+do_statespace=false
 
 # insert values below to do grid search
 learning_rate=(1e-4 1e-3)
 epochs=(10)
 organism_tag=("human")
-pretrain_tag=("no_pretrain")
+pretrain_tag=("no_pretrain" "6000")
 model_type_tag=("classic") # IDK what this does...
 numlines=(100) # I think this is can be deprecated
 validation_numlines=(100) # I this can also be deprecated
 lr_decay=(1)
 batch_size=(4)
 notes=("full_tuning_script")
-loss_type=('manual_poisson')
+loss_type=('MSE' 'manual_poisson' 'torch_poisson')
 wandb_project=("array_tuning")
 
 
@@ -168,6 +168,7 @@ for embd_pdrop_trial in ${embd_pdrop[@]}; do
 for resid_pdrop_trial in ${resid_pdrop[@]}; do
 for attn_pdrop_trial in ${attn_pdrop[@]}; do
 for seq_len_trial in ${seq_len[@]}; do
+for pretrain_tag_trial in ${pretrain_tag[@]}; do
 
 bert_args=" \
 --model_architecture bert \
@@ -177,7 +178,8 @@ bert_args=" \
 --embd_pdrop ${embd_pdrop_trial} \
 --resid_pdrop ${resid_pdrop_trial} \
 --attn_pdrop ${attn_pdrop_trial} \
---seq_len ${seq_len_trial}
+--seq_len ${seq_len_trial} \
+--pretrain_tag ${pretrain_tag_trial} 
 "
 
 
@@ -193,6 +195,7 @@ echo "${command}" > ${NAMEPREFIX}.${task_count}
 
 
 # done for bert
+done
 done
 done
 done
