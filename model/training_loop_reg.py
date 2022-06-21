@@ -31,6 +31,7 @@ class TrainerConfig:
     validate = True
     unfreeze_pretrained_layers=0
     freeze_pretrained_layers=False
+    model_architecture='bert'
 
     model_name = 'trained_model/test_model_1000line.model'
 
@@ -178,14 +179,7 @@ class Trainer:
                     """Convert a 4 base letter sequence to 4-row x-cols hot coded sequence"""
                     sequence[sequence == 5] = 4
                     return sequence
-                    b,length= sequence.shape
                     
-                    for j in range(b):
-                        for i in range(length):
-                            
-                            if sequence[j,i] == 5:
-                                sequence[j,i] = 4
-                    return sequence
 
             for it , one_seq in pbar:
                 
@@ -221,8 +215,10 @@ class Trainer:
                     else:
                         lr = config.learning_rate
 
-                    
-                    logits = model(x)
+                    if config.model_architecture=='enformer_pytorch':
+                        logits = model(x)['human']
+                    else:
+                        logits = model(x)
                     
                     #If we are given some desired targets also calculate the loss
                     loss = None
@@ -280,10 +276,13 @@ class Trainer:
                     if max_examples > 0 and ex_total - ex_initial > max_examples:
                         break
 
-                    
+                # torch.save(model, config.model_name)
+                
                 targets= targets.detach().cpu()
                 logits= logits.detach().cpu()
-                    
+                
+                
+                
 
                 if it_total >2:
                     train_metric.update_state(targets, logits)
@@ -312,7 +311,7 @@ class Trainer:
             #
             ##########################################################################
 
-
+            
             validation_data = self.validation_dataset
 
             validation_loader = DataLoader(validation_data, batch_size=config.batch_size, num_workers=config.num_workers)

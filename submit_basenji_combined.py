@@ -12,6 +12,7 @@ import loader.pickledataset as dataset
 import wandb
 
 from loader.expanded_basenji import BasenjiDataset
+from enformer_pytorch import Enformer
 ################################################################
 import argparse
 
@@ -42,11 +43,12 @@ parser.add_argument('--pretrain_tag',type=str, default='no_pretrain',choices=['n
 parser.add_argument('--model_type_tag',type=str, default='classic', help='model_type_tag')
 parser.add_argument('--target_len', type=int, default=896, help='sequence length of targets')
 
-parser.add_argument('--model_architecture', type=str, default='bert', help='which kind of model to run (i.e. bert vs statespace)')
+parser.add_argument('--model_architecture', type=str, default='bert', help='which kind of model to run (i.e. bert vs statespace vs enformer_pytorch)')
 
 parser.add_argument('--max_train_examples', type=int, default=0, help='maximum number of examples to run in one epoch. 0=use entire training set')
 parser.add_argument('--validate', type=str, default='true', choices=['true', 'false'])
 parser.set_defaults(feature=True)
+parser.add_argument('--enformer_n_layer', type=int, default=11, help='number of attention layers in enformer')
 
 
 # State space model parameters
@@ -128,6 +130,7 @@ pretrain_tag=args.pretrain_tag
 loss_type=args.loss_type
 unfreeze_pretrained_layers=args.unfreeze_pretrained_layers
 freeze_pretrained_layers=args.freeze_pretrained_layers
+enformer_n_layer=args.enformer_n_layer
 
 train_dataset = BasenjiDataset('human', 'train')  # -> returns a IterableDataset object
 validation_dataset = BasenjiDataset('human', 'valid') 
@@ -210,6 +213,17 @@ elif args.model_architecture == 'statespace':
     ss_config_args['target_len'] = args.target_len
     model_config = ss_model.SSModelConfig(**ss_config_args)
     model = ss_model.SSModel(model_config)
+
+elif args.model_architecture == 'enformer_pytorch':
+    print("enter enformer_pytorch")
+    model = Enformer.from_hparams(
+    dim = 1536,
+    depth = enformer_n_layer, #11,
+    #depth = 11, # the orignial one is 11
+    heads = 8,
+    output_heads = dict(human = 5313),#, mouse = 1643),
+    target_length = 896,
+    )
 else:
     raise ValueError('unknown model architecture!')
 
@@ -237,7 +251,8 @@ tconf = TrainerConfig(epochs=epochs, batch_size=batch_size,
                     freeze_pretrained_layers=freeze_pretrained_layers,
                     unfreeze_pretrained_layers=unfreeze_pretrained_layers,
                     max_train_examples=args.max_train_examples,
-                    validate=args.validate)
+                    validate=args.validate,
+                    model_architecture= args.model_architecture)
 
 
 trainer = Trainer(model, train_dataset, validation_dataset, tconf)
