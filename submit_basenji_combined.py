@@ -3,7 +3,7 @@ import torch
 import torch.nn as nn
 from torch.nn import functional as F
 
-import sys
+import os
 
 import model.model_classic_basenji as model
 import model.ss_model as ss_model
@@ -203,10 +203,17 @@ else:
 Trainer = trainer.Trainer
 TrainerConfig = trainer.TrainerConfig
 
+wandb.init(project=args.wandb_project)
+model_path = os.path.join(wandb.run.dir, 'model')
+
+# send all the arguments as wandb config so they are easily accessible from the web ui.
+args.model_path=model_path
+wandb.config.update(args)
+
 # Creat instantiation
 tconf = TrainerConfig(epochs=epochs, batch_size=batch_size,
                     learning_rate= lr,logdir= logdir,lr_decay = lr_decay,
-                    model_name= logdir+'/model',
+                    model_name=model_path,
                     organism=organism_tag,
                     pretrain_tag=pretrain_tag,
                     loss_type=loss_type,
@@ -219,10 +226,6 @@ tconf = TrainerConfig(epochs=epochs, batch_size=batch_size,
 trainer = Trainer(model, train_dataset, validation_dataset, tconf)
 
 # Train
-
-wandb.init(project=args.wandb_project)
-# send all the arguments as wandb config so they are easily accessible from the web ui.
-wandb.config.update(args)
 
 trainer.train()
 
