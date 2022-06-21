@@ -69,6 +69,11 @@ parser.add_argument('--loss_type', default=None,type=str, help='type of loss fun
 parser.add_argument('--freeze_pretrained_layers', default='False',type=str, choices=['True', 'False'])
 parser.add_argument('--zero_last_layer', default='True',type=str, choices=['True', 'False'])
 parser.add_argument('--unfreeze_pretrained_layers', type=int, default=0)
+parser.add_argument('--sge_stderr', type=str, default='none')
+parser.add_argument('--sge_stdout', type=str, default='none')
+parser.add_argument('--sge_task_id', type=str, default='none')
+parser.add_argument('--sge_job_id', type=str, default='none')
+
 args = parser.parse_args()
 
 args.validate = args.validate == 'true'

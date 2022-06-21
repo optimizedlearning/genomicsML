@@ -124,7 +124,7 @@ source env/bin/activate
 # extract command for this task:
 command=\`cat ${NAMEPREFIX}.\${SGE_TASK_ID}\`
 
-\$command
+\$command --sge_stderr \${SGE_STDERR_PATH} --sge_stdout \${SGE_STDOUT_PATH} --sge_task_id \${SGE_TASK_ID} --sge_job_id \${JOB_ID}
 
 " > $SCRIPTNAME
 

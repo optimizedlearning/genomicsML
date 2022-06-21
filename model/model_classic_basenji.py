@@ -9,6 +9,7 @@ from torch.nn import functional as F
 from model.helpers import cparam
 from einops import rearrange, reduce
 from einops.layers.torch import Rearrange
+import model.utils as utils
 
 
 # What is this?
@@ -69,7 +70,7 @@ class Conv_Embedding(nn.Module):
     def forward(self, x):
 
         x = self.encod(x)#.view(b,small_seq_len,w) # [B, L, H]
-        x = extract_center(x, self.config.seq_len) # [B, S=seq_len, H]
+        x = utils.extract_center(x, self.config.seq_len) # [B, S=seq_len, H]
         #print("after encod", x.size())
         b, small_seq_len, w = x.size()
         x = self.cnn1(x.view(b,small_seq_len,w).transpose(1, 2))
@@ -196,23 +197,6 @@ class Block(nn.Module):
         #print("after each attention mlp")
         return x
 
-def extract_center(x, target_len):
-    '''
-    extracts the middle seq_len of a sequence.
-    '''
-
-    B, L, H = x.size()
-
-    excess_size = target_len - L
-    start = max(0, excess_size // 2)
-    end = start + target_len
-
-    answer = x[:, start:end, :]
-
-    assert answer.size()[1] == target_len, f"error in extract center, target_len: {target_len}, input shape: {x.size()}, but returned shape {answer.size()}"
-
-    return answer
-
 class BERT(nn.Module):
 
     def __init__(self, config):
@@ -251,7 +235,7 @@ class BERT(nn.Module):
     def forward(self, idx):
         features = self.get_features(idx)
 
-        x = extract_center(features, self.config.target_len)
+        x = utils.extract_center(features, self.config.target_len)
         # x = features[:,52:948,:]
         
         x = self.basenji_last_layer(x)
