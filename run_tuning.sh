@@ -105,7 +105,7 @@ echo "\
 # -j y
 
 #send email at the end
-#$ -m e
+##$ -m e
 
 # Set maximum time to 20 days 
 ##$ (currently off to allow faster scheduling!!)  -l h_rt=600:00:00
