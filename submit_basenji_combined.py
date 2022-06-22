@@ -75,9 +75,20 @@ parser.add_argument('--sge_stdout', type=str, default='none')
 parser.add_argument('--sge_task_id', type=str, default='none')
 parser.add_argument('--sge_job_id', type=str, default='none')
 
+parser.add_argument('--no_batch_norm', type=str, default='false', choices=['true', 'false'])
+parser.add_argument('--no_residual_conv', type=str, default='false', choices=['true', 'false'])
+parser.add_argument('--change_attention_pool_to_max_pool', type=str, default='false', choices=['true', 'false'])
+parser.add_argument('--change_relative_positional_encod_to_normal', type=str, default='false', choices=['true', 'false'])
+
 args = parser.parse_args()
 
 args.validate = args.validate == 'true'
+args.no_batch_norm = args.no_batch_norm == 'true'
+args.no_residual_conv = args.no_residual_conv == 'true'
+args.change_attention_pool_to_max_pool = args.change_attention_pool_to_max_pool == 'true'
+args.change_relative_positional_encod_to_normal = args.change_relative_positional_encod_to_normal == 'true'
+
+
 ################################################################
 
 
@@ -131,6 +142,13 @@ loss_type=args.loss_type
 unfreeze_pretrained_layers=args.unfreeze_pretrained_layers
 freeze_pretrained_layers=args.freeze_pretrained_layers
 enformer_n_layer=args.enformer_n_layer
+
+no_batch_norm = args.no_batch_norm
+no_residual_conv = args.no_residual_conv
+change_attention_pool_to_max_pool = args.change_attention_pool_to_max_pool
+change_relative_positional_encod_to_normal = args.change_relative_positional_encod_to_normal
+
+
 
 train_dataset = BasenjiDataset('human', 'train')  # -> returns a IterableDataset object
 validation_dataset = BasenjiDataset('human', 'valid') 
@@ -223,6 +241,21 @@ elif args.model_architecture == 'enformer_pytorch':
     heads = 8,
     output_heads = dict(human = 5313),#, mouse = 1643),
     target_length = 896,
+    )
+elif args.model_architecture == 'enformer_pytorch_adjust':
+    print("enter enformer_pytorch")
+    model = Enformer.from_hparams(
+    dim = 1536,
+    depth = enformer_n_layer, #11,
+    #depth = 11, # the orignial one is 11
+    heads = 8,
+    output_heads = dict(human = 5313),#, mouse = 1643),
+    target_length = 896,
+    no_batch_norm = no_batch_norm,
+    no_residual_conv=no_residual_conv,
+    change_attention_pool_to_max_pool = change_attention_pool_to_max_pool, 
+    change_relative_positional_encod_to_normal = change_relative_positional_encod_to_normal,
+
     )
 else:
     raise ValueError('unknown model architecture!')
