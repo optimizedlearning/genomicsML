@@ -374,7 +374,7 @@ class Trainer:
                     with torch.set_grad_enabled(False):
 
                         if config.model_architecture=='enformer_pytorch' or 'enformer_pytorch_adjust':
-                            logits = model(x)['human']
+                            logits = model(x)[self.organism]
                         else:
                             logits = model(x)
 
