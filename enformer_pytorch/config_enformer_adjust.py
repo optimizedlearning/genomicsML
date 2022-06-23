@@ -1,6 +1,6 @@
 from transformers import PretrainedConfig
 
-class EnformerConfig(PretrainedConfig):
+class EnformerConfig_adjust(PretrainedConfig):
     model_type = "enformer"
 
     def __init__(

@@ -4,7 +4,7 @@
 #$ -pe omp 1
 
 # Request 4 GPU
-#$ -l gpus=2
+#$ -l gpus=1
 
 # Request at least capability 3.5/6.0/7.0
 #$ -l gpu_c=7.0
@@ -30,7 +30,7 @@ module load tensorflow
 source env/bin/activate
 
 # Share variables
-lr=3e-4
+lr=1e-4
 batch_size=1 #1 #5
 numlines=29295
 #numlines=8
@@ -46,14 +46,19 @@ organism_tag='human'
 pretrain_tag='3500' # this variable can be 'no_pretrain', '3500', '6000', '7000'
 model_type_tag='classic'
 script_name=$FOO
-wandb_project='compare' #'array_tuning' # 
+wandb_project='array_tuning' # 'test_fangrui' #  'compare' #
 loss_type='manual_poisson' # options: MSE, manual_poisson, torch_poisson, cross_entropy
 freeze_pretrained_layers='False' #'True'# haven't figured uot how to use boolean so string for now 
 unfreeze_pretrained_layers=0 # if this number more than 0 then unfreeze the pretrained layers after # iteration
 zero_last_layer='False' 
 notes="this_one_has_smaller_batch_size_step_different"
-model_architecture= 'enformer_pytorch_adjust'# 'enformer_pytorch' #'bert'
+model_architecture='enformer_pytorch' # 'enformer_pytorch' #'bert'
 enformer_n_layer=5
+no_batch_norm='false'
+no_residual='false'
+change_attention_pool_to_max_pool='false'
+change_relative_positional_encod_to_normal='false'
+
 
 
 timestamp=$(date +%m-%d-%Y_%H-%M-%S)
@@ -122,6 +127,10 @@ python submit_basenji_combined.py \
 --model_architecture $model_architecture \
 --enformer_n_layer $enformer_n_layer \
 --wandb_project $wandb_project \
+--no_batch_norm $no_batch_norm \
+--no_residual $no_residual \
+--change_attention_pool_to_max_pool $change_attention_pool_to_max_pool \
+--change_relative_positional_encod_to_normal $change_relative_positional_encod_to_normal \
 
 
 # --script_name $script_name \
