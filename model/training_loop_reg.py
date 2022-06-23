@@ -215,7 +215,7 @@ class Trainer:
                     else:
                         lr = config.learning_rate
 
-                    if config.model_architecture=='enformer_pytorch':
+                    if config.model_architecture=='enformer_pytorch' or 'enformer_pytorch_adjust':
                         logits = model(x)['human']
                     else:
                         logits = model(x)
@@ -373,7 +373,10 @@ class Trainer:
                     # forward the model
                     with torch.set_grad_enabled(False):
 
-                        logits = model(x)
+                        if config.model_architecture=='enformer_pytorch' or 'enformer_pytorch_adjust':
+                            logits = model(x)['human']
+                        else:
+                            logits = model(x)
 
                         validation_loss_sum += loss_function(logits,targets)
                         validation_it_total = validation_it_total+1
