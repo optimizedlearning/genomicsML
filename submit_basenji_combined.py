@@ -5,7 +5,7 @@ from torch.nn import functional as F
 
 import os
 
-import model.model_classic_basenji as model
+import model.model_basenji as model
 import model.ss_model as ss_model
 import model.training_loop_reg as trainer
 import loader.pickledataset as dataset
@@ -14,6 +14,7 @@ import wandb
 from loader.expanded_basenji import BasenjiDataset
 from enformer_pytorch import Enformer
 from enformer_pytorch.modeling_enformer_adjust import Enformer_adjust
+from model.model_basenji_rewrite import Enformer_ori
 ################################################################
 import argparse
 
@@ -25,7 +26,6 @@ parser.add_argument('--epochs', '-e', type=int, default=992)
 parser.add_argument('--numlines', type=int, default=992, help='number of lines of training data to process')
 parser.add_argument('--validation_numlines', type=int, default=992, help='number of lines of validation data to process')
 parser.add_argument('--lr_decay', default='true',type=str, choices=['true', 'false'])
-parser.add_argument('--seq_len', type=int, default=100000, help='number of base pairs in one training sequences.')
 parser.add_argument('--logdir', default='./runs/', help='Tensorboard logdir')
 parser.add_argument('--wandb_project', default=None, help='set wandb project default loads from wand login setting in environment variable')
 parser.add_argument('--script_name', default=None, help='name and time stamp of the submit script')
@@ -50,6 +50,7 @@ parser.add_argument('--br_resid_pdrop', type=float, default=0.0)
 parser.add_argument('--br_attn_pdrop', type=float, default=0.0)
 parser.add_argument('--br_loaddir', default=None, help='Pretrained model loaddir')
 parser.add_argument('--br_pretrain_tag',type=str, default='no_pretrain',choices=['no_pretrain', '6000', '7000', '3500'])
+parser.add_argument('--br_seq_len', type=int, default=100000, help='number of base pairs in one training sequences.')
 
 
 # State space model parameters
@@ -109,14 +110,12 @@ lr = args.learning_rate
 lr_decay= args.lr_decay
 batch_size=args.batch_size
 
-seq_len=args.seq_len
+
 epochs=args.epochs
 numlines=(args.numlines-(args.numlines%args.batch_size))
 validation_numlines=args.validation_numlines
 logdir=args.logdir
-
 timestamp=args.timestamp
-
 script_name=args.script_name
 organism_tag=args.organism_tag
 loss_type=args.loss_type
@@ -132,6 +131,7 @@ br_pretrain_tag=args.br_pretrain_tag
 br_embd_pdrop=args.br_embd_pdrop
 br_resid_pdrop=args.br_resid_pdrop
 br_attn_pdrop=args.br_attn_pdrop
+br_seq_len=args.br_seq_len
 
 efa_enformer_n_layer=args.efa_enformer_n_layer
 efa_no_batch_norm = args.efa_no_batch_norm
@@ -166,7 +166,7 @@ if args.model_architecture == 'bert':
             br_n_head=20
             br_n_embd=6000
             br_loaddir= "./runs/embd_lr3e-4/lrdecay1/bs16/n_att_layer1/head20/n_embd6000/seq_len100000/em_dr0/res_dr0/att_dr/epoch20/nlines100000/04-15-2022_02-37-06/model"
-            mconf = BERTConfig(n_input_val,n_output_val,seq_len=seq_len,n_attention_layer=br_n_attention_layer,n_head=br_n_head,n_embd=br_n_embd, attn_pdrop=br_attn_pdrop,resid_pdrop=br_resid_pdrop, embd_pdrop=br_embd_pdrop,exp_num=exp_num, freeze_pretrained_layer=freeze_pretrained_layers)
+            mconf = BERTConfig(n_input_val,n_output_val,seq_len=br_seq_len,n_attention_layer=br_n_attention_layer,n_head=br_n_head,n_embd=br_n_embd, attn_pdrop=br_attn_pdrop,resid_pdrop=br_resid_pdrop, embd_pdrop=br_embd_pdrop,exp_num=exp_num, freeze_pretrained_layer=freeze_pretrained_layers)
             model = BERT(mconf)
 
         elif args.br_pretrain_tag == '7000':
@@ -175,7 +175,7 @@ if args.model_architecture == 'bert':
             br_n_head=10
             br_n_embd=7000
             br_loaddir = "./runs/embd_lr3e-4/lrdecay1/bs16/n_att_layer1/head10/n_embd7000/seq_len100000/em_dr0/res_dr0/att_dr/epoch20/nlines100000/04-15-2022_02-39-58/model"
-            mconf = BERTConfig(n_input_val,n_output_val,seq_len=seq_len,n_attention_layer=br_n_attention_layer,n_head=br_n_head,n_embd=br_n_embd, attn_pdrop=br_attn_pdrop,resid_pdrop=br_resid_pdrop, embd_pdrop=br_embd_pdrop,exp_num=exp_num, freeze_pretrained_layer=freeze_pretrained_layers)
+            mconf = BERTConfig(n_input_val,n_output_val,seq_len=br_seq_len,n_attention_layer=br_n_attention_layer,n_head=br_n_head,n_embd=br_n_embd, attn_pdrop=br_attn_pdrop,resid_pdrop=br_resid_pdrop, embd_pdrop=br_embd_pdrop,exp_num=exp_num, freeze_pretrained_layer=freeze_pretrained_layers)
             model = BERT(mconf)
             
         elif args.br_pretrain_tag == '3500':
@@ -183,7 +183,7 @@ if args.model_architecture == 'bert':
             br_n_head=4
             br_n_embd=3500
             br_loaddir = "./runs_performer/classic_transformer_4embd_lr3e-4/lrdecay1/bs8/n_att_layer5/head4/n_embd3500/seq_len100000/epoch20/nlines100000/04-23-2022_13-33-43/model"
-            mconf = BERTConfig(n_input_val,n_output_val,seq_len=seq_len,n_attention_layer=br_n_attention_layer,n_head=br_n_head,n_embd=br_n_embd, attn_pdrop=br_attn_pdrop,resid_pdrop=br_resid_pdrop, embd_pdrop=br_embd_pdrop,exp_num=exp_num, freeze_pretrained_layer=freeze_pretrained_layers)
+            mconf = BERTConfig(n_input_val,n_output_val,seq_len=br_seq_len,n_attention_layer=br_n_attention_layer,n_head=br_n_head,n_embd=br_n_embd, attn_pdrop=br_attn_pdrop,resid_pdrop=br_resid_pdrop, embd_pdrop=br_embd_pdrop,exp_num=exp_num, freeze_pretrained_layer=freeze_pretrained_layers)
             model = BERT(mconf)
 
         model =torch.nn.DataParallel(model)
@@ -207,7 +207,7 @@ if args.model_architecture == 'bert':
         else:
             freeze_pretrained_layers=False
     else: 
-        mconf = BERTConfig(n_input_val,n_output_val,seq_len=seq_len,n_attention_layer=br_n_attention_layer,n_head=br_n_head,n_embd=br_n_embd, attn_pdrop=br_attn_pdrop,resid_pdrop=br_resid_pdrop, embd_pdrop=br_embd_pdrop,exp_num=exp_num, freeze_pretrained_layer=freeze_pretrained_layers)
+        mconf = BERTConfig(n_input_val,n_output_val,seq_len=br_seq_len,n_attention_layer=br_n_attention_layer,n_head=br_n_head,n_embd=br_n_embd, attn_pdrop=br_attn_pdrop,resid_pdrop=br_resid_pdrop, embd_pdrop=br_embd_pdrop,exp_num=exp_num, freeze_pretrained_layer=freeze_pretrained_layers)
         model = BERT(mconf)    
         
     if args.zero_last_layer:
@@ -257,7 +257,24 @@ elif args.model_architecture == 'enformer_pytorch_adjust':
     **efa_config_args,
     
     )
+elif args.model_architecture == 'enformer_rewrite':
+    print("enter enformer rewrite")
     
+    efa_prefix = 'efa_'
+    efa_config_args = {argname[len(efa_prefix):]: argval for argname, argval in vars(args).items() if argname.find(efa_prefix) == 0}
+    
+
+    model = Enformer_ori.from_hparams(
+    dim = 1536,
+    depth = efa_enformer_n_layer, #11,
+    #depth = 11, # the orignial one is 11
+    heads = 8,
+    output_heads = dict(human = 5313),#, mouse = 1643),
+    target_length = 896,
+    #**ef_config_args,
+    **efa_config_args,
+    
+    )
 
 
 else:
