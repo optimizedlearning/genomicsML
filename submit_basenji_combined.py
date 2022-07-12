@@ -5,7 +5,7 @@ from torch.nn import functional as F
 
 import os
 
-import model.model_basenji as model
+import model.model_basenji as bert_model
 import model.ss_model as ss_model
 import model.training_loop_reg as trainer
 import loader.pickledataset as dataset
@@ -14,7 +14,8 @@ import wandb
 from loader.expanded_basenji import BasenjiDataset
 from enformer_pytorch import Enformer
 from enformer_pytorch.modeling_enformer_adjust import Enformer_adjust
-from model.model_basenji_rewrite import Enformer_ori
+import model.model_basenji_rewrite_our as our_model_rewrite
+import model.model_basenji_rewrite_enformer as Enformer_rewrite_enformer
 ################################################################
 import argparse
 
@@ -36,9 +37,6 @@ parser.add_argument('--max_train_examples', type=int, default=0, help='maximum n
 parser.add_argument('--validate', type=str, default='true', choices=['true', 'false'])
 parser.add_argument('--notes', default=None,type=str, help='any special thing that this trial has')
 parser.add_argument('--loss_type', default=None,type=str, help='type of loss function',choices=['manual_poisson', 'torch_poisson', 'MSE','cross_entropy'])
-parser.add_argument('--freeze_pretrained_layers', default='false',type=str, choices=['true', 'false'])
-parser.add_argument('--zero_last_layer', default='true',type=str, choices=['true', 'false'])
-parser.add_argument('--unfreeze_pretrained_layers', type=int, default=0)
 parser.add_argument('--model_architecture', type=str, default='bert', help='which kind of model to run (i.e. bert vs statespace vs enformer_pytorch)')
 
 # Bert model 
@@ -51,7 +49,40 @@ parser.add_argument('--br_attn_pdrop', type=float, default=0.0)
 parser.add_argument('--br_loaddir', default=None, help='Pretrained model loaddir')
 parser.add_argument('--br_pretrain_tag',type=str, default='no_pretrain',choices=['no_pretrain', '6000', '7000', '3500'])
 parser.add_argument('--br_seq_len', type=int, default=100000, help='number of base pairs in one training sequences.')
+parser.add_argument('--br_freeze_pretrained_layers', default='false',type=str, choices=['true', 'false'])
+parser.add_argument('--br_zero_last_layer', default='true',type=str, choices=['true', 'false'])
+parser.add_argument('--br_unfreeze_pretrained_layers', type=int, default=0)
 
+
+# rewrite our model 
+parser.add_argument('--ro_n_attention_layer', type=int, default=12)
+parser.add_argument('--ro_n_head', type=int, default=12)
+parser.add_argument('--ro_n_embd', type=int, default=768)
+parser.add_argument('--ro_n_encod', type=int, default=5)
+parser.add_argument('--ro_embd_pdrop', type=float, default=0.0)
+parser.add_argument('--ro_resid_pdrop', type=float, default=0.0)
+parser.add_argument('--ro_attn_pdrop', type=float, default=0.0)
+parser.add_argument('--ro_seq_len', type=int, default=196608, help='number of base pairs in one training sequences.')
+parser.add_argument('--ro_token_embd', type=str, default='false', choices=['true', 'false'])
+parser.add_argument('--ro_posi_embd', type=str, default='false', choices=['true', 'false'])
+parser.add_argument('--ro_mid_norm', type=str, default='false', choices=['true', 'false'])
+parser.add_argument('--ro_final_pointwise', type=str, default='false', choices=['true', 'false'])
+parser.add_argument('--ro_enformer_attention', type=str, default='false', choices=['true', 'false'])
+parser.add_argument('--ro_enformer_conv', type=str, default='false', choices=['true', 'false'])
+parser.add_argument('--ro_softplus', type=str, default='false', choices=['true', 'false'])
+
+parser.add_argument('--ro_enformer_dim', type=int, default=1280)
+parser.add_argument('--ro_enformer_depth', type=int, default=5)
+parser.add_argument('--ro_enformer_heads', type=int, default=8)
+parser.add_argument('--ro_enformer_target_length', type=int, default=896)
+parser.add_argument('--ro_enformer_attn_dim_key', type=int, default=64)
+parser.add_argument('--ro_enformer_dropout_rate', type=float, default=0.4)
+parser.add_argument('--ro_enformer_attn_dropout', type=float, default=0.05)
+parser.add_argument('--ro_enformer_pos_dropout', type=float, default=0.01)
+parser.add_argument('--ro_enformer_use_checkpointing', type=str, default='true', choices=['true', 'false'])
+parser.add_argument('--ro_enformer_use_convnext', type=str, default='false', choices=['true', 'false'])
+parser.add_argument('--ro_enformer_num_downsamples', type=int, default=7)
+parser.add_argument('--ro_enformer_dim_divisible_by', type=int, default=128)
 
 # State space model parameters
 parser.add_argument('--ss_n_encode', type=int, default=6, help='number of items in the encoding vocab')
@@ -88,8 +119,18 @@ args.efa_no_batch_norm = args.efa_no_batch_norm == 'true'
 args.efa_no_residual = args.efa_no_residual == 'true'
 args.efa_change_attention_pool_to_max_pool = args.efa_change_attention_pool_to_max_pool == 'true'
 args.efa_change_relative_positional_encod_to_normal = args.efa_change_relative_positional_encod_to_normal == 'true'
-args.freeze_pretrained_layers= args.freeze_pretrained_layers== 'true'
-args.lr_decay = args.lr_decay== 'true'
+args.br_freeze_pretrained_layers= args.br_freeze_pretrained_layers == 'true'
+args.lr_decay = args.lr_decay == 'true'
+
+args.ro_token_embd = args.ro_token_embd == 'true'
+args.ro_posi_embd = args.ro_posi_embd == 'true'
+args.ro_mid_norm = args.ro_mid_norm == 'true'
+args.ro_final_pointwise = args.ro_final_pointwise == 'true'
+args.ro_enformer_attention = args.ro_enformer_attention == 'true'
+args.ro_enformer_conv = args.ro_enformer_conv == 'true'
+args.ro_softplus = args.ro_softplus == 'true'
+args.ro_enformer_use_checkpointing = args.ro_enformer_use_checkpointing == 'true'
+
 ################################################################
 
 
@@ -119,8 +160,6 @@ timestamp=args.timestamp
 script_name=args.script_name
 organism_tag=args.organism_tag
 loss_type=args.loss_type
-unfreeze_pretrained_layers=args.unfreeze_pretrained_layers
-freeze_pretrained_layers=args.freeze_pretrained_layers
 
 
 br_n_attention_layer = args.br_n_attention_layer
@@ -132,6 +171,9 @@ br_embd_pdrop=args.br_embd_pdrop
 br_resid_pdrop=args.br_resid_pdrop
 br_attn_pdrop=args.br_attn_pdrop
 br_seq_len=args.br_seq_len
+br_unfreeze_pretrained_layers=args.br_unfreeze_pretrained_layers
+br_freeze_pretrained_layers=args.br_freeze_pretrained_layers
+
 
 efa_enformer_n_layer=args.efa_enformer_n_layer
 efa_no_batch_norm = args.efa_no_batch_norm
@@ -154,8 +196,8 @@ if organism_tag=='human':
 
 if args.model_architecture == 'bert':
     
-    BERT = model.BERT
-    BERTConfig = model.BERTConfig
+    BERT = bert_model.BERT
+    BERTConfig = bert_model.BERTConfig
     n_input_val = 1
     n_output_val = 1
     
@@ -239,6 +281,7 @@ elif args.model_architecture == 'enformer_pytorch':
     target_length = 896,
     
     )
+
 elif args.model_architecture == 'enformer_pytorch_adjust':
     print("enter enformer_pytorch adjust")
     
@@ -257,14 +300,33 @@ elif args.model_architecture == 'enformer_pytorch_adjust':
     **efa_config_args,
     
     )
-elif args.model_architecture == 'enformer_rewrite':
+
+elif args.model_architecture == 'enformer_rewrite_our':
     print("enter enformer rewrite")
     
-    efa_prefix = 'efa_'
-    efa_config_args = {argname[len(efa_prefix):]: argval for argname, argval in vars(args).items() if argname.find(efa_prefix) == 0}
+    n_input_val = 1
+    n_output_val = 1
+    
+    ro_prefix = 'ro_'
+    ro_config_args = {argname[len(ro_prefix):]: argval for argname, argval in vars(args).items() if argname.find(ro_prefix) == 0}
+    ro_config_args['target_len'] = args.target_len
+    ro_config_args['n_input'] = n_input_val
+    ro_config_args['n_output'] = n_output_val
+    ro_config_args['exp_num'] = exp_num
+    ro_config_args['enformer_output_heads']=dict(human = 5313)
+    print("ro_config_args",ro_config_args)
+    mconf = our_model_rewrite.BERTConfig(**ro_config_args)
+    model = our_model_rewrite.BERT_rewrite(mconf)
+
+elif args.model_architecture == 'enformer_rewrite_enformer':
+    print("enter enformer")
+    
+    ro_prefix = 'efa_'
+    ro_config_args = {argname[len(ro_prefix):]: argval for argname, argval in vars(args).items() if argname.find(ro_prefix) == 0}
     
 
-    model = Enformer_ori.from_hparams(
+
+    model = Enformer_rewrite_enformer.from_hparams(
     dim = 1536,
     depth = efa_enformer_n_layer, #11,
     #depth = 11, # the orignial one is 11
@@ -272,10 +334,9 @@ elif args.model_architecture == 'enformer_rewrite':
     output_heads = dict(human = 5313),#, mouse = 1643),
     target_length = 896,
     #**ef_config_args,
-    **efa_config_args,
+    **ro_config_args,
     
     )
-
 
 else:
     raise ValueError('unknown model architecture!')
@@ -301,8 +362,8 @@ tconf = TrainerConfig(epochs=epochs, batch_size=batch_size,
                     organism=organism_tag,
                     pretrain_tag=br_pretrain_tag,
                     loss_type=loss_type,
-                    freeze_pretrained_layers=freeze_pretrained_layers,
-                    unfreeze_pretrained_layers=unfreeze_pretrained_layers,
+                    freeze_pretrained_layers=br_freeze_pretrained_layers,
+                    unfreeze_pretrained_layers=br_unfreeze_pretrained_layers,
                     max_train_examples=args.max_train_examples,
                     validate=args.validate,
                     model_architecture= args.model_architecture)

@@ -19,9 +19,9 @@
 #$ -m e
 
 # Set maximum time to 20 days
-## -l h_rt=600:00:00
+#$ -l h_rt=600:00:00
 
-#$ -l gpu_memory=32
+# -l gpu_memory=32
 
 module load python3
 module load pytorch
@@ -31,48 +31,88 @@ source env/bin/activate
 
 # Share variables
 lr=1e-4
-batch_size=2 #1 #5
+batch_size=1 #1 #5
 numlines=29295
 #numlines=8
 validation_numlines=2213
 #validation_numlines=4
-seq_len=100000
+
+# training values 
 epochs=10
 lr_decay='true'
 organism_tag='human'
-script_name=$FOO
-wandb_project='array_tuning' # 'test_fangrui' #  'compare' #
+#script_name=$FOO
 loss_type='manual_poisson' # options: MSE, manual_poisson, torch_poisson, cross_entropy
-freeze_pretrained_layers='false' #'True'# haven't figured uot how to use boolean so string for now 
-unfreeze_pretrained_layers=0 # if this number more than 0 then unfreeze the pretrained layers after # iteration
-zero_last_layer='false' 
-notes="this_one_has_batch_norm_in_conv"
-model_architecture='enformer_pytorch_adjust' #'bert' #'enformer_pytorch' # 
 
-efa_enformer_n_layer=11
+# general info
+wandb_project='test_fangrui' # 'array_tuning' #'array_tuning' #  'compare' #
+model_architecture='enformer_rewrite_our' #'enformer_pytorch' # 'enformer_rewrite_2' #'enformer_pytorch_adjust' #'bert' #'bert' #
+notes="Try_to_be_same_no_final_pointwise"
+
+
+# enformer adjust 
+efa_enformer_n_layer=5
 efa_no_batch_norm='false'
 efa_no_residual='false'
 efa_change_attention_pool_to_max_pool='false'
 efa_change_relative_positional_encod_to_normal='false'
 
+
+
+# bert
 br_embd_pdrop=0
 br_resid_pdrop=0
 br_attn_pdrop=0
-br_pretrain_tag='7000' # this variable can be 'no_pretrain', '3500', '6000', '7000'
+br_pretrain_tag='no_pretrain' # this variable can be 'no_pretrain', '3500', '6000', '7000'
+br_seq_len=196608
+br_freeze_pretrained_layers='false' #'True'# haven't figured uot how to use boolean so string for now 
+br_unfreeze_pretrained_layers=0 # if this number more than 0 then unfreeze the pretrained layers after # iteration
+br_zero_last_layer='false' 
 
+
+# rewrite our model 
+ro_n_attention_layer=5
+ro_n_head=8
+ro_n_embd=1536
+ro_embd_pdrop=0
+ro_resid_pdrop=0
+ro_attn_pdrop=0
+ro_seq_len=196608
+ro_n_encod=4
+ro_token_embd='false'
+ro_posi_embd='true'
+ro_mid_norm='false'
+ro_final_pointwise='false'
+ro_enformer_attention='false'
+ro_enformer_conv='false'
+ro_softplus='true'
+
+
+ro_enformer_dim=1536
+ro_enformer_depth=5
+ro_enformer_heads=8
+ro_enformer_target_length=896
+ro_enformer_attn_dim_key=64
+ro_enformer_dropout_rate=0.4
+ro_enformer_attn_dropout=0.05
+ro_enformer_pos_dropout=0.01
+ro_enformer_use_checkpointing='true'
+ro_enformer_use_convnext='false'
+ro_enformer_num_downsamples=7    # genetic sequence is downsampled 2 ** 7 == 128x in default Enformer - can be changed for higher resolution
+ro_enformer_dim_divisible_by=128
 
 
 timestamp=$(date +%m-%d-%Y_%H-%M-%S)
 logging_path_root=./runs_basenji
-logging_path="${logging_path_root}/$organism_tag/$model_type_tag/$br_pretrain_tag/lr$lr/lrdecay$lr_decay/bs$batch_size/br_n_att_layer$br_n_attention_layer/br_head$br_n_head/br_n_embd$br_n_embd/seq_len$seq_len/epoch$epochs/nlines$numlines/$timestamp"
+logging_path="${logging_path_root}/$organism_tag/$model_type_tag/$br_pretrain_tag/lr$lr/lrdecay$lr_decay/bs$batch_size/br_n_att_layer$br_n_attention_layer/br_head$br_n_head/br_n_embd$br_n_embd/seq_len$br_seq_len/epoch$epochs/nlines$numlines/$timestamp"
 
 
 
 if [ $br_pretrain_tag == 'no_pretrain' ]; then 
     # The following 3 variables can be changed 
-    br_n_attention_layer=1
-    br_n_head=20
-    br_n_embd=6000 
+    br_n_attention_layer=5
+    br_n_head=10
+    br_n_embd=3500 
     
 elif [ $br_pretrain_tag == '6000' ]; then 
     # The following 3 variables might not be changed because only one model of this n_embd is trained
@@ -107,15 +147,12 @@ python submit_basenji_combined.py \
 --batch_size $batch_size \
 --numlines $numlines \
 --validation_numlines $validation_numlines \
---seq_len $seq_len \
+--br_seq_len $br_seq_len \
 --epochs $epochs \
 --organism_tag $organism_tag \
 --timestamp $timestamp \
 --loss_type $loss_type \
 --notes $notes \
---freeze_pretrained_layers $freeze_pretrained_layers \
---unfreeze_pretrained_layers $unfreeze_pretrained_layers \
---zero_last_layer $zero_last_layer \
 --model_architecture $model_architecture \
 --wandb_project $wandb_project \
 --logdir $logging_path \
@@ -126,6 +163,36 @@ python submit_basenji_combined.py \
 --br_embd_pdrop $br_embd_pdrop \
 --br_resid_pdrop $br_resid_pdrop \
 --br_attn_pdrop $br_attn_pdrop \
+--br_freeze_pretrained_layers $br_freeze_pretrained_layers \
+--br_unfreeze_pretrained_layers $br_unfreeze_pretrained_layers \
+--br_zero_last_layer $br_zero_last_layer \
+--ro_n_attention_layer $ro_n_attention_layer \
+--ro_n_head $ro_n_head \
+--ro_n_embd $ro_n_embd \
+--ro_embd_pdrop $ro_embd_pdrop \
+--ro_resid_pdrop $ro_resid_pdrop \
+--ro_attn_pdrop $ro_attn_pdrop \
+--ro_seq_len $ro_seq_len \
+--ro_token_embd $ro_token_embd \
+--ro_posi_embd $ro_posi_embd \
+--ro_n_encod $ro_n_encod \
+--ro_mid_norm $ro_mid_norm \
+--ro_final_pointwise $ro_final_pointwise \
+--ro_enformer_attention $ro_enformer_attention \
+--ro_enformer_conv $ro_enformer_conv \
+--ro_softplus $ro_softplus \
+--ro_enformer_dim $ro_enformer_dim \
+--ro_enformer_depth $ro_enformer_depth \
+--ro_enformer_heads $ro_enformer_heads \
+--ro_enformer_target_length $ro_enformer_target_length \
+--ro_enformer_attn_dim_key $ro_enformer_attn_dim_key \
+--ro_enformer_dropout_rate $ro_enformer_dropout_rate \
+--ro_enformer_attn_dropout $ro_enformer_attn_dropout \
+--ro_enformer_pos_dropout $ro_enformer_pos_dropout \
+--ro_enformer_use_checkpointing $ro_enformer_use_checkpointing \
+--ro_enformer_use_convnext $ro_enformer_use_convnext \
+--ro_enformer_num_downsamples $ro_enformer_num_downsamples \
+--ro_enformer_dim_divisible_by $ro_enformer_dim_divisible_by \
 --efa_enformer_n_layer $efa_enformer_n_layer \
 --efa_no_batch_norm $efa_no_batch_norm \
 --efa_no_residual $efa_no_residual \

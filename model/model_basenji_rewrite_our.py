@@ -17,8 +17,7 @@ import model.utils as utils
 import math
 from torch.utils.checkpoint import checkpoint_sequential
 from enformer_pytorch.data import str_to_one_hot, seq_indices_to_one_hot
-from enformer_pytorch.config_enformer import EnformerConfig
-from transformers import PreTrainedModel
+
 
 
 
@@ -115,7 +114,8 @@ def get_positional_embed(seq_len, feature_size, device):
     ]
 
     num_components = len(feature_functions) * 2
-
+    print("feature_size",feature_size)
+    print("num_components",num_components)
     if (feature_size % num_components) != 0:
         raise ValueError(f'feature size is not divisible by number of components ({num_components})')
 
@@ -138,36 +138,6 @@ def relative_shift(x):
     x = x.reshape(-1, h, t1, t2 - 1)
     return x[..., :((t2 + 1) // 2)]
 
-
-class BERTConfig:
-
-    """Consider what variables to be added with value and what other to be chose by user"""
-    embd_pdrop = 0
-    resid_pdrop = 0
-    attn_pdrop = 0
-
-    n_embd= 1024
-    block_size =100000
-    n_head = 8
-    n_attention_layer = 6
-    n_channel_cnn = 64
-    n_intermediate = None
-    max_short_seq_len=2000
-    seq_len=100000
-    n_encod = 5
-    exp_num = 1643
-    target_len = 896
-    conv_norm_type = 'batch_norm' # 'layer_norm'
-     
-
-
-    def __init__(self, n_input_val, n_output, seq_len,**kwargs):
-
-        self.n_input_val = n_input_val
-        self.n_output = n_output
-        self.seq_len=seq_len
-        for k,v in kwargs.items():
-            setattr(self, k ,v)
 
 
 ##################################
@@ -241,9 +211,7 @@ def ConvBlock(dim, dim_out = None, kernel_size = 1):
         GELU(),
         nn.Conv1d(dim, default(dim_out, dim), kernel_size, padding = kernel_size // 2)
     )
-
-   
-
+    
 class Attention(nn.Module):
     def __init__(
         self,
@@ -259,7 +227,7 @@ class Attention(nn.Module):
         super().__init__()
         self.scale = dim_key ** -0.5
         self.heads = heads
-
+        
         self.to_q = nn.Linear(dim, dim_key * heads, bias = False)
         self.to_k = nn.Linear(dim, dim_key * heads, bias = False)
         self.to_v = nn.Linear(dim, dim_value * heads, bias = False)
@@ -294,6 +262,7 @@ class Attention(nn.Module):
 
         content_logits = einsum('b h i d, b h j d -> b h i j', q + self.rel_content_bias, k)
 
+        print("self.num_rel_pos_features", self.num_rel_pos_features)
         positions = get_positional_embed(n, self.num_rel_pos_features, device)
         positions = self.pos_dropout(positions)
         rel_k = self.to_rel_k(positions)
@@ -309,9 +278,6 @@ class Attention(nn.Module):
         out = einsum('b h i j, b h j d -> b h i d', attn, v)
         out = rearrange(out, 'b h n d -> b n (h d)')
         return self.to_out(out)
-
-
-
 
 
 ##################################
@@ -346,7 +312,6 @@ class ConvBlock_class(nn.Module):
         x = GELU(x)
         x = self.conv(x)
         return x
-    
 
 class Conv_Embedding(nn.Module):
     def __init__(self, config):
@@ -354,7 +319,7 @@ class Conv_Embedding(nn.Module):
 
         self.config = config
 
-        self.encod = nn.Embedding(config.n_encod,config.n_encod)
+        
         # The first parameter is num_embeddings (int) – size of the dictionary of embeddings
         # The second parameter is embedding_dim (int) – the size of each embedding vector
         # The n_encod is 5.
@@ -372,13 +337,13 @@ class Conv_Embedding(nn.Module):
         
     def forward(self, x):
 
-        x = self.encod(x)#.view(b,small_seq_len,w) # [B, L, H]
-        x = utils.extract_center(x, self.config.seq_len) # [B, S=seq_len, H]
-        # print("after encod", x.size())
+        # x = self.encod(x)#.view(b,small_seq_len,w) # [B, L, H]
+        # x = utils.extract_center(x, self.config.seq_len) # [B, S=seq_len, H]
+        # print("before cnn", x.size())
 
         
         #b, small_seq_len, w = x.size()
-        x = x.transpose(1, 2)
+        # x = x.transpose(1, 2)
         
         # x = self.batch_norm1(x)
         # x = F.relu(x)
@@ -395,13 +360,18 @@ class Conv_Embedding(nn.Module):
         x = self.cnn3(x)
         # print("after conv3", x.size())
         #x = F.relu(x)
-        x = x.transpose(1, 2)
+        # x = x.transpose(1, 2)
         return x
 
-class Postion_Embeddings(nn.Module):
+class Position_Embeddings(nn.Module):
     def __init__(self, config):
         super().__init__()
-        self.pos_emb= nn.Parameter(torch.zeros(1, config.max_short_seq_len, config.n_embd))
+        if config.enformer_conv:
+            self.pos_emb= nn.Parameter(torch.zeros(1, config.max_short_seq_len, config.enformer_dim))
+            # print("config.enformer_dim", config.enformer_dim)
+        else:
+            self.pos_emb= nn.Parameter(torch.zeros(1, config.max_short_seq_len, config.n_embd))
+            # print("config.n_embd",config.n_embd)
         #self.tok_emb= nn.Linear(config.n_input_val, config.n_embd)
         self.drop = nn.Dropout(config.embd_pdrop)
 
@@ -410,10 +380,11 @@ class Postion_Embeddings(nn.Module):
 
         position_embeddings = self.pos_emb[:,:seq_len,:]
         #tensor= self.tok_emb(tensor)
+        # print("tensor.size()", tensor.size())
+        # print("position_embeddings.size()", position_embeddings.size())
         tensor = self.drop(tensor + position_embeddings)
 
         return tensor
-
 
 class SelfAttention(nn.Module):
     def __init__(self, config):
@@ -453,16 +424,16 @@ class SelfAttention(nn.Module):
 
         return y
 
-
 class Block(nn.Module):
     def __init__(self, config):
         super().__init__()
         self.ln1 = nn.LayerNorm(config.n_embd)
         self.ln2 = nn.LayerNorm(config.n_embd)
         self.attn = SelfAttention(config)
+        # print("config.n_embd",config.n_embd)
 
-
-        n_intermediate = config.n_intermediate
+        # n_intermediate = config.n_intermediate
+        n_intermediate = None
         if n_intermediate is None:
             n_intermediate = config.n_embd#4 *config.n_embd
 
@@ -491,49 +462,17 @@ class Block(nn.Module):
 
 class BERTConfig:
 
-    """Consider what variables to be added with value and what other to be chose by user"""
-    embd_pdrop = 0
-    resid_pdrop = 0
-    attn_pdrop = 0
+    
+    def __init__(self, n_input, n_output, seq_len,**kwargs):
 
-    n_embd= 1024
-    block_size =100000
-    n_head = 8
-    n_attention_layer = 6
-    n_channel_cnn = 64
-    n_intermediate = None
-    max_short_seq_len=2000
-    seq_len=100000
-    n_encod = 5
-    exp_num = 1643
-    target_len = 896
-    dim = n_embd
-     
-
-
-    def __init__(self, n_input_val, n_output, seq_len,**kwargs):
-
-        self.n_input_val = n_input_val
+        self.n_input = n_input
         self.n_output = n_output
         self.seq_len=seq_len
         for k,v in kwargs.items():
             setattr(self, k ,v)
+        self.max_short_seq_len = 2000
+
         
-        self.dim = 1536
-        self.depth = 11
-        self.heads = 8
-        self.output_heads = dict(human = 5313)
-        self.target_length = 896
-        self.attn_dim_key = 64
-        self.dropout_rate = 0.4
-        self.attn_dropout = 0.05
-        self.pos_dropout = 0.01
-        self.use_checkpointing = False
-        self.use_convnext = False
-        self.num_downsamples = 7    # genetic sequence is downsampled 2 ** 7 == 128x in default Enformer - can be changed for higher resolution
-        self.dim_divisible_by = 128
-
-
 
 
 class BERT_rewrite(nn.Module):
@@ -541,88 +480,144 @@ class BERT_rewrite(nn.Module):
     def __init__(self, config):
         super().__init__()
 
+        ##########################
+        # numbers
+        ##########################
         self.config = config
-        # self.acnn = Conv_Embedding(config)
-        self.aembd = Postion_Embeddings(config)
-
-        # self.blocks = nn.Sequential(*[Block(config)
-        #                for _ in range(config.n_attention_layer)])
-        self.norm = nn.LayerNorm(config.n_embd)
-        self.seq_len=config.seq_len
+        self.seq_len = config.seq_len
         self.dimension = config.exp_num
         self.exp_num = config.exp_num
-        # self.basenji_last_layer = nn.Linear(config.n_embd, self.exp_num, bias=True)
+        self.dim = config.enformer_dim
         
-
-        self.dim = config.dim
-        half_dim = config.dim // 2
-        twice_dim = config.dim * 2
-        # create stem
-        self.stem = nn.Sequential(
-            nn.Conv1d(4, half_dim, 15, padding = 7),
-            Residual(ConvBlock(half_dim)),
-            AttentionPool(half_dim, pool_size = 2)
-        )
-        # create conv tower
-        self.filter_list = exponential_linspace_int(half_dim, config.dim, num = (config.num_downsamples - 1), divisible_by = config.dim_divisible_by)
-        self.filter_list = [half_dim, *self.filter_list]
-        print("self.filter_list",self.filter_list)
-        conv_layers = []
-        for dim_in, dim_out in zip(self.filter_list[:-1], self.filter_list[1:]):
-            print("dim_in, dim_out",dim_in, dim_out)
-            conv_layers.append(nn.Sequential(
-                ConvBlock(dim_in, dim_out, kernel_size = 5),
-                Residual(ConvBlock(dim_out, dim_out, 1)),
-                AttentionPool(dim_out, pool_size = 2)
-            ))
-        self.conv_tower = nn.Sequential(*conv_layers)
-
-        transformer = []
-        for _ in range(config.n_attention_layer):
-            transformer.append(nn.Sequential(
-                Residual(nn.Sequential(
-                    nn.LayerNorm(config.dim),
-                    Attention(
-                        config.dim,
-                        heads = config.heads,
-                        dim_key = config.attn_dim_key,
-                        dim_value = config.dim // config.heads,
-                        dropout = config.attn_dropout,
-                        pos_dropout = config.pos_dropout,
-                        num_rel_pos_features = config.dim // config.heads
-                    ),
-                    nn.Dropout(config.dropout_rate)
-                )),
-                Residual(nn.Sequential(
-                    nn.LayerNorm(config.dim),
-                    nn.Linear(config.dim, config.dim * 2),
-                    nn.Dropout(config.dropout_rate),
-                    nn.ReLU(),
-                    nn.Linear(config.dim * 2, config.dim),
-                    nn.Dropout(config.dropout_rate)
+        
+        ##########################
+        # conv
+        ##########################
+        if not config.enformer_conv: 
+            self.acnn = Conv_Embedding(config)
+        else:
+            
+            # self.dim = config.dim
+            half_dim = self.dim // 2
+            twice_dim = self.dim * 2
+            # create stem
+            self.stem = nn.Sequential(
+                nn.Conv1d(4, half_dim, 15, padding = 7),
+                Residual(ConvBlock(half_dim)),
+                AttentionPool(half_dim, pool_size = 2)
+            )
+            # create conv tower
+            self.filter_list = exponential_linspace_int(half_dim, self.dim, num = (config.enformer_num_downsamples - 1), divisible_by = config.enformer_dim_divisible_by)
+            self.filter_list = [half_dim, *self.filter_list]
+            print("self.filter_list",self.filter_list)
+            conv_layers = []
+            for dim_in, dim_out in zip(self.filter_list[:-1], self.filter_list[1:]):
+                print("dim_in dim_out",dim_in, dim_out)
+                conv_layers.append(nn.Sequential(
+                    ConvBlock(dim_in, dim_out, kernel_size = 5),
+                    Residual(ConvBlock(dim_out, dim_out, 1)),
+                    AttentionPool(dim_out, pool_size = 2)
                 ))
-            ))
+            self.conv_tower = nn.Sequential(*conv_layers)
 
-        self.transformer = nn.Sequential(*transformer)
-        self.final_pointwise = nn.Sequential(
-            Rearrange('b n d -> b d n'),
-            ConvBlock(self.filter_list[-1], twice_dim, 1),
-            Rearrange('b d n -> b n d'),
-            nn.Dropout(config.dropout_rate / 8),
-            GELU()
-        )
-        self.basenji_last_layer=nn.Linear(self.dim * 2, self.exp_num)
-        self.softplus = nn.Softplus()
-        self.rearrange1= Rearrange('b n d -> b d n')
-        self.rearrange2= Rearrange('b d n -> b n d')
+
+
+        ##########################
+        # attention
+        ##########################
+        if not config.enformer_attention:
+            print("initialize bert attention")
+            self.blocks = nn.Sequential(*[Block(config)
+                       for _ in range(config.n_attention_layer)])
+        else:
+            print("initialize enformer attention")
+            transformer = []
+
+            # print("self.dim ", self.dim )
+            # print("config.enformer_heads", config.enformer_heads)
+            for _ in range(config.n_attention_layer):
+                transformer.append(nn.Sequential(
+                    Residual(nn.Sequential(
+                        nn.LayerNorm(self.dim),
+                        Attention(
+                            self.dim,
+                            heads = config.enformer_heads,
+                            dim_key = config.enformer_attn_dim_key,
+                            dim_value = self.dim // config.enformer_heads,
+                            dropout = config.enformer_attn_dropout,
+                            pos_dropout = config.enformer_pos_dropout,
+                            num_rel_pos_features = self.dim // config.enformer_heads
+                        ),
+                        nn.Dropout(config.enformer_dropout_rate)
+                    )),
+                    Residual(nn.Sequential(
+                        nn.LayerNorm(self.dim),
+                        nn.Linear(self.dim, self.dim * 2),
+                        nn.Dropout(config.enformer_dropout_rate),
+                        nn.ReLU(),
+                        nn.Linear(self.dim * 2, self.dim),
+                        nn.Dropout(config.enformer_dropout_rate)
+                    ))
+                ))
+
+            self.transformer = nn.Sequential(*transformer)
+
+
+        ##########################
+        # final pointwise 
+        ##########################
+        if not self.config.enformer_attention:
+            if self.config.final_pointwise: 
+                twice_dim = self.config.n_embd *2
+                self.final_pointwise = nn.Sequential(
+                    Rearrange('b n d -> b d n'),
+                    ConvBlock(self.filter_list[-1], twice_dim, 1),
+                    Rearrange('b d n -> b n d'),
+                    nn.Dropout(config.enformer_dropout_rate / 8),
+                    GELU()
+                )
+                self.basenji_last_layer=nn.Linear(self.config.n_embd*2, self.exp_num)
+            else:
+                self.basenji_last_layer=nn.Linear(self.config.n_embd, self.exp_num)
+
+        else: 
+            if self.config.final_pointwise: 
+                print("final pointwise init")
+                self.final_pointwise = nn.Sequential(
+                    Rearrange('b n d -> b d n'),
+                    ConvBlock(self.filter_list[-1], twice_dim, 1),
+                    Rearrange('b d n -> b n d'),
+                    nn.Dropout(config.enformer_dropout_rate / 8),
+                    GELU()
+                )
+                self.basenji_last_layer=nn.Linear(self.dim*2, self.exp_num)
+            else:
+                self.basenji_last_layer=nn.Linear(self.dim, self.exp_num)
+
+        ##########################
+        # others
+        ##########################
+        if self.config.softplus: 
+            self.softplus = nn.Softplus()
+        
+        if self.config.token_embd: 
+            self.encod = nn.Embedding(config.n_encod,config.n_encod)
+        
+        if self.config.posi_embd: 
+            self.aembd = Position_Embeddings(config)
+
+        if self.config.mid_norm:
+            print("mid norm init")
+            self.norm = nn.LayerNorm(config.n_embd)
+        # self.rearrange1= Rearrange('b n d -> b d n')
+        # self.rearrange2= Rearrange('b d n -> b n d')
 
 
     def get_features(self, x):
 
-        # x = idx[:,15536:115536]
-        # print(" in model x size ",idx.size())
-        # x = self.acnn(idx)
-        # print("before everthing ", x.size())
+        ##########################
+        # one hot 
+        ##########################
         if isinstance(x, list):
             # print("convert one hot str")
             x = str_to_one_hot(x)
@@ -630,49 +625,75 @@ class BERT_rewrite(nn.Module):
         elif x.dtype == torch.long:
             # print("convert one hot seq")
             x = seq_indices_to_one_hot(x)
-        
-        
-        # print("after one hot", x.size())
-        # x = seq_indices_to_one_hot(idx)
-        # x = x.transpose(1, 2)
-        x = self.rearrange1(x)
-        # print("before stem ", x.size())
-        x = self.stem(x)
-        # print("before conv tower ", x.size())
-        x = self.conv_tower(x)
-        # x = x.transpose(1, 2)
-        x = self.rearrange2(x)
-        # print("before conv", x.size())
-        
-        # print("before embd", x.size())
-        x = self.aembd(x) # This is the position embeding layer
-        # print("before transformer", x.size())
-        x = self.transformer(x)
-        # x = self.blocks(x)
-        # x = self.norm(x)
-
+            # print("one hot")
         
 
+        ##########################
+        # token embd
+        ##########################
+        if self.config.token_embd:
+            # print("x", x)
+            x = self.encod(x)
+            # print("encod")
+        
+        x = x.transpose(1, 2)
+
+        ##########################
+        # conv 
+        ##########################
+        if self.config.enformer_conv:
+            x = self.stem(x)
+            x = self.conv_tower(x)
+            # print("enformer cnn")
+        else:
+            x = self.acnn(x)
+            # print("normal cnn")
+        x = x.transpose(1, 2)
+
+        ##########################
+        # position embd
+        ##########################
+        if self.config.posi_embd:
+            x = self.aembd(x)
+
+
+        ##########################
+        # attention
+        ##########################
+        if self.config.enformer_attention:
+            x = self.transformer(x)
+            # print("enformer attention")
+
+        else:
+            x = self.blocks(x)
+            # print("normal attention")
+
+
+        if self.config.mid_norm:
+            x = self.norm(x)
+            
+        
+        ##########################
+        # extract center
+        ##########################
+        x = utils.extract_center(x, self.config.target_len)
+        # print("before final pointwise", x.size())
+
+        ##########################
+        # final pointwise
+        ##########################
+        if self.config.final_pointwise:
+            x = self.final_pointwise(x)
+            # print("final_pointwise use")
+        
+        
         return x
     def forward(self, x):
-        features = self.get_features(x)
-        # print("before extract", x.size())
-        x = utils.extract_center(features, self.config.target_len)
-        # x = features[:,52:948,:]
+        x = self.get_features(x)
         
-       
-        
-        b, small_seq_len, w = x.size()
-        # print("before final pointwise ", x.size())
-        x = self.final_pointwise(x)
-        # unroll = x.view(b,self.config.target_len,self.exp_num)
-        # print("unroll 1 ", unroll)
-        # print("before final basenji ", x.size())
         x = self.basenji_last_layer(x)
-        # print("before softplus ", x.size())
         x = self.softplus(x)
-        # print("unroll 2 ", unroll)
-        return x#.transpose(1, 2)
+        return x
 
 
     def get_save_dict(self, config_key=CONFIG_KEY_DEFAULT, state_dict_key=STATE_DICT_KEY_DEFAULT):
@@ -686,190 +707,4 @@ class BERT_rewrite(nn.Module):
 
 
 
-
-
-class Enformer_ori(PreTrainedModel):
-    config_class = EnformerConfig
-    base_model_prefix = "enformer"
-
-    @staticmethod
-    def from_hparams(**kwargs):
-        return Enformer_ori(EnformerConfig(**kwargs))
-
-    def __init__(self, config):
-        super().__init__(config)
-        
-        self.dim = config.dim
-        half_dim = config.dim // 2
-        twice_dim = config.dim * 2
-
-        # create stem
-
-        self.stem = nn.Sequential(
-            nn.Conv1d(4, half_dim, 15, padding = 7),
-            Residual(ConvBlock(half_dim)),
-            AttentionPool(half_dim, pool_size = 2)
-        )
-
-        # create conv tower
-
-        self.filter_list = exponential_linspace_int(half_dim, config.dim, num = (config.num_downsamples - 1), divisible_by = config.dim_divisible_by)
-        self.filter_list = [half_dim, *self.filter_list]
-
-        
-        print("self.filter_list",self.filter_list)
-        
-        conv_layers = []
-        for dim_in, dim_out in zip(self.filter_list[:-1], self.filter_list[1:]):
-            print("dim_in, dim_out",dim_in, dim_out)
-            conv_layers.append(nn.Sequential(
-                ConvBlock(dim_in, dim_out, kernel_size = 5),
-                Residual(ConvBlock(dim_out, dim_out, 1)),
-                AttentionPool(dim_out, pool_size = 2)
-            ))
-
-        self.conv_tower = nn.Sequential(*conv_layers)
-
-        # transformer
-
-        transformer = []
-        for _ in range(config.depth):
-            transformer.append(nn.Sequential(
-                Residual(nn.Sequential(
-                    nn.LayerNorm(config.dim),
-                    Attention(
-                        config.dim,
-                        heads = config.heads,
-                        dim_key = config.attn_dim_key,
-                        dim_value = config.dim // config.heads,
-                        dropout = config.attn_dropout,
-                        pos_dropout = config.pos_dropout,
-                        num_rel_pos_features = config.dim // config.heads
-                    ),
-                    nn.Dropout(config.dropout_rate)
-                )),
-                Residual(nn.Sequential(
-                    nn.LayerNorm(config.dim),
-                    nn.Linear(config.dim, config.dim * 2),
-                    nn.Dropout(config.dropout_rate),
-                    nn.ReLU(),
-                    nn.Linear(config.dim * 2, config.dim),
-                    nn.Dropout(config.dropout_rate)
-                ))
-            ))
-
-        self.transformer = nn.Sequential(*transformer)
-
-        # target cropping
-
-        self.target_length = config.target_length
-        self.crop_final = TargetLengthCrop(config.target_length)
-
-        # final pointwise
-
-        self.final_pointwise = nn.Sequential(
-            Rearrange('b n d -> b d n'),
-            ConvBlock(self.filter_list[-1], twice_dim, 1),
-            Rearrange('b d n -> b n d'),
-            nn.Dropout(config.dropout_rate / 8),
-            GELU()
-        )
-
-        # create trunk sequential module
-
-        self._trunk = nn.Sequential(
-            Rearrange('b n d -> b d n'),
-            self.stem,
-            self.conv_tower,
-            Rearrange('b d n -> b n d'),
-            self.transformer,
-            self.crop_final,
-            self.final_pointwise
-        )
-
-        # create final heads for human and mouse
-
-        self.add_heads(**config.output_heads)
-
-        # use checkpointing on transformer trunk
-
-        self.use_checkpointing = config.use_checkpointing
-
-    def add_heads(self, **kwargs):
-        self.output_heads = kwargs
-
-        self._heads = nn.ModuleDict(map_values(lambda features: nn.Sequential(
-            nn.Linear(self.dim * 2, features),
-            nn.Softplus()
-        ), kwargs))
-
-    def set_target_length(self, target_length):
-        crop_module = self._trunk[-2]
-        crop_module.target_length = target_length
-
-    @property
-    def trunk(self):
-        return self._trunk
-
-    @property
-    def heads(self):
-        return self._heads
-
-    def trunk_checkpointed(self, x):
-        x = rearrange(x, 'b n d -> b d n')
-        x = self.stem(x)
-        x = self.conv_tower(x)
-        x = rearrange(x, 'b d n -> b n d')
-        x = checkpoint_sequential(self.transformer, len(self.transformer), x)
-        x = self.crop_final(x)
-        x = self.final_pointwise(x)
-        return x
-
-    def forward(
-        self,
-        x,
-        target = None,
-        return_corr_coef = False,
-        return_embeddings = False,
-        return_only_embeddings = False,
-        head = None
-    ):
-        if isinstance(x, list):
-            x = str_to_one_hot(x)
-
-        elif x.dtype == torch.long:
-            x = seq_indices_to_one_hot(x)
-
-        no_batch = x.ndim == 2
-
-        if no_batch:
-            x = rearrange(x, '... -> () ...')
-
-        trunk_fn = self.trunk_checkpointed if self.use_checkpointing else self._trunk
-        x = trunk_fn(x)
-
-        if no_batch:
-            x = rearrange(x, '() ... -> ...')
-
-        if return_only_embeddings:
-            return x
-
-        out = map_values(lambda fn: fn(x), self._heads)
-
-        if exists(head):
-            assert head in self._heads, f'head {head} not found'
-            out = out[head]
-
-        if exists(target):
-            assert exists(head), 'head must be passed in if one were to calculate loss directly with targets'
-
-            if return_corr_coef:
-                return pearson_corr_coef(out, target)
-
-            return poisson_loss(out, target)
-
-        if return_embeddings:
-            return out, x
-        # print("filter_list",self.filter_list)
-        return out
 
