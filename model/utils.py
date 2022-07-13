@@ -10,15 +10,19 @@ def extract_center(x, target_len):
     '''
 
     B, L, H = x.size()
+    # print("util B, L, H ", B, L, H )
 
-    excess_size = target_len - L
+    excess_size =  L - target_len # target_len - L
+
     start = max(0, excess_size // 2)
     end = start + target_len
 
     answer = x[:, start:end, :]
 
     assert answer.size()[1] == target_len, f"error in extract center, target_len: {target_len}, input shape: {x.size()}, but returned shape {answer.size()}"
-
+    
+    # print("start:end", start,end)
+    # print("util size", answer.size())
     return answer
 
 

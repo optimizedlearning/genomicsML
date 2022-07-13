@@ -88,6 +88,7 @@ def gamma_pdf(x, concentration, rate):
     log_normalization = (torch.lgamma(concentration) - concentration * torch.log(rate))
     return torch.exp(log_unnormalized_prob - log_normalization)
 
+
 def get_positional_features_gamma(positions, features, seq_len, stddev = None, start_mean = None, eps = 1e-8):
     if not exists(stddev):
         stddev = seq_len / (2 * features)
@@ -104,6 +105,7 @@ def get_positional_features_gamma(positions, features, seq_len, stddev = None, s
     outputs = probabilities / torch.amax(probabilities, dim = -1, keepdim = True)
     return outputs
 
+
 def get_positional_embed(seq_len, feature_size, device):
     distances = torch.arange(-seq_len + 1, seq_len, device = device)
 
@@ -114,8 +116,7 @@ def get_positional_embed(seq_len, feature_size, device):
     ]
 
     num_components = len(feature_functions) * 2
-    print("feature_size",feature_size)
-    print("num_components",num_components)
+
     if (feature_size % num_components) != 0:
         raise ValueError(f'feature size is not divisible by number of components ({num_components})')
 
@@ -129,6 +130,7 @@ def get_positional_embed(seq_len, feature_size, device):
     embeddings = torch.cat((embeddings, torch.sign(distances)[..., None] * embeddings), dim = -1)
     return embeddings
 
+
 def relative_shift(x):
     to_pad = torch.zeros_like(x[..., :1])
     x = torch.cat((to_pad, x), dim = -1)
@@ -138,11 +140,10 @@ def relative_shift(x):
     x = x.reshape(-1, h, t1, t2 - 1)
     return x[..., :((t2 + 1) // 2)]
 
-
-
 ##################################
 # Enformer classes
 ##################################
+
 
 class Residual(nn.Module):
     def __init__(self, fn):
@@ -152,9 +153,11 @@ class Residual(nn.Module):
     def forward(self, x, **kwargs):
         return self.fn(x, **kwargs) + x
 
+
 class GELU(nn.Module):
     def forward(self, x):
         return torch.sigmoid(1.702 * x) * x
+
 
 class AttentionPool(nn.Module):
     def __init__(self, dim, pool_size = 2):
@@ -184,12 +187,16 @@ class AttentionPool(nn.Module):
 
         return (x * attn).sum(dim = -1)
 
+
 class TargetLengthCrop(nn.Module):
     def __init__(self, target_length):
         super().__init__()
         self.target_length = target_length
 
     def forward(self, x):
+        B, L, H = x.size()
+        # print("enformer B, L, H ", B, L, H )
+
         seq_len, target_len = x.shape[-2], self.target_length
 
         if target_len == -1:
@@ -199,11 +206,13 @@ class TargetLengthCrop(nn.Module):
             raise ValueError(f'sequence length {seq_len} is less than target length {target_len}')
 
         trim = (target_len - seq_len) // 2
-
+        # print("trim",-trim,trim)
+        
         if trim == 0:
             return x
-
+        # print("enformer crop ",(x[:, -trim:trim]).size())
         return x[:, -trim:trim]
+
 
 def ConvBlock(dim, dim_out = None, kernel_size = 1):
     return nn.Sequential(
@@ -211,7 +220,8 @@ def ConvBlock(dim, dim_out = None, kernel_size = 1):
         GELU(),
         nn.Conv1d(dim, default(dim_out, dim), kernel_size, padding = kernel_size // 2)
     )
-    
+
+
 class Attention(nn.Module):
     def __init__(
         self,
@@ -227,7 +237,7 @@ class Attention(nn.Module):
         super().__init__()
         self.scale = dim_key ** -0.5
         self.heads = heads
-        
+
         self.to_q = nn.Linear(dim, dim_key * heads, bias = False)
         self.to_k = nn.Linear(dim, dim_key * heads, bias = False)
         self.to_v = nn.Linear(dim, dim_value * heads, bias = False)
@@ -262,7 +272,6 @@ class Attention(nn.Module):
 
         content_logits = einsum('b h i d, b h j d -> b h i j', q + self.rel_content_bias, k)
 
-        print("self.num_rel_pos_features", self.num_rel_pos_features)
         positions = get_positional_embed(n, self.num_rel_pos_features, device)
         positions = self.pos_dropout(positions)
         rel_k = self.to_rel_k(positions)
@@ -278,6 +287,7 @@ class Attention(nn.Module):
         out = einsum('b h i j, b h j d -> b h i d', attn, v)
         out = rearrange(out, 'b h n d -> b n (h d)')
         return self.to_out(out)
+
 
 
 ##################################
@@ -472,8 +482,6 @@ class BERTConfig:
             setattr(self, k ,v)
         self.max_short_seq_len = 2000
 
-        
-
 
 class BERT_rewrite(nn.Module):
 
@@ -487,19 +495,23 @@ class BERT_rewrite(nn.Module):
         self.seq_len = config.seq_len
         self.dimension = config.exp_num
         self.exp_num = config.exp_num
-        self.dim = config.enformer_dim
+        
         
         
         ##########################
         # conv
         ##########################
+        self.dim = config.enformer_dim
+        half_dim = self.dim // 2
+        twice_dim = self.dim * 2
+        
+
         if not config.enformer_conv: 
             self.acnn = Conv_Embedding(config)
         else:
             
             # self.dim = config.dim
-            half_dim = self.dim // 2
-            twice_dim = self.dim * 2
+            
             # create stem
             self.stem = nn.Sequential(
                 nn.Conv1d(4, half_dim, 15, padding = 7),
@@ -507,9 +519,11 @@ class BERT_rewrite(nn.Module):
                 AttentionPool(half_dim, pool_size = 2)
             )
             # create conv tower
+            
             self.filter_list = exponential_linspace_int(half_dim, self.dim, num = (config.enformer_num_downsamples - 1), divisible_by = config.enformer_dim_divisible_by)
             self.filter_list = [half_dim, *self.filter_list]
             print("self.filter_list",self.filter_list)
+
             conv_layers = []
             for dim_in, dim_out in zip(self.filter_list[:-1], self.filter_list[1:]):
                 print("dim_in dim_out",dim_in, dim_out)
@@ -530,12 +544,15 @@ class BERT_rewrite(nn.Module):
             self.blocks = nn.Sequential(*[Block(config)
                        for _ in range(config.n_attention_layer)])
         else:
+            print("")
             print("initialize enformer attention")
             transformer = []
 
             # print("self.dim ", self.dim )
             # print("config.enformer_heads", config.enformer_heads)
-            for _ in range(config.n_attention_layer):
+            
+            for _ in range(config.enformer_depth):
+                
                 transformer.append(nn.Sequential(
                     Residual(nn.Sequential(
                         nn.LayerNorm(self.dim),
@@ -563,36 +580,27 @@ class BERT_rewrite(nn.Module):
             self.transformer = nn.Sequential(*transformer)
 
 
+
+        self.target_length = config.enformer_target_length
+        self.crop_final = TargetLengthCrop(config.enformer_target_length)
+
+
         ##########################
         # final pointwise 
         ##########################
-        if not self.config.enformer_attention:
-            if self.config.final_pointwise: 
-                twice_dim = self.config.n_embd *2
-                self.final_pointwise = nn.Sequential(
-                    Rearrange('b n d -> b d n'),
-                    ConvBlock(self.filter_list[-1], twice_dim, 1),
-                    Rearrange('b d n -> b n d'),
-                    nn.Dropout(config.enformer_dropout_rate / 8),
-                    GELU()
-                )
-                self.basenji_last_layer=nn.Linear(self.config.n_embd*2, self.exp_num)
-            else:
-                self.basenji_last_layer=nn.Linear(self.config.n_embd, self.exp_num)
-
-        else: 
-            if self.config.final_pointwise: 
-                print("final pointwise init")
-                self.final_pointwise = nn.Sequential(
-                    Rearrange('b n d -> b d n'),
-                    ConvBlock(self.filter_list[-1], twice_dim, 1),
-                    Rearrange('b d n -> b n d'),
-                    nn.Dropout(config.enformer_dropout_rate / 8),
-                    GELU()
-                )
-                self.basenji_last_layer=nn.Linear(self.dim*2, self.exp_num)
-            else:
-                self.basenji_last_layer=nn.Linear(self.dim, self.exp_num)
+        # this only works when the self.enformer_dim = self. n_embd
+        if self.config.final_pointwise: 
+            print("final pointwise init")
+            self.final_pointwise = nn.Sequential(
+                Rearrange('b n d -> b d n'),
+                ConvBlock(self.filter_list[-1], twice_dim, 1),
+                Rearrange('b d n -> b n d'),
+                nn.Dropout(config.enformer_dropout_rate / 8),
+                GELU()
+            )
+            self.basenji_last_layer=nn.Linear(self.dim*2, self.exp_num)
+        else:
+            self.basenji_last_layer=nn.Linear(self.dim, self.exp_num)
 
         ##########################
         # others
@@ -607,7 +615,7 @@ class BERT_rewrite(nn.Module):
             self.aembd = Position_Embeddings(config)
 
         if self.config.mid_norm:
-            print("mid norm init")
+            # print("mid norm init")
             self.norm = nn.LayerNorm(config.n_embd)
         # self.rearrange1= Rearrange('b n d -> b d n')
         # self.rearrange2= Rearrange('b d n -> b n d')
@@ -636,7 +644,8 @@ class BERT_rewrite(nn.Module):
             x = self.encod(x)
             # print("encod")
         
-        x = x.transpose(1, 2)
+        # x = x.transpose(1, 2)
+        x = rearrange(x, 'b n d -> b d n')
 
         ##########################
         # conv 
@@ -648,7 +657,8 @@ class BERT_rewrite(nn.Module):
         else:
             x = self.acnn(x)
             # print("normal cnn")
-        x = x.transpose(1, 2)
+        # x = x.transpose(1, 2)
+        x = rearrange(x, 'b d n -> b n d')
 
         ##########################
         # position embd
@@ -676,7 +686,10 @@ class BERT_rewrite(nn.Module):
         ##########################
         # extract center
         ##########################
-        x = utils.extract_center(x, self.config.target_len)
+        # x = utils.extract_center(x, self.config.target_len)
+        
+        print(torch.any(torch.eq(self.crop_final(x), utils.extract_center(x, self.config.target_len))))
+        x = self.crop_final(x)
         # print("before final pointwise", x.size())
 
         ##########################
@@ -692,7 +705,8 @@ class BERT_rewrite(nn.Module):
         x = self.get_features(x)
         
         x = self.basenji_last_layer(x)
-        x = self.softplus(x)
+        if self.config.softplus: 
+            x = self.softplus(x)
         return x
 
 
