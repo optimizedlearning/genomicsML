@@ -335,23 +335,25 @@ class Conv_Embedding(nn.Module):
         # The n_encod is 5.
         # Our volcab size is 5(4+1). So the first dimension is 5 = n_encod.
         # For each number, we want a (5,1) vector to represent it. So the second dimension is n_encod.
-        self.batch_norm1=nn.BatchNorm1d(config.n_encod)
+        # self.batch_norm1=nn.BatchNorm1d(config.n_encod)
         self.cnn1 = nn.Conv1d(in_channels=config.n_encod, out_channels=64, kernel_size=8, stride=4, padding = 3)
         
-        self.batch_norm2=nn.BatchNorm1d(64)
-        self.cnn2 = nn.Conv1d(in_channels=64, out_channels=256, kernel_size=10, stride=5, padding = 4)
+        self.batch_norm1=nn.BatchNorm1d(64)
+        self.cnn2 = nn.Conv1d(in_channels=64, out_channels=256, kernel_size=10, stride=4, padding = 4)
         
-        self.batch_norm3=nn.BatchNorm1d(256)
-        self.cnn3 = nn.Conv1d(in_channels=256, out_channels=config.n_embd, kernel_size=10, stride=5, padding = 4)
+        self.batch_norm2=nn.BatchNorm1d(256)
+        #self.cnn3 = nn.Conv1d(in_channels=256, out_channels=600, kernel_size=10, stride=5, padding = 4)
+        self.cnn3 = nn.Conv1d(in_channels=256, out_channels=600, kernel_size=9, stride=4, padding = 4)
+        self.batch_norm3=nn.BatchNorm1d(600)
+        self.cnn4 = nn.Conv1d(in_channels=600, out_channels=config.n_embd, kernel_size=5, stride=2, padding = 2)
         
         
     def forward(self, x):
-
+        # print("before conv", x.size())
         # x = self.encod(x)#.view(b,small_seq_len,w) # [B, L, H]
         # x = utils.extract_center(x, self.config.seq_len) # [B, S=seq_len, H]
         # print("before cnn", x.size())
 
-        
         #b, small_seq_len, w = x.size()
         # x = x.transpose(1, 2)
         
@@ -360,17 +362,21 @@ class Conv_Embedding(nn.Module):
         x = self.cnn1(x)
         # print("after conv1", x.size())
 
-        x = self.batch_norm2(x)
+        x = self.batch_norm1(x)
         x = F.relu(x)
         x = self.cnn2(x)
         # print("after conv2", x.size())
 
-        x = self.batch_norm3(x)
+        x = self.batch_norm2(x)
         x = F.relu(x)
         x = self.cnn3(x)
         # print("after conv3", x.size())
-        #x = F.relu(x)
-        # x = x.transpose(1, 2)
+        
+        x = self.batch_norm3(x)
+        x = F.relu(x)
+        x = self.cnn4(x)
+
+
         return x
 
 class Position_Embeddings(nn.Module):
@@ -504,7 +510,9 @@ class BERT_rewrite(nn.Module):
         self.dim = config.enformer_dim
         half_dim = self.dim // 2
         twice_dim = self.dim * 2
-        
+        self.filter_list = exponential_linspace_int(half_dim, self.dim, num = (config.enformer_num_downsamples - 1), divisible_by = config.enformer_dim_divisible_by)
+        self.filter_list = [half_dim, *self.filter_list]
+        print("self.filter_list",self.filter_list)
 
         if not config.enformer_conv: 
             self.acnn = Conv_Embedding(config)
@@ -520,9 +528,7 @@ class BERT_rewrite(nn.Module):
             )
             # create conv tower
             
-            self.filter_list = exponential_linspace_int(half_dim, self.dim, num = (config.enformer_num_downsamples - 1), divisible_by = config.enformer_dim_divisible_by)
-            self.filter_list = [half_dim, *self.filter_list]
-            print("self.filter_list",self.filter_list)
+            
 
             conv_layers = []
             for dim_in, dim_out in zip(self.filter_list[:-1], self.filter_list[1:]):
@@ -651,9 +657,11 @@ class BERT_rewrite(nn.Module):
         # conv 
         ##########################
         if self.config.enformer_conv:
+            print("before conv", x.size())
             x = self.stem(x)
             x = self.conv_tower(x)
             # print("enformer cnn")
+            print("after conv", x.size())
         else:
             x = self.acnn(x)
             # print("normal cnn")
@@ -688,7 +696,7 @@ class BERT_rewrite(nn.Module):
         ##########################
         # x = utils.extract_center(x, self.config.target_len)
         
-        print(torch.any(torch.eq(self.crop_final(x), utils.extract_center(x, self.config.target_len))))
+        # print(torch.any(torch.eq(self.crop_final(x), utils.extract_center(x, self.config.target_len))))
         x = self.crop_final(x)
         # print("before final pointwise", x.size())
 
