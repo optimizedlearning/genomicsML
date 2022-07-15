@@ -68,7 +68,7 @@ parser.add_argument('--ro_posi_embd', type=str, default='false', choices=['true'
 parser.add_argument('--ro_mid_norm', type=str, default='false', choices=['true', 'false'])
 parser.add_argument('--ro_final_pointwise', type=str, default='false', choices=['true', 'false'])
 parser.add_argument('--ro_enformer_attention', type=str, default='false', choices=['true', 'false'])
-parser.add_argument('--ro_enformer_conv', type=str, default='false', choices=['true', 'false'])
+parser.add_argument('--ro_enformer_conv', type=str, default='enformer', choices=['enformer','enformer_max_pool', 'conv_embd', 'conv_residual', 'conv_max_pool', 'conv_atten_pool'])
 parser.add_argument('--ro_softplus', type=str, default='false', choices=['true', 'false'])
 
 parser.add_argument('--ro_enformer_dim', type=int, default=1280)
@@ -127,7 +127,6 @@ args.ro_posi_embd = args.ro_posi_embd == 'true'
 args.ro_mid_norm = args.ro_mid_norm == 'true'
 args.ro_final_pointwise = args.ro_final_pointwise == 'true'
 args.ro_enformer_attention = args.ro_enformer_attention == 'true'
-args.ro_enformer_conv = args.ro_enformer_conv == 'true'
 args.ro_softplus = args.ro_softplus == 'true'
 args.ro_enformer_use_checkpointing = args.ro_enformer_use_checkpointing == 'true'
 

@@ -42,11 +42,11 @@ epochs=10
 lr_decay='true'
 organism_tag='human'
 #script_name=$FOO
-loss_type='manual_poisson' # options: MSE, manual_poisson, torch_poisson, cross_entropy
+loss_type='manual_poisson' # 'MSE' #options: MSE, manual_poisson, torch_poisson, cross_entropy
 
 # general info
-wandb_project='test_fangrui' # 'array_tuning' #'array_tuning' #  'compare' #
-model_architecture='enformer_rewrite_our' #'enformer_pytorch' # 'enformer_rewrite_2' #'enformer_pytorch_adjust' #'bert' #'bert' #
+wandb_project='change_enformer_train' #'test_fangrui' #'test_fangrui' #'array_tuning' #'array_tuning' #  'compare' #
+model_architecture='enformer_pytorch' #'enformer_rewrite_our' #'enformer_pytorch' # 'enformer_rewrite_2' #'enformer_pytorch_adjust' #'bert' #'bert' #
 notes="Try_to_be_same_no_final_pointwise"
 
 
@@ -80,11 +80,13 @@ ro_attn_pdrop=0
 ro_seq_len=196608
 ro_n_encod=4
 ro_token_embd='false'
-ro_posi_embd='true'
+
+ro_posi_embd='false'
 ro_mid_norm='false'
-ro_final_pointwise='false'
-ro_enformer_attention='false'
-ro_enformer_conv='false'
+
+ro_final_pointwise='true'
+ro_enformer_attention='true'
+ro_enformer_conv='enformer_max_pool' # options: 'enformer', 'conv_embd', 'conv_residual', 'conv_max_pool', 'conv_atten_pool'
 ro_softplus='true'
 
 
@@ -93,7 +95,7 @@ ro_enformer_depth=5
 ro_enformer_heads=8
 ro_enformer_target_length=896
 ro_enformer_attn_dim_key=64
-ro_enformer_dropout_rate=0.4
+ro_enformer_dropout_rate=0.4 #0.4
 ro_enformer_attn_dropout=0.05
 ro_enformer_pos_dropout=0.01
 ro_enformer_use_checkpointing='true'
