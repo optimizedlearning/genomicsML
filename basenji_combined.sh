@@ -45,8 +45,8 @@ organism_tag='human'
 loss_type='manual_poisson' # 'MSE' #options: MSE, manual_poisson, torch_poisson, cross_entropy
 
 # general info
-wandb_project='change_enformer_train' #'test_fangrui' #'test_fangrui' #'array_tuning' #'array_tuning' #  'compare' #
-model_architecture='enformer_pytorch' #'enformer_rewrite_our' #'enformer_pytorch' # 'enformer_rewrite_2' #'enformer_pytorch_adjust' #'bert' #'bert' #
+wandb_project='test_fangrui' #'change_enformer_train' #'test_fangrui' #'array_tuning' #  'compare' #
+model_architecture='enformer_rewrite' # Options: 'enformer_pytorch' # 'enformer_rewrite_2' #'enformer_pytorch_adjust' #'bert'  #
 notes="Try_to_be_same_no_final_pointwise"
 
 
@@ -85,8 +85,8 @@ ro_posi_embd='false'
 ro_mid_norm='false'
 
 ro_final_pointwise='true'
-ro_enformer_attention='true'
-ro_enformer_conv='enformer_max_pool' # options: 'enformer', 'conv_embd', 'conv_residual', 'conv_max_pool', 'conv_atten_pool'
+ro_attention_type='enformer'
+ro_conv_type='enformer_residual_change_pointwise_to_kernel' # options: 'enformer', 'enformer_max_pool', 'enformer_residual_for_pointwise_kernel', 'enformer_residual_for_kernel',  'enformer_residual_for_pointwise', 'bert_embd', 'bert_residual_pointwise', 'bert_max_pool', 'bert_atten_pool'
 ro_softplus='true'
 
 
@@ -180,8 +180,8 @@ python submit_basenji_combined.py \
 --ro_n_encod $ro_n_encod \
 --ro_mid_norm $ro_mid_norm \
 --ro_final_pointwise $ro_final_pointwise \
---ro_enformer_attention $ro_enformer_attention \
---ro_enformer_conv $ro_enformer_conv \
+--ro_attention_type $ro_attention_type \
+--ro_conv_type $ro_conv_type \
 --ro_softplus $ro_softplus \
 --ro_enformer_dim $ro_enformer_dim \
 --ro_enformer_depth $ro_enformer_depth \

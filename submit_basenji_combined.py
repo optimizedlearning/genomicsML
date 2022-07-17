@@ -14,7 +14,7 @@ import wandb
 from loader.expanded_basenji import BasenjiDataset
 from enformer_pytorch import Enformer
 from enformer_pytorch.modeling_enformer_adjust import Enformer_adjust
-import model.model_basenji_rewrite_our as our_model_rewrite
+import model.model_basenji_rewrite as our_model_rewrite
 import model.model_basenji_rewrite_enformer as Enformer_rewrite_enformer
 ################################################################
 import argparse
@@ -67,8 +67,8 @@ parser.add_argument('--ro_token_embd', type=str, default='false', choices=['true
 parser.add_argument('--ro_posi_embd', type=str, default='false', choices=['true', 'false'])
 parser.add_argument('--ro_mid_norm', type=str, default='false', choices=['true', 'false'])
 parser.add_argument('--ro_final_pointwise', type=str, default='false', choices=['true', 'false'])
-parser.add_argument('--ro_enformer_attention', type=str, default='false', choices=['true', 'false'])
-parser.add_argument('--ro_enformer_conv', type=str, default='enformer', choices=['enformer','enformer_max_pool', 'conv_embd', 'conv_residual', 'conv_max_pool', 'conv_atten_pool'])
+parser.add_argument('--ro_attention_type', type=str, default='bert', choices=['bert', 'enformer'])
+parser.add_argument('--ro_conv_type', type=str, default='enformer', choices=['enformer', 'enformer_max_pool', 'enformer_residual_change_pointwise_to_kernel', 'enformer_residual_for_kernel',  'enformer_residual_for_pointwise','bert_embd', 'bert_residual_pointwise', 'bert_max_pool', 'bert_atten_pool'])
 parser.add_argument('--ro_softplus', type=str, default='false', choices=['true', 'false'])
 
 parser.add_argument('--ro_enformer_dim', type=int, default=1280)
@@ -126,7 +126,7 @@ args.ro_token_embd = args.ro_token_embd == 'true'
 args.ro_posi_embd = args.ro_posi_embd == 'true'
 args.ro_mid_norm = args.ro_mid_norm == 'true'
 args.ro_final_pointwise = args.ro_final_pointwise == 'true'
-args.ro_enformer_attention = args.ro_enformer_attention == 'true'
+# args.ro_enformer_attention = args.ro_enformer_attention == 'true'
 args.ro_softplus = args.ro_softplus == 'true'
 args.ro_enformer_use_checkpointing = args.ro_enformer_use_checkpointing == 'true'
 
@@ -300,7 +300,7 @@ elif args.model_architecture == 'enformer_pytorch_adjust':
     
     )
 
-elif args.model_architecture == 'enformer_rewrite_our':
+elif args.model_architecture == 'enformer_rewrite':
     print("enter enformer rewrite")
     
     n_input_val = 1

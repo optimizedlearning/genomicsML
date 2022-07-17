@@ -358,7 +358,7 @@ class Conv_Embedding(nn.Module):
         print("after conv", x.size())
         return x
 
-class Conv_Embedding_residual(nn.Module):
+class Conv_Embedding_residual_pointwise(nn.Module):
     def __init__(self, config):
         super().__init__()
         self.config = config
@@ -399,6 +399,7 @@ class Conv_Embedding_residual(nn.Module):
         x = self.residual_conv4(x)
         # print("after conv", x.size())
         return x
+
 
 class Conv_Embedding_max_pool(nn.Module):
     def __init__(self, config):
@@ -522,6 +523,354 @@ class Conv_Embedding_atten_pool(nn.Module):
 
         return x
 
+class Conv_Embedding_7layers_small_embd_max_pool(nn.Module):
+    def __init__(self, config):
+        super().__init__()
+        self.config = config
+        self.conv1 = ConvBlock(config.n_encod, 64, kernel_size = 5)
+        self.pool1 = torch.nn.MaxPool1d(2, stride=None, padding=0)
+
+        self.batch_norm2=nn.BatchNorm1d(64)
+        self.conv2= ConvBlock(64, 256, kernel_size = 5)
+        self.pool2 = torch.nn.MaxPool1d(2, stride=None, padding=0)
+
+        self.batch_norm3=nn.BatchNorm1d(256)
+        self.conv3 = ConvBlock(256, 600, kernel_size = 5)
+        self.pool3 = torch.nn.MaxPool1d(2, stride=None, padding=0)
+
+        self.batch_norm4=nn.BatchNorm1d(600)
+        self.conv4 = ConvBlock(600, 800, kernel_size = 5)
+        self.pool4 = torch.nn.MaxPool1d(2, stride=None, padding=0)
+
+        self.batch_norm5=nn.BatchNorm1d(800)
+        self.conv5 = ConvBlock(800, 1000, kernel_size = 5)
+        self.pool5 = torch.nn.MaxPool1d(2, stride=None, padding=0)
+
+        self.batch_norm6=nn.BatchNorm1d(1000)
+        self.conv6 = ConvBlock(1000, 1200, kernel_size = 5)
+        self.pool6 = torch.nn.MaxPool1d(2, stride=None, padding=0)
+
+        self.batch_norm7=nn.BatchNorm1d(1200)
+        self.conv7= ConvBlock(1200, config.n_embd, kernel_size = 5)
+        self.pool7 = torch.nn.MaxPool1d(2, stride=None, padding=0)
+
+
+    def forward(self, x):
+
+        x = self.conv1(x)
+        x = self.pool1(x)
+
+        x = self.batch_norm2(x)
+        x = F.relu(x)
+        x = self.conv2(x)
+        x = self.pool2(x)
+
+        x = self.batch_norm3(x)
+        x = F.relu(x)
+        x = self.conv3(x)
+        x = self.pool3(x)
+        
+        x = self.batch_norm4(x)
+        x = F.relu(x)
+        x = self.conv4(x)
+        x = self.pool4(x)
+        
+        x = self.batch_norm5(x)
+        x = F.relu(x)
+        x = self.conv5(x)
+        x = self.pool5(x)
+
+        x = self.batch_norm6(x)
+        x = F.relu(x)
+        x = self.conv6(x)
+        x = self.pool6(x)
+
+        x = self.batch_norm7(x)
+        x = F.relu(x)
+        x = self.conv7(x)
+        x = self.pool7(x)
+
+
+        # print("after conv", x.size())
+        return x
+
+class Conv_Embedding_7layers_linspace_embd_max_pool(nn.Module):
+    def __init__(self, config):
+        super().__init__()
+        self.config = config
+        self.conv1 = nn.Conv1d(4, half_dim, 15, padding = 7)
+        self.conv1 = ConvBlock(config.n_encod, 768, kernel_size = 5)
+        self.pool1 = torch.nn.MaxPool1d(2, stride=None, padding=0)
+
+        self.batch_norm2=nn.BatchNorm1d(768)
+        self.conv2= ConvBlock(768, 896, kernel_size = 5)
+        self.pool2 = torch.nn.MaxPool1d(2, stride=None, padding=0)
+
+        self.batch_norm3=nn.BatchNorm1d(896)
+        self.conv3= ConvBlock(896, 1024, kernel_size = 5)
+        self.pool3 = torch.nn.MaxPool1d(2, stride=None, padding=0)
+
+        self.batch_norm4=nn.BatchNorm1d(1024)
+        self.conv4= ConvBlock(1024, 800, kernel_size = 5)
+        self.pool4 = torch.nn.MaxPool1d(2, stride=None, padding=0)
+
+        self.batch_norm5=nn.BatchNorm1d(800)
+        self.conv5= ConvBlock(800, 1000, kernel_size = 5)
+        self.pool5 = torch.nn.MaxPool1d(2, stride=None, padding=0)
+
+        self.batch_norm6=nn.BatchNorm1d(1000)
+        self.conv6= ConvBlock(1000, 1200, kernel_size = 5)
+        self.pool6 = torch.nn.MaxPool1d(2, stride=None, padding=0)
+
+        self.batch_norm7=nn.BatchNorm1d(1200)
+        self.conv7= ConvBlock(1200, config.n_embd, kernel_size = 5)
+        self.pool7 = torch.nn.MaxPool1d(2, stride=None, padding=0)
+
+
+    def forward(self, x):
+
+        x = self.conv1(x)
+        x = self.pool1(x)
+
+        x = self.batch_norm2(x)
+        x = F.relu(x)
+        x = self.conv2(x)
+        x = self.pool2(x)
+
+        x = self.batch_norm3(x)
+        x = F.relu(x)
+        x = self.conv3(x)
+        x = self.pool3(x)
+        
+        x = self.batch_norm4(x)
+        x = F.relu(x)
+        x = self.conv4(x)
+        x = self.pool4(x)
+        
+        x = self.batch_norm5(x)
+        x = F.relu(x)
+        x = self.conv5(x)
+        x = self.pool5(x)
+
+        x = self.batch_norm6(x)
+        x = F.relu(x)
+        x = self.conv6(x)
+        x = self.pool6(x)
+
+        x = self.batch_norm7(x)
+        x = F.relu(x)
+        x = self.conv7(x)
+        x = self.pool7(x)
+
+
+        # print("after conv", x.size())
+        return x
+
+class Conv_Embedding_enformer_residual_change_pointwise_to_kernel(nn.Module):
+    def __init__(self, config):
+        super().__init__()
+        print("enter cnn residual pointwise+kernel ")
+        self.dim = config.enformer_dim
+        half_dim = self.dim // 2
+        twice_dim = self.dim * 2
+        self.filter_list = exponential_linspace_int(half_dim, self.dim, num = (config.enformer_num_downsamples - 1), divisible_by = config.enformer_dim_divisible_by)
+        self.filter_list = [half_dim, *self.filter_list]
+        
+        self.stem = nn.Sequential(
+                nn.Conv1d(4, half_dim, 15, padding = 7),
+                Residual(ConvBlock(half_dim)),
+                AttentionPool(half_dim, pool_size = 2)
+            )
+            # create conv tower
+            
+        conv_layers = []
+        for dim_in, dim_out in zip(self.filter_list[:-1], self.filter_list[1:]):
+            print("dim_in dim_out",dim_in, dim_out)
+            conv_layers.append(nn.Sequential(
+                ConvBlock(dim_in, dim_out, kernel_size = 5),
+                Residual(
+                    nn.Sequential(
+                        ConvBlock(dim_out, dim_out, 3)
+                        )
+                    ),
+                    AttentionPool(dim_out, pool_size = 2)
+                ))
+        self.conv_tower = nn.Sequential(*conv_layers)
+
+    def forward(self, x):
+        x = self.stem(x)
+        # print("pre sonv_tower", x.size())
+        x = self.conv_tower(x)
+        # print("post sonv_tower", x.size())
+        return x
+
+class Conv_Embedding_enformer_residual_for_kernel(nn.Module):
+    def __init__(self, config):
+        super().__init__()
+        print("enter cnn residual kernel ")
+        self.dim = config.enformer_dim
+        half_dim = self.dim // 2
+        twice_dim = self.dim * 2
+        self.filter_list = exponential_linspace_int(half_dim, self.dim, num = (config.enformer_num_downsamples - 1), divisible_by = config.enformer_dim_divisible_by)
+        self.filter_list = [half_dim, *self.filter_list]
+        
+        self.stem = nn.Sequential(
+                nn.Conv1d(4, half_dim, 15, padding = 7),
+                Residual(ConvBlock(half_dim)),
+                AttentionPool(half_dim, pool_size = 2)
+            )
+            # create conv tower
+            
+        conv_layers = []
+        for dim_in, dim_out in zip(self.filter_list[:-1], self.filter_list[1:]):
+            print("dim_in dim_out",dim_in, dim_out)
+            conv_layers.append(nn.Sequential(
+                Residual(ConvBlock(dim_in, dim_out, kernel_size = 5)),
+                ConvBlock(dim_out, dim_out, 1),
+                AttentionPool(dim_out, pool_size = 2)
+            ))
+        self.conv_tower = nn.Sequential(*conv_layers)
+
+
+    def forward(self, x):
+        x = self.stem(x)
+        x = self.conv_tower(x)
+        return x
+
+class Conv_Embedding_enformer_residual_for_pointwise(nn.Module):
+    def __init__(self, config):
+        super().__init__()
+        print("enter cnn residual pointwise ")
+        self.dim = config.enformer_dim
+        half_dim = self.dim // 2
+        twice_dim = self.dim * 2
+        self.filter_list = exponential_linspace_int(half_dim, self.dim, num = (config.enformer_num_downsamples - 1), divisible_by = config.enformer_dim_divisible_by)
+        self.filter_list = [half_dim, *self.filter_list]
+        
+
+        self.stem = nn.Sequential(
+                nn.Conv1d(4, half_dim, 15, padding = 7),
+                Residual(ConvBlock(half_dim)),
+                AttentionPool(half_dim, pool_size = 2)
+            )
+            # create conv tower
+            
+        conv_layers = []
+        for dim_in, dim_out in zip(self.filter_list[:-1], self.filter_list[1:]):
+            print("dim_in dim_out",dim_in, dim_out)
+            conv_layers.append(nn.Sequential(
+                Residual(ConvBlock(dim_in, dim_out, kernel_size = 5)),
+                ConvBlock(dim_out, dim_out, 1),
+                AttentionPool(dim_out, pool_size = 2)
+            ))
+        self.conv_tower = nn.Sequential(*conv_layers)
+
+
+    def forward(self, x):
+        x = self.stem(x)
+        x = self.conv_tower(x)
+        return x
+
+class Conv_Embedding_enformer_max_pool(nn.Module):
+    def __init__(self, config):
+        self.dim = config.enformer_dim
+        half_dim = self.dim // 2
+        twice_dim = self.dim * 2
+        self.filter_list = exponential_linspace_int(half_dim, self.dim, num = (config.enformer_num_downsamples - 1), divisible_by = config.enformer_dim_divisible_by)
+        self.filter_list = [half_dim, *self.filter_list]
+        
+        self.stem = nn.Sequential(
+                nn.Conv1d(4, half_dim, 15, padding = 7),
+                Residual(ConvBlock(half_dim)),
+                torch.nn.MaxPool1d(2, stride=None, padding=0)
+                
+            )
+            # create conv tower
+            
+        conv_layers = []
+        for dim_in, dim_out in zip(self.filter_list[:-1], self.filter_list[1:]):
+            print("dim_in dim_out",dim_in, dim_out)
+            conv_layers.append(nn.Sequential(
+                ConvBlock(dim_in, dim_out, kernel_size = 5),
+                Residual(ConvBlock(dim_out, dim_out, 1)),
+                torch.nn.MaxPool1d(2, stride=None, padding=0)
+            ))
+        self.conv_tower = nn.Sequential(*conv_layers)
+
+
+    def forward(self, x):
+        x = self.stem(x)
+        x = self.conv_tower(x)
+        return x
+
+class Conv_Embedding_enformer(nn.Module):
+    def __init__(self, config):
+        self.dim = config.enformer_dim
+        half_dim = self.dim // 2
+        twice_dim = self.dim * 2
+        self.filter_list = exponential_linspace_int(half_dim, self.dim, num = (config.enformer_num_downsamples - 1), divisible_by = config.enformer_dim_divisible_by)
+        self.filter_list = [half_dim, *self.filter_list]
+        
+        self.stem = nn.Sequential(
+                nn.Conv1d(4, half_dim, 15, padding = 7),
+                Residual(ConvBlock(half_dim)),
+                AttentionPool(half_dim, pool_size = 2)
+            )
+            # create conv tower
+            
+        conv_layers = []
+        for dim_in, dim_out in zip(self.filter_list[:-1], self.filter_list[1:]):
+            print("dim_in dim_out",dim_in, dim_out)
+            conv_layers.append(nn.Sequential(
+                ConvBlock(dim_in, dim_out, kernel_size = 5),
+                Residual(ConvBlock(dim_out, dim_out, 1)),
+                AttentionPool(dim_out, pool_size = 2)
+            ))
+        self.conv_tower = nn.Sequential(*conv_layers)
+
+    def forward(self, x):
+        x = self.stem(x)
+        x = self.conv_tower(x)
+        return x
+
+
+
+class Attention_Embedding_enformer(nn.Module):
+    def __init__(self, config):
+        super().__init__()
+        self.dim= config.enformer_dim
+        transformer = []
+        for _ in range(config.enformer_depth):
+            
+            transformer.append(nn.Sequential(
+                Residual(nn.Sequential(
+                    nn.LayerNorm(self.dim),
+                    Attention(
+                        self.dim,
+                        heads = config.enformer_heads,
+                        dim_key = config.enformer_attn_dim_key,
+                        dim_value = self.dim // config.enformer_heads,
+                        dropout = config.enformer_attn_dropout,
+                        pos_dropout = config.enformer_pos_dropout,
+                        num_rel_pos_features = self.dim // config.enformer_heads
+                    ),
+                    nn.Dropout(config.enformer_dropout_rate)
+                )),
+                Residual(nn.Sequential(
+                    nn.LayerNorm(self.dim),
+                    nn.Linear(self.dim, self.dim * 2),
+                    nn.Dropout(config.enformer_dropout_rate),
+                    nn.ReLU(),
+                    nn.Linear(self.dim * 2, self.dim),
+                    nn.Dropout(config.enformer_dropout_rate)
+                ))
+            ))
+
+        self.transformer = nn.Sequential(*transformer)
+    def forward(self, x):
+        x = self.transformer(x)
+        return x
+        
 
 class Position_Embeddings(nn.Module):
     def __init__(self, config):
@@ -622,7 +971,6 @@ class Block(nn.Module):
 
 class BERTConfig:
 
-    
     def __init__(self, n_input, n_output, seq_len,**kwargs):
 
         self.n_input = n_input
@@ -657,97 +1005,42 @@ class BERT_rewrite(nn.Module):
         self.filter_list = [half_dim, *self.filter_list]
         print("self.filter_list",self.filter_list)
 
-        if config.enformer_conv =='conv_embd': 
+        if config.conv_type =='bert_embd': 
             self.acnn = Conv_Embedding(config)
-        elif config.enformer_conv =='conv_residual': 
-            self.acnn = Conv_Embedding_residual(config)
-        elif config.enformer_conv =='conv_max_pool': 
+        elif config.conv_type =='bert_residual_pointwise': 
+            self.acnn = Conv_Embedding_residual_pointwise(config)
+        elif config.conv_type =='bert_max_pool': 
             self.acnn = Conv_Embedding_max_pool(config)
-        elif config.enformer_conv =='conv_atten_pool': 
+        elif config.conv_type =='bert_atten_pool': 
             self.acnn = Conv_Embedding_atten_pool(config)
-        elif config.enformer_conv =='enformer_max_pool': 
-            
-            self.stem = nn.Sequential(
-                nn.Conv1d(4, half_dim, 15, padding = 7),
-                Residual(ConvBlock(half_dim)),
-                torch.nn.MaxPool1d(2, stride=None, padding=0)
-                
-            )
-            # create conv tower
-            
-            conv_layers = []
-            for dim_in, dim_out in zip(self.filter_list[:-1], self.filter_list[1:]):
-                print("dim_in dim_out",dim_in, dim_out)
-                conv_layers.append(nn.Sequential(
-                    ConvBlock(dim_in, dim_out, kernel_size = 5),
-                    Residual(ConvBlock(dim_out, dim_out, 1)),
-                    torch.nn.MaxPool1d(2, stride=None, padding=0)
-                ))
-            self.conv_tower = nn.Sequential(*conv_layers)
-        elif config.enformer_conv =='enformer': 
-            
-            
-            # create stem
-            self.stem = nn.Sequential(
-                nn.Conv1d(4, half_dim, 15, padding = 7),
-                Residual(ConvBlock(half_dim)),
-                AttentionPool(half_dim, pool_size = 2)
-            )
-            # create conv tower
-            
-            conv_layers = []
-            for dim_in, dim_out in zip(self.filter_list[:-1], self.filter_list[1:]):
-                print("dim_in dim_out",dim_in, dim_out)
-                conv_layers.append(nn.Sequential(
-                    ConvBlock(dim_in, dim_out, kernel_size = 5),
-                    Residual(ConvBlock(dim_out, dim_out, 1)),
-                    AttentionPool(dim_out, pool_size = 2)
-                ))
-            self.conv_tower = nn.Sequential(*conv_layers)
+        
+
+        elif config.conv_type =='enformer': 
+            self.acnn = Conv_Embedding_enformer(config)
+        elif config.conv_type =='enformer_max_pool': 
+            self.acnn = Conv_Embedding_enformer_max_pool(config)
+        elif config.conv_type =='enformer_residual_change_pointwise_to_kernel': 
+            self.acnn = Conv_Embedding_enformer_residual_change_pointwise_to_kernel(config)
+        elif config.conv_type =='enformer_residual_for_kernel': 
+            self.acnn = Conv_Embedding_enformer_residual_for_kernel(config)
+        elif config.conv_type =='enformer_residual_for_pointwise': 
+            self.acnn = Conv_Embedding_enformer_residual_for_pointwise(config)
+
 
 
 
         ##########################
         # attention
         ##########################
-        if not config.enformer_attention:
+        if config.attention_type == 'bert':
             print("initialize bert attention")
-            self.blocks = nn.Sequential(*[Block(config)
+            self.attention = nn.Sequential(*[Block(config)
                        for _ in range(config.n_attention_layer)])
-        else:
-            print("")
+
+        elif config.attention_type =='enformer':
             print("initialize enformer attention")
-            transformer = []
-
-            for _ in range(config.enformer_depth):
-                
-                transformer.append(nn.Sequential(
-                    Residual(nn.Sequential(
-                        nn.LayerNorm(self.dim),
-                        Attention(
-                            self.dim,
-                            heads = config.enformer_heads,
-                            dim_key = config.enformer_attn_dim_key,
-                            dim_value = self.dim // config.enformer_heads,
-                            dropout = config.enformer_attn_dropout,
-                            pos_dropout = config.enformer_pos_dropout,
-                            num_rel_pos_features = self.dim // config.enformer_heads
-                        ),
-                        nn.Dropout(config.enformer_dropout_rate)
-                    )),
-                    Residual(nn.Sequential(
-                        nn.LayerNorm(self.dim),
-                        nn.Linear(self.dim, self.dim * 2),
-                        nn.Dropout(config.enformer_dropout_rate),
-                        nn.ReLU(),
-                        nn.Linear(self.dim * 2, self.dim),
-                        nn.Dropout(config.enformer_dropout_rate)
-                    ))
-                ))
-
-            self.transformer = nn.Sequential(*transformer)
-
-
+            self.attention = Attention_Embedding_enformer(config)
+        
 
         self.target_length = config.enformer_target_length
         self.crop_final = TargetLengthCrop(config.enformer_target_length)
@@ -783,11 +1076,8 @@ class BERT_rewrite(nn.Module):
             self.aembd = Position_Embeddings(config)
 
         if self.config.mid_norm:
-            # print("mid norm init")
             self.norm = nn.LayerNorm(config.n_embd)
-        # self.rearrange1= Rearrange('b n d -> b d n')
-        # self.rearrange2= Rearrange('b d n -> b n d')
-
+        
 
     def get_features(self, x):
 
@@ -795,46 +1085,29 @@ class BERT_rewrite(nn.Module):
         # one hot 
         ##########################
         if isinstance(x, list):
-            # print("convert one hot str")
             x = str_to_one_hot(x)
 
         elif x.dtype == torch.long:
-            # print("convert one hot seq")
             x = seq_indices_to_one_hot(x)
-            # print("one hot")
-        
+            
 
         ##########################
         # token embd
         ##########################
         if self.config.token_embd:
-            # print("x", x)
             x = self.encod(x)
-            # print("encod")
-        
-        # x = x.transpose(1, 2)
-        x = rearrange(x, 'b n d -> b d n')
+            
 
         ##########################
         # conv 
         ##########################
-        if self.config.enformer_conv == 'enformer':
-            # print("before enformer conv", x.size())
-            x = self.stem(x)
-            x = self.conv_tower(x)
-            # print("enformer cnn")
-            # print("after enformer conv", x.size())
-        elif self.config.enformer_conv == 'enformer' or self.config.enformer_conv == 'conv_embd' or self.config.enformer_conv == 'conv_residual'or self.config.enformer_conv == 'conv_max_pool'or self.config.enformer_conv == 'conv_atten_pool':
-            x = self.acnn(x)
-        elif self.config.enformer_conv == 'enformer_max_pool':
-            # print("enter max pool forward")
-            # print("before conv", x.size())
-            x = self.stem(x)
-            x = self.conv_tower(x)
-            # print("after conv", x.size())
-            # print("normal cnn")
         # x = x.transpose(1, 2)
+        x = rearrange(x, 'b n d -> b d n')
+        # print("pre cnn", x.size())
+        x = self.acnn(x)
+        # print("post cnn", x.size())
         x = rearrange(x, 'b d n -> b n d')
+
 
         ##########################
         # position embd
@@ -846,15 +1119,11 @@ class BERT_rewrite(nn.Module):
         ##########################
         # attention
         ##########################
-        if self.config.enformer_attention:
-            x = self.transformer(x)
-            # print("enformer attention")
+        x = self.attention(x)
 
-        else:
-            x = self.blocks(x)
-            # print("normal attention")
-
-
+        ##########################
+        # norm
+        ##########################
         if self.config.mid_norm:
             x = self.norm(x)
             
@@ -864,7 +1133,6 @@ class BERT_rewrite(nn.Module):
         ##########################
         # x = utils.extract_center(x, self.config.target_len)
         
-        # print(torch.any(torch.eq(self.crop_final(x), utils.extract_center(x, self.config.target_len))))
         x = self.crop_final(x)
         # print("before final pointwise", x.size())
 
