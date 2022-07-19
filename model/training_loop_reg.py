@@ -13,13 +13,15 @@ from model.helpers import cparam
 import model.evaluate_enformer as eval_enformer
 import wandb
 import math
+import gc
+
 
 
 class TrainerConfig:
     # optimization parameters
     epochs = 1000
     learning_rate = 3e-4 #default: 1e-3
-    betas = (0.9, 0.95) #default (0.9, 0.999)
+    betas = (0.9, 0.999) #default (0.9, 0.999)
     grad_norm_clip = 1.0
     optimizer = 'adamw'
     weight_decay = 0.1 # only applied on matmul weights
@@ -69,7 +71,7 @@ class Trainer:
             self.device = torch.cuda.current_device() # if there is GPU then use GPU  #torch.device("cuda")#
 
             print("in training loop self.device", self.device)
-            if self.pretrain_tag=="none":
+            if not (self.pretrain_tag=="6000" or self.pretrain_tag=="7000" or self.pretrain_tag=="3500"):
                 self.model = torch.nn.DataParallel(self.model)#.to(self.device)
             self.model.to(self.device)
             
@@ -78,7 +80,7 @@ class Trainer:
     def train(self):
         
         tf.config.set_visible_devices([], 'GPU')
-        
+        gc.collect()
         model, config = self.model, self.config
 
         total_params = cparam(model)
@@ -182,7 +184,11 @@ class Trainer:
                     
 
             for it , one_seq in pbar:
-                
+                # a = torch.cuda.memory_allocated(0)
+                # r = torch.cuda.memory_reserved(0)
+                # print("before passing input")
+                # print("allocated:", a)
+                # print("reserved:", r)
 
                 x = one_seq[0]
                 x = convert45(x)#.long().clone().detach()
@@ -193,7 +199,11 @@ class Trainer:
 
                 b,m, n = targets.size()
                 #targets = targets.view(b,m,n)
-
+                # a = torch.cuda.memory_allocated(0)
+                # r = torch.cuda.memory_reserved(0)
+                # print("after passing input")
+                # print("allocated:", a)
+                # print("reserved:", r)
                 # forward the model
                 with torch.set_grad_enabled(True):
 
@@ -215,7 +225,8 @@ class Trainer:
                     else:
                         lr = config.learning_rate
 
-                    if config.model_architecture=='enformer_pytorch' or 'enformer_pytorch_adjust':
+                    if config.model_architecture=='enformer_pytorch' or config.model_architecture=='enformer_pytorch_adjust' : #or config.model_architecture=='enformer_rewrite':
+                        
                         logits = model(x)['human']
                     else:
                         logits = model(x)
@@ -232,14 +243,32 @@ class Trainer:
                     #Zero all of the gradients for the variables it will update
                     optimizer.zero_grad() #Should this be like this or model.zero_grad()
                     
+                    # a = torch.cuda.memory_allocated(0)
+                    # r = torch.cuda.memory_reserved(0)
+                    # print("before backward input")
+                    # print("allocated:", a)
+                    # print("reserved:", r)
+                        
+                    gc.collect()
                     #BackwardPass: compute gradient of the loss with respect to model
                     loss.backward()
+
+                    # a = torch.cuda.memory_allocated(0)
+                    # r = torch.cuda.memory_reserved(0)
+                    # print("after backward input")
+                    # print("allocated:", a)
+                    # print("reserved:", r)
                     
                     #gradient clipping
                     torch.nn.utils.clip_grad_norm_(model.parameters(), config.grad_norm_clip)
 
                     optimizer.step()  #update the parameters
                     
+                    # a = torch.cuda.memory_allocated(0)
+                    # r = torch.cuda.memory_reserved(0)
+                    # print("after backward input")
+                    # print("allocated:", a)
+                    # print("reserved:", r)
                     #Speed
                     current_time = time.monotonic()
                     delta_time = current_time - last_time
@@ -373,7 +402,7 @@ class Trainer:
                     # forward the model
                     with torch.set_grad_enabled(False):
 
-                        if config.model_architecture=='enformer_pytorch' or 'enformer_pytorch_adjust':
+                        if config.model_architecture=='enformer_pytorch' or config.model_architecture=='enformer_pytorch_adjust':
                             logits = model(x)['human']
                         else:
                             logits = model(x)

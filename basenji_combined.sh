@@ -19,7 +19,7 @@
 #$ -m e
 
 # Set maximum time to 20 days
-#$ -l h_rt=600:00:00
+# -l h_rt=100:00:00
 
 # -l gpu_memory=32
 
@@ -45,13 +45,13 @@ organism_tag='human'
 loss_type='manual_poisson' # 'MSE' #options: MSE, manual_poisson, torch_poisson, cross_entropy
 
 # general info
-wandb_project='test_fangrui' #'change_enformer_train' #'test_fangrui' #'array_tuning' #  'compare' #
+wandb_project='change_enformer_train' #'change_enformer_train' 'test_fangrui' 'array_tuning' 'compare' 'test_fangrui'
 model_architecture='enformer_rewrite' # Options: 'enformer_pytorch' # 'enformer_rewrite_2' #'enformer_pytorch_adjust' #'bert'  #
 notes="Try_to_be_same_no_final_pointwise"
 
 
 # enformer adjust 
-efa_enformer_n_layer=5
+efa_enformer_n_layer=4
 efa_no_batch_norm='false'
 efa_no_residual='false'
 efa_change_attention_pool_to_max_pool='false'
@@ -80,13 +80,14 @@ ro_attn_pdrop=0
 ro_seq_len=196608
 ro_n_encod=4
 ro_token_embd='false'
+ro_enformer_n_cnn_layer_coefficient=1
 
 ro_posi_embd='false'
 ro_mid_norm='false'
 
-ro_final_pointwise='true'
-ro_attention_type='enformer'
-ro_conv_type='enformer_residual_change_pointwise_to_kernel' # options: 'enformer', 'enformer_max_pool', 'enformer_residual_for_pointwise_kernel', 'enformer_residual_for_kernel',  'enformer_residual_for_pointwise', 'bert_embd', 'bert_residual_pointwise', 'bert_max_pool', 'bert_atten_pool'
+ro_final_pointwise='false'
+ro_attention_type='enformer' # 'enformer', 'enformer_no_out', 'bert'
+ro_conv_type='enformer_residual_resnet_kernel' # options: 'enformer_residual_resnet_kernel_pointwise', 'enformer_residual_resnet_kernel', 'enformer', 'enformer_max_pool', 'enformer_residual_for_pointwise_kernel', 'enformer_residual_for_kernel',  'enformer_residual_for_pointwise', 'bert_embd', 'bert_residual_pointwise', 'bert_max_pool', 'bert_atten_pool'
 ro_softplus='true'
 
 
@@ -195,6 +196,7 @@ python submit_basenji_combined.py \
 --ro_enformer_use_convnext $ro_enformer_use_convnext \
 --ro_enformer_num_downsamples $ro_enformer_num_downsamples \
 --ro_enformer_dim_divisible_by $ro_enformer_dim_divisible_by \
+--ro_enformer_n_cnn_layer_coefficient $ro_enformer_n_cnn_layer_coefficient \
 --efa_enformer_n_layer $efa_enformer_n_layer \
 --efa_no_batch_norm $efa_no_batch_norm \
 --efa_no_residual $efa_no_residual \

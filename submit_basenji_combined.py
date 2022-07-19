@@ -67,8 +67,8 @@ parser.add_argument('--ro_token_embd', type=str, default='false', choices=['true
 parser.add_argument('--ro_posi_embd', type=str, default='false', choices=['true', 'false'])
 parser.add_argument('--ro_mid_norm', type=str, default='false', choices=['true', 'false'])
 parser.add_argument('--ro_final_pointwise', type=str, default='false', choices=['true', 'false'])
-parser.add_argument('--ro_attention_type', type=str, default='bert', choices=['bert', 'enformer'])
-parser.add_argument('--ro_conv_type', type=str, default='enformer', choices=['enformer', 'enformer_max_pool', 'enformer_residual_change_pointwise_to_kernel', 'enformer_residual_for_kernel',  'enformer_residual_for_pointwise','bert_embd', 'bert_residual_pointwise', 'bert_max_pool', 'bert_atten_pool'])
+parser.add_argument('--ro_attention_type', type=str, default='bert', choices=['bert', 'enformer','enformer_no_out'])
+parser.add_argument('--ro_conv_type', type=str, default='enformer', choices=['enformer', 'enformer_max_pool', 'enformer_residual_change_pointwise_to_kernel', 'enformer_residual_resnet_kernel','enformer_residual_resnet_kernel_pointwise',  'enformer_residual_for_pointwise','bert_embd', 'bert_residual_pointwise', 'bert_max_pool', 'bert_atten_pool'])
 parser.add_argument('--ro_softplus', type=str, default='false', choices=['true', 'false'])
 
 parser.add_argument('--ro_enformer_dim', type=int, default=1280)
@@ -83,6 +83,7 @@ parser.add_argument('--ro_enformer_use_checkpointing', type=str, default='true',
 parser.add_argument('--ro_enformer_use_convnext', type=str, default='false', choices=['true', 'false'])
 parser.add_argument('--ro_enformer_num_downsamples', type=int, default=7)
 parser.add_argument('--ro_enformer_dim_divisible_by', type=int, default=128)
+parser.add_argument('--ro_enformer_n_cnn_layer_coefficient', type=int, default=1)
 
 # State space model parameters
 parser.add_argument('--ss_n_encode', type=int, default=6, help='number of items in the encoding vocab')
