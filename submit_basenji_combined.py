@@ -67,7 +67,7 @@ parser.add_argument('--ro_token_embd', type=str, default='false', choices=['true
 parser.add_argument('--ro_posi_embd', type=str, default='false', choices=['true', 'false'])
 parser.add_argument('--ro_mid_norm', type=str, default='false', choices=['true', 'false'])
 parser.add_argument('--ro_final_pointwise', type=str, default='false', choices=['true', 'false'])
-parser.add_argument('--ro_attention_type', type=str, default='bert', choices=['bert', 'enformer','enformer_no_out'])
+parser.add_argument('--ro_attention_type', type=str, default='bert', choices=['bert', 'enformer','enformer_no_out','performer'])
 parser.add_argument('--ro_conv_type', type=str, default='enformer', choices=['enformer', 'enformer_max_pool', 'enformer_residual_change_pointwise_to_kernel', 'enformer_residual_resnet_kernel','enformer_residual_resnet_kernel_pointwise',  'enformer_residual_for_pointwise','bert_embd', 'bert_residual_pointwise', 'bert_max_pool', 'bert_atten_pool'])
 parser.add_argument('--ro_softplus', type=str, default='false', choices=['true', 'false'])
 
@@ -84,6 +84,14 @@ parser.add_argument('--ro_enformer_use_convnext', type=str, default='false', cho
 parser.add_argument('--ro_enformer_num_downsamples', type=int, default=7)
 parser.add_argument('--ro_enformer_dim_divisible_by', type=int, default=128)
 parser.add_argument('--ro_enformer_n_cnn_layer_coefficient', type=int, default=1)
+parser.add_argument('--ro_performer_ff_mult', type=int, default=1)
+
+parser.add_argument('--ro_performer_dim', type=int, default=1536)
+parser.add_argument('--ro_performer_depth', type=int, default=5)
+parser.add_argument('--ro_performer_heads', type=int, default=8)
+parser.add_argument('--ro_performer_feature_redraw_interval', type=int, default=1000)
+parser.add_argument('--ro_performer_nb_features', type=int, default=256)
+
 
 # State space model parameters
 parser.add_argument('--ss_n_encode', type=int, default=6, help='number of items in the encoding vocab')
@@ -282,24 +290,6 @@ elif args.model_architecture == 'enformer_pytorch':
     
     )
 
-elif args.model_architecture == 'enformer_pytorch_adjust':
-    print("enter enformer_pytorch adjust")
-    
-    efa_prefix = 'efa_'
-    efa_config_args = {argname[len(efa_prefix):]: argval for argname, argval in vars(args).items() if argname.find(efa_prefix) == 0}
-    
-
-    model = Enformer_adjust.from_hparams(
-    dim = 1536,
-    depth = efa_enformer_n_layer, #11,
-    #depth = 11, # the orignial one is 11
-    heads = 8,
-    output_heads = dict(human = 5313),#, mouse = 1643),
-    target_length = 896,
-    #**ef_config_args,
-    **efa_config_args,
-    
-    )
 
 elif args.model_architecture == 'enformer_rewrite':
     print("enter enformer rewrite")

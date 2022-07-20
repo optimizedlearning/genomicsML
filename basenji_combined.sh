@@ -19,7 +19,7 @@
 #$ -m e
 
 # Set maximum time to 20 days
-# -l h_rt=100:00:00
+#$ -l h_rt=100:00:00
 
 # -l gpu_memory=32
 
@@ -45,18 +45,9 @@ organism_tag='human'
 loss_type='manual_poisson' # 'MSE' #options: MSE, manual_poisson, torch_poisson, cross_entropy
 
 # general info
-wandb_project='change_enformer_train' #'change_enformer_train' 'test_fangrui' 'array_tuning' 'compare' 'test_fangrui'
-model_architecture='enformer_rewrite' # Options: 'enformer_pytorch' # 'enformer_rewrite_2' #'enformer_pytorch_adjust' #'bert'  #
+wandb_project='test_fangrui' #'change_enformer_train' 'test_fangrui' 'array_tuning' 'compare' 'test_fangrui'
+model_architecture='enformer_rewrite' # Options: 'enformer_pytorch' 'enformer_rewrite_2' 'enformer_pytorch_adjust' #'bert'  #
 notes="Try_to_be_same_no_final_pointwise"
-
-
-# enformer adjust 
-efa_enformer_n_layer=4
-efa_no_batch_norm='false'
-efa_no_residual='false'
-efa_change_attention_pool_to_max_pool='false'
-efa_change_relative_positional_encod_to_normal='false'
-
 
 
 # bert
@@ -86,8 +77,8 @@ ro_posi_embd='false'
 ro_mid_norm='false'
 
 ro_final_pointwise='false'
-ro_attention_type='enformer' # 'enformer', 'enformer_no_out', 'bert'
-ro_conv_type='enformer_residual_resnet_kernel' # options: 'enformer_residual_resnet_kernel_pointwise', 'enformer_residual_resnet_kernel', 'enformer', 'enformer_max_pool', 'enformer_residual_for_pointwise_kernel', 'enformer_residual_for_kernel',  'enformer_residual_for_pointwise', 'bert_embd', 'bert_residual_pointwise', 'bert_max_pool', 'bert_atten_pool'
+ro_attention_type='performer' # 'enformer', 'enformer_no_out', 'bert', 'performer'
+ro_conv_type='enformer_residual_resnet_kernel_pointwise' # options: 'enformer_residual_resnet_kernel_pointwise', 'enformer_residual_resnet_kernel', 'enformer', 'enformer_max_pool', 'enformer_residual_for_pointwise_kernel', 'enformer_residual_for_kernel',  'enformer_residual_for_pointwise', 'bert_embd', 'bert_residual_pointwise', 'bert_max_pool', 'bert_atten_pool'
 ro_softplus='true'
 
 
@@ -103,6 +94,14 @@ ro_enformer_use_checkpointing='true'
 ro_enformer_use_convnext='false'
 ro_enformer_num_downsamples=7    # genetic sequence is downsampled 2 ** 7 == 128x in default Enformer - can be changed for higher resolution
 ro_enformer_dim_divisible_by=128
+
+ro_performer_dim=1536
+ro_performer_depth=5
+ro_performer_heads=8
+ro_performer_feature_redraw_interval=1000
+ro_performer_nb_features=256
+ro_performer_ff_mult=2
+
 
 
 timestamp=$(date +%m-%d-%Y_%H-%M-%S)
@@ -197,12 +196,12 @@ python submit_basenji_combined.py \
 --ro_enformer_num_downsamples $ro_enformer_num_downsamples \
 --ro_enformer_dim_divisible_by $ro_enformer_dim_divisible_by \
 --ro_enformer_n_cnn_layer_coefficient $ro_enformer_n_cnn_layer_coefficient \
---efa_enformer_n_layer $efa_enformer_n_layer \
---efa_no_batch_norm $efa_no_batch_norm \
---efa_no_residual $efa_no_residual \
---efa_change_attention_pool_to_max_pool $efa_change_attention_pool_to_max_pool \
---efa_change_relative_positional_encod_to_normal $efa_change_relative_positional_encod_to_normal \
-
+--ro_performer_dim $ro_performer_dim \
+--ro_performer_depth $ro_performer_depth \
+--ro_performer_heads $ro_performer_heads \
+--ro_performer_feature_redraw_interval $ro_performer_feature_redraw_interval \
+--ro_performer_nb_features $ro_performer_nb_features \
+--ro_performer_ff_mult $ro_performer_ff_mult \
 
 # --script_name $script_name \
 # --loaddir $loading_path \

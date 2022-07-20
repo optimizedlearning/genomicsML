@@ -18,6 +18,9 @@ import math
 from torch.utils.checkpoint import checkpoint_sequential
 from enformer_pytorch.data import str_to_one_hot, seq_indices_to_one_hot
 
+from performer_pytorch.performer_pytorch import PerformerLM, Performer, FastAttention, CrossAttention, ProjectionUpdater
+from performer_pytorch.performer_pytorch import SelfAttention as Performer_SelfAttention
+
 
 
 # # What is this?
@@ -343,8 +346,7 @@ class Conv_Embedding(nn.Module):
         
         
     def forward(self, x):
-        # print("hello conv embd")
-        # print("before conv", x.size())
+
         x = self.cnn1(x)
 
         x = self.batch_norm1(x)
@@ -359,7 +361,6 @@ class Conv_Embedding(nn.Module):
         x = F.relu(x)
         x = self.cnn4(x)
 
-        # print("after conv", x.size())
         return x
 
 class Conv_Embedding_residual_pointwise(nn.Module):
@@ -525,149 +526,6 @@ class Conv_Embedding_atten_pool(nn.Module):
         
         # print("after conv", x.size())
 
-        return x
-
-class Conv_Embedding_7layers_small_embd_max_pool(nn.Module):
-    def __init__(self, config):
-        super().__init__()
-        self.config = config
-        self.conv1 = ConvBlock(config.n_encod, 64, kernel_size = 5)
-        self.pool1 = torch.nn.MaxPool1d(2, stride=None, padding=0)
-
-        self.batch_norm2=nn.BatchNorm1d(64)
-        self.conv2= ConvBlock(64, 256, kernel_size = 5)
-        self.pool2 = torch.nn.MaxPool1d(2, stride=None, padding=0)
-
-        self.batch_norm3=nn.BatchNorm1d(256)
-        self.conv3 = ConvBlock(256, 600, kernel_size = 5)
-        self.pool3 = torch.nn.MaxPool1d(2, stride=None, padding=0)
-
-        self.batch_norm4=nn.BatchNorm1d(600)
-        self.conv4 = ConvBlock(600, 800, kernel_size = 5)
-        self.pool4 = torch.nn.MaxPool1d(2, stride=None, padding=0)
-
-        self.batch_norm5=nn.BatchNorm1d(800)
-        self.conv5 = ConvBlock(800, 1000, kernel_size = 5)
-        self.pool5 = torch.nn.MaxPool1d(2, stride=None, padding=0)
-
-        self.batch_norm6=nn.BatchNorm1d(1000)
-        self.conv6 = ConvBlock(1000, 1200, kernel_size = 5)
-        self.pool6 = torch.nn.MaxPool1d(2, stride=None, padding=0)
-
-        self.batch_norm7=nn.BatchNorm1d(1200)
-        self.conv7= ConvBlock(1200, config.n_embd, kernel_size = 5)
-        self.pool7 = torch.nn.MaxPool1d(2, stride=None, padding=0)
-
-
-    def forward(self, x):
-
-        x = self.conv1(x)
-        x = self.pool1(x)
-
-        x = self.batch_norm2(x)
-        x = F.relu(x)
-        x = self.conv2(x)
-        x = self.pool2(x)
-
-        x = self.batch_norm3(x)
-        x = F.relu(x)
-        x = self.conv3(x)
-        x = self.pool3(x)
-        
-        x = self.batch_norm4(x)
-        x = F.relu(x)
-        x = self.conv4(x)
-        x = self.pool4(x)
-        
-        x = self.batch_norm5(x)
-        x = F.relu(x)
-        x = self.conv5(x)
-        x = self.pool5(x)
-
-        x = self.batch_norm6(x)
-        x = F.relu(x)
-        x = self.conv6(x)
-        x = self.pool6(x)
-
-        x = self.batch_norm7(x)
-        x = F.relu(x)
-        x = self.conv7(x)
-        x = self.pool7(x)
-
-
-        # print("after conv", x.size())
-        return x
-
-class Conv_Embedding_7layers_linspace_embd_max_pool(nn.Module):
-    def __init__(self, config):
-        super().__init__()
-        self.config = config
-        self.conv1 = nn.Conv1d(4, half_dim, 15, padding = 7)
-        self.conv1 = ConvBlock(config.n_encod, 768, kernel_size = 5)
-        self.pool1 = torch.nn.MaxPool1d(2, stride=None, padding=0)
-
-        self.batch_norm2=nn.BatchNorm1d(768)
-        self.conv2= ConvBlock(768, 896, kernel_size = 5)
-        self.pool2 = torch.nn.MaxPool1d(2, stride=None, padding=0)
-
-        self.batch_norm3=nn.BatchNorm1d(896)
-        self.conv3= ConvBlock(896, 1024, kernel_size = 5)
-        self.pool3 = torch.nn.MaxPool1d(2, stride=None, padding=0)
-
-        self.batch_norm4=nn.BatchNorm1d(1024)
-        self.conv4= ConvBlock(1024, 800, kernel_size = 5)
-        self.pool4 = torch.nn.MaxPool1d(2, stride=None, padding=0)
-
-        self.batch_norm5=nn.BatchNorm1d(800)
-        self.conv5= ConvBlock(800, 1000, kernel_size = 5)
-        self.pool5 = torch.nn.MaxPool1d(2, stride=None, padding=0)
-
-        self.batch_norm6=nn.BatchNorm1d(1000)
-        self.conv6= ConvBlock(1000, 1200, kernel_size = 5)
-        self.pool6 = torch.nn.MaxPool1d(2, stride=None, padding=0)
-
-        self.batch_norm7=nn.BatchNorm1d(1200)
-        self.conv7= ConvBlock(1200, config.n_embd, kernel_size = 5)
-        self.pool7 = torch.nn.MaxPool1d(2, stride=None, padding=0)
-
-
-    def forward(self, x):
-
-        x = self.conv1(x)
-        x = self.pool1(x)
-
-        x = self.batch_norm2(x)
-        x = F.relu(x)
-        x = self.conv2(x)
-        x = self.pool2(x)
-
-        x = self.batch_norm3(x)
-        x = F.relu(x)
-        x = self.conv3(x)
-        x = self.pool3(x)
-        
-        x = self.batch_norm4(x)
-        x = F.relu(x)
-        x = self.conv4(x)
-        x = self.pool4(x)
-        
-        x = self.batch_norm5(x)
-        x = F.relu(x)
-        x = self.conv5(x)
-        x = self.pool5(x)
-
-        x = self.batch_norm6(x)
-        x = F.relu(x)
-        x = self.conv6(x)
-        x = self.pool6(x)
-
-        x = self.batch_norm7(x)
-        x = F.relu(x)
-        x = self.conv7(x)
-        x = self.pool7(x)
-
-
-        # print("after conv", x.size())
         return x
 
 class Conv_Embedding_enformer_residual_change_pointwise_to_kernel(nn.Module):
@@ -1185,7 +1043,6 @@ class Block(nn.Module):
 
 
 
-
 ##########################
 # Resnet modules 
 ##########################
@@ -1302,6 +1159,20 @@ class BERT_rewrite(nn.Module):
         elif config.attention_type =='enformer_no_out':
             print("initialize enformer attention")
             self.attention = Attention_Embedding_enformer_no_out(config)
+
+        elif config.attention_type =='performer':
+            print("initialize performer attention")
+            self.attention = Performer(
+                                dim = config.performer_dim,
+                                depth = config.performer_depth,
+                                heads = config.performer_heads,
+                                causal = False,
+                                feature_redraw_interval = config.performer_feature_redraw_interval,
+                                dim_head = config.performer_dim//config.performer_heads,
+                                nb_features = config.performer_nb_features,
+                                attn_dropout = 0,
+                                ff_mult = config.performer_ff_mult
+                                )
         
 
         self.target_length = config.enformer_target_length
@@ -1423,22 +1294,14 @@ class BERT_rewrite(nn.Module):
         
         return x
     def forward(self, x):
-        a = torch.cuda.memory_allocated(0)
-        r = torch.cuda.memory_reserved(0)
-        # print("Before get features ")
-        # print("allocated:", a)
-        # print("reserved:", r)
+        
 
         x = self.get_features(x)
         
         x = self.basenji_last_layer(x)
         if self.config.softplus: 
             x = self.softplus(x)
-        a = torch.cuda.memory_allocated(0)
-        r = torch.cuda.memory_reserved(0)
-        # print("After last layer " )
-        # print("allocated:", a)
-        # print("reserved:", r)
+       
         return x
 
 
