@@ -30,12 +30,13 @@ module load tensorflow
 source env/bin/activate
 
 # Share variables
-lr=1e-4
+lr=5e-4
 batch_size=1 #1 #5
 numlines=29295
 #numlines=8
 validation_numlines=2213
 #validation_numlines=4
+lr_type='enformer' # 'cosine' 'enformer'
 
 # training values 
 epochs=10
@@ -43,11 +44,13 @@ lr_decay='true'
 organism_tag='human'
 #script_name=$FOO
 loss_type='manual_poisson' # 'MSE' #options: MSE, manual_poisson, torch_poisson, cross_entropy
+to_train='true' # 'true' 'false'
+include_mouse='true'
 
 # general info
 wandb_project='test_fangrui' #'change_enformer_train' 'test_fangrui' 'array_tuning' 'compare' 'test_fangrui'
-model_architecture='enformer_rewrite' # Options: 'enformer_pytorch' 'enformer_rewrite_2' 'enformer_pytorch_adjust' #'bert'  #
-notes="Try_to_be_same_no_final_pointwise"
+model_architecture='enformer_pytorch' # Options: 'enformer_rewrite' 'pretrained_enformer''enformer_pytorch' 'enformer_pytorch_adjust''bert'  #
+notes="only_cut_linear"
 
 
 # bert
@@ -59,6 +62,12 @@ br_seq_len=196608
 br_freeze_pretrained_layers='false' #'True'# haven't figured uot how to use boolean so string for now 
 br_unfreeze_pretrained_layers=0 # if this number more than 0 then unfreeze the pretrained layers after # iteration
 br_zero_last_layer='false' 
+
+efa_enformer_n_layer=10
+efa_no_batch_norm='false'
+efa_no_residual='false'
+efa_change_attention_pool_to_max_pool='false'
+efa_change_relative_positional_encod_to_normal='false'
 
 
 # rewrite our model 
@@ -77,9 +86,10 @@ ro_posi_embd='false'
 ro_mid_norm='false'
 
 ro_final_pointwise='false'
-ro_attention_type='performer' # 'enformer', 'enformer_no_out', 'bert', 'performer'
-ro_conv_type='enformer_residual_resnet_kernel_pointwise' # options: 'enformer_residual_resnet_kernel_pointwise', 'enformer_residual_resnet_kernel', 'enformer', 'enformer_max_pool', 'enformer_residual_for_pointwise_kernel', 'enformer_residual_for_kernel',  'enformer_residual_for_pointwise', 'bert_embd', 'bert_residual_pointwise', 'bert_max_pool', 'bert_atten_pool'
+ro_attention_type='enformer_no_out_less_linear2' # 'enformer', 'enformer_no_out', 'bert', 'performer','enformer_performer_attention'
+ro_conv_type='enformer' # options: 'enformer_residual_resnet_kernel_pointwise', 'enformer_residual_resnet_kernel', 'enformer', 'enformer_max_pool', 'enformer_residual_for_pointwise_kernel', 'enformer_residual_for_kernel',  'enformer_residual_for_pointwise', 'bert_embd', 'bert_residual_pointwise', 'bert_max_pool', 'bert_atten_pool'
 ro_softplus='true'
+ro_use_checkpointing='false'
 
 
 ro_enformer_dim=1536
@@ -90,7 +100,7 @@ ro_enformer_attn_dim_key=64
 ro_enformer_dropout_rate=0.4 #0.4
 ro_enformer_attn_dropout=0.05
 ro_enformer_pos_dropout=0.01
-ro_enformer_use_checkpointing='true'
+ro_enformer_use_checkpointing='false'
 ro_enformer_use_convnext='false'
 ro_enformer_num_downsamples=7    # genetic sequence is downsampled 2 ** 7 == 128x in default Enformer - can be changed for higher resolution
 ro_enformer_dim_divisible_by=128
@@ -144,6 +154,7 @@ mkdir -p $logging_path
 
 
 python submit_basenji_combined.py \
+--model_architecture $model_architecture \
 --learning_rate $lr \
 --lr_decay $lr_decay \
 --batch_size $batch_size \
@@ -154,8 +165,10 @@ python submit_basenji_combined.py \
 --organism_tag $organism_tag \
 --timestamp $timestamp \
 --loss_type $loss_type \
+--lr_type $lr_type \
 --notes $notes \
---model_architecture $model_architecture \
+--to_train $to_train \
+--include_mouse $include_mouse \
 --wandb_project $wandb_project \
 --logdir $logging_path \
 --br_n_attention_layer $br_n_attention_layer \
@@ -183,6 +196,7 @@ python submit_basenji_combined.py \
 --ro_attention_type $ro_attention_type \
 --ro_conv_type $ro_conv_type \
 --ro_softplus $ro_softplus \
+--ro_use_checkpointing $ro_use_checkpointing \
 --ro_enformer_dim $ro_enformer_dim \
 --ro_enformer_depth $ro_enformer_depth \
 --ro_enformer_heads $ro_enformer_heads \
@@ -202,6 +216,12 @@ python submit_basenji_combined.py \
 --ro_performer_feature_redraw_interval $ro_performer_feature_redraw_interval \
 --ro_performer_nb_features $ro_performer_nb_features \
 --ro_performer_ff_mult $ro_performer_ff_mult \
+--efa_enformer_n_layer $efa_enformer_n_layer \
+--efa_no_batch_norm $efa_no_batch_norm \
+--efa_no_residual $efa_no_residual \
+--efa_change_attention_pool_to_max_pool $efa_change_attention_pool_to_max_pool \
+--efa_change_relative_positional_encod_to_normal $efa_change_relative_positional_encod_to_normal \
+
 
 # --script_name $script_name \
 # --loaddir $loading_path \

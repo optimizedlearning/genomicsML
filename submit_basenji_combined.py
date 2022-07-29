@@ -27,6 +27,7 @@ parser.add_argument('--epochs', '-e', type=int, default=992)
 parser.add_argument('--numlines', type=int, default=992, help='number of lines of training data to process')
 parser.add_argument('--validation_numlines', type=int, default=992, help='number of lines of validation data to process')
 parser.add_argument('--lr_decay', default='true',type=str, choices=['true', 'false'])
+parser.add_argument('--lr_type', default='true',type=str, choices=['enformer', 'cosine'])
 parser.add_argument('--logdir', default='./runs/', help='Tensorboard logdir')
 parser.add_argument('--wandb_project', default=None, help='set wandb project default loads from wand login setting in environment variable')
 parser.add_argument('--script_name', default=None, help='name and time stamp of the submit script')
@@ -35,6 +36,8 @@ parser.add_argument('--organism_tag',type=str, default='human',choices=['human',
 parser.add_argument('--target_len', type=int, default=896, help='sequence length of targets')
 parser.add_argument('--max_train_examples', type=int, default=0, help='maximum number of examples to run in one epoch. 0=use entire training set')
 parser.add_argument('--validate', type=str, default='true', choices=['true', 'false'])
+parser.add_argument('--to_train', type=str, default='true', choices=['true', 'false'])
+parser.add_argument('--include_mouse', type=str, default='false', choices=['true', 'false'])
 parser.add_argument('--notes', default=None,type=str, help='any special thing that this trial has')
 parser.add_argument('--loss_type', default=None,type=str, help='type of loss function',choices=['manual_poisson', 'torch_poisson', 'MSE','cross_entropy'])
 parser.add_argument('--model_architecture', type=str, default='bert', help='which kind of model to run (i.e. bert vs statespace vs enformer_pytorch)')
@@ -67,9 +70,11 @@ parser.add_argument('--ro_token_embd', type=str, default='false', choices=['true
 parser.add_argument('--ro_posi_embd', type=str, default='false', choices=['true', 'false'])
 parser.add_argument('--ro_mid_norm', type=str, default='false', choices=['true', 'false'])
 parser.add_argument('--ro_final_pointwise', type=str, default='false', choices=['true', 'false'])
-parser.add_argument('--ro_attention_type', type=str, default='bert', choices=['bert', 'enformer','enformer_no_out','performer'])
-parser.add_argument('--ro_conv_type', type=str, default='enformer', choices=['enformer', 'enformer_max_pool', 'enformer_residual_change_pointwise_to_kernel', 'enformer_residual_resnet_kernel','enformer_residual_resnet_kernel_pointwise',  'enformer_residual_for_pointwise','bert_embd', 'bert_residual_pointwise', 'bert_max_pool', 'bert_atten_pool'])
+parser.add_argument('--ro_attention_type', type=str, default='bert')
+parser.add_argument('--ro_conv_type', type=str, default='enformer')
 parser.add_argument('--ro_softplus', type=str, default='false', choices=['true', 'false'])
+parser.add_argument('--ro_use_checkpointing', type=str, default='fals', choices=['true', 'false'])
+
 
 parser.add_argument('--ro_enformer_dim', type=int, default=1280)
 parser.add_argument('--ro_enformer_depth', type=int, default=5)
@@ -114,7 +119,7 @@ parser.add_argument('--sge_task_id', type=str, default='none')
 parser.add_argument('--sge_job_id', type=str, default='none')
 
 # Enformer model and enformer with adjustments
-parser.add_argument('--efa_enformer_n_layer', type=int, default=11, help='number of attention layers in enformer')
+parser.add_argument('--efa_enformer_n_layer', type=int, default=6, help='number of attention layers in enformer')
 # Enformer adjustments
 parser.add_argument('--efa_no_batch_norm', type=str, default='false', choices=['true', 'false'])
 parser.add_argument('--efa_no_residual', type=str, default='false', choices=['true', 'false'])
@@ -130,6 +135,8 @@ args.efa_change_attention_pool_to_max_pool = args.efa_change_attention_pool_to_m
 args.efa_change_relative_positional_encod_to_normal = args.efa_change_relative_positional_encod_to_normal == 'true'
 args.br_freeze_pretrained_layers= args.br_freeze_pretrained_layers == 'true'
 args.lr_decay = args.lr_decay == 'true'
+args.to_train = args.to_train == 'true'
+args.include_mouse = args.include_mouse == 'true'
 
 args.ro_token_embd = args.ro_token_embd == 'true'
 args.ro_posi_embd = args.ro_posi_embd == 'true'
@@ -138,6 +145,7 @@ args.ro_final_pointwise = args.ro_final_pointwise == 'true'
 # args.ro_enformer_attention = args.ro_enformer_attention == 'true'
 args.ro_softplus = args.ro_softplus == 'true'
 args.ro_enformer_use_checkpointing = args.ro_enformer_use_checkpointing == 'true'
+args.ro_use_checkpointing = args.ro_use_checkpointing == 'true'
 
 ################################################################
 
@@ -158,6 +166,7 @@ if torch.cuda.is_available():
 lr = args.learning_rate
 lr_decay= args.lr_decay
 batch_size=args.batch_size
+lr_type=args.lr_type
 
 
 epochs=args.epochs
@@ -193,6 +202,9 @@ efa_change_relative_positional_encod_to_normal = args.efa_change_relative_positi
 
 train_dataset = BasenjiDataset('human', 'train')  # -> returns a IterableDataset object
 validation_dataset = BasenjiDataset('human', 'valid') 
+
+mouse_train_dataset = BasenjiDataset('mouse', 'train')  # -> returns a IterableDataset object
+mouse_validation_dataset = BasenjiDataset('mouse', 'valid') 
 
 if organism_tag=='mouse':
     exp_num = 1643
@@ -308,25 +320,9 @@ elif args.model_architecture == 'enformer_rewrite':
     mconf = our_model_rewrite.BERTConfig(**ro_config_args)
     model = our_model_rewrite.BERT_rewrite(mconf)
 
-elif args.model_architecture == 'enformer_rewrite_enformer':
-    print("enter enformer")
-    
-    ro_prefix = 'efa_'
-    ro_config_args = {argname[len(ro_prefix):]: argval for argname, argval in vars(args).items() if argname.find(ro_prefix) == 0}
-    
-
-
-    model = Enformer_rewrite_enformer.from_hparams(
-    dim = 1536,
-    depth = efa_enformer_n_layer, #11,
-    #depth = 11, # the orignial one is 11
-    heads = 8,
-    output_heads = dict(human = 5313),#, mouse = 1643),
-    target_length = 896,
-    #**ef_config_args,
-    **ro_config_args,
-    
-    )
+elif args.model_architecture == 'pretrained_enformer':
+    print("enter pretrained enformer")
+    model = Enformer.from_pretrained('EleutherAI/enformer-official-rough',use_checkpointing = True)
 
 else:
     raise ValueError('unknown model architecture!')
@@ -347,7 +343,9 @@ wandb.config.update(args)
 
 
 tconf = TrainerConfig(epochs=epochs, batch_size=batch_size,
-                    learning_rate= lr,logdir= logdir,lr_decay = lr_decay,
+                    learning_rate= lr,
+                    logdir= logdir,
+                    lr_decay = lr_decay,
                     model_name=model_path,
                     organism=organism_tag,
                     pretrain_tag=br_pretrain_tag,
@@ -356,10 +354,13 @@ tconf = TrainerConfig(epochs=epochs, batch_size=batch_size,
                     unfreeze_pretrained_layers=br_unfreeze_pretrained_layers,
                     max_train_examples=args.max_train_examples,
                     validate=args.validate,
-                    model_architecture= args.model_architecture)
+                    model_architecture=args.model_architecture,
+                    lr_type=lr_type,
+                    to_train=args.to_train,
+                    include_mouse=args.include_mouse)
 
 
-trainer = Trainer(model, train_dataset, validation_dataset, tconf)
+trainer = Trainer(model, train_dataset, validation_dataset, tconf, mouse_train_dataset=mouse_train_dataset, mouse_validation_dataset=mouse_validation_dataset)
 
 # Train
 

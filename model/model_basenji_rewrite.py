@@ -18,6 +18,9 @@ import math
 from torch.utils.checkpoint import checkpoint_sequential
 from enformer_pytorch.data import str_to_one_hot, seq_indices_to_one_hot
 
+from enformer_pytorch import Enformer
+
+
 from performer_pytorch.performer_pytorch import PerformerLM, Performer, FastAttention, CrossAttention, ProjectionUpdater
 from performer_pytorch.performer_pytorch import SelfAttention as Performer_SelfAttention
 
@@ -88,7 +91,6 @@ def gamma_pdf(x, concentration, rate):
     log_normalization = (torch.lgamma(concentration) - concentration * torch.log(rate))
     return torch.exp(log_unnormalized_prob - log_normalization)
 
-
 def get_positional_features_gamma(positions, features, seq_len, stddev = None, start_mean = None, eps = 1e-8):
     if not exists(stddev):
         stddev = seq_len / (2 * features)
@@ -104,7 +106,6 @@ def get_positional_features_gamma(positions, features, seq_len, stddev = None, s
     probabilities = probabilities + eps
     outputs = probabilities / torch.amax(probabilities, dim = -1, keepdim = True)
     return outputs
-
 
 def get_positional_embed(seq_len, feature_size, device):
     distances = torch.arange(-seq_len + 1, seq_len, device = device)
@@ -129,7 +130,6 @@ def get_positional_embed(seq_len, feature_size, device):
     embeddings = torch.cat(embeddings, dim = -1)
     embeddings = torch.cat((embeddings, torch.sign(distances)[..., None] * embeddings), dim = -1)
     return embeddings
-
 
 def relative_shift(x):
     to_pad = torch.zeros_like(x[..., :1])
@@ -294,6 +294,75 @@ class Attention(nn.Module):
         return self.to_out(out)
 
 
+class Attention_no_posisiton_embd(nn.Module):
+    def __init__(
+        self,
+        dim,
+        *,
+        num_rel_pos_features,
+        heads = 8,
+        dim_key = 64,
+        dim_value = 64,
+        dropout = 0.,
+        pos_dropout = 0.
+    ):
+        super().__init__()
+        self.scale = dim_key ** -0.5
+        self.heads = heads
+
+        self.to_q = nn.Linear(dim, dim_key * heads, bias = False)
+        self.to_k = nn.Linear(dim, dim_key * heads, bias = False)
+        self.to_v = nn.Linear(dim, dim_value * heads, bias = False)
+
+        self.to_out = nn.Linear(dim_value * heads, dim)
+        nn.init.zeros_(self.to_out.weight)
+        nn.init.zeros_(self.to_out.bias)
+
+        # relative positional encoding
+
+        self.num_rel_pos_features = num_rel_pos_features
+
+        # self.to_rel_k = nn.Linear(num_rel_pos_features, dim_key * heads, bias = False)
+        # self.rel_content_bias = nn.Parameter(torch.randn(1, heads, 1, dim_key))
+        # self.rel_pos_bias = nn.Parameter(torch.randn(1, heads, 1, dim_key))
+
+        # dropouts
+
+        self.pos_dropout = nn.Dropout(pos_dropout)
+        self.attn_dropout = nn.Dropout(dropout)
+
+    def forward(self, x):
+        n, h, device = x.shape[-2], self.heads, x.device
+
+        q = self.to_q(x)
+        k = self.to_k(x)
+        v = self.to_v(x)
+
+        q, k, v = map(lambda t: rearrange(t, 'b n (h d) -> b h n d', h = h), (q, k, v))
+
+        q = q * self.scale
+
+        # content_logits = einsum('b h i d, b h j d -> b h i j', q + self.rel_content_bias, k)
+        content_logits = einsum('b h i d, b h j d -> b h i j', q, k)
+
+
+
+        # positions = get_positional_embed(n, self.num_rel_pos_features, device)
+        # positions = self.pos_dropout(positions)
+        # rel_k = self.to_rel_k(positions)
+
+        # rel_k = rearrange(rel_k, 'n (h d) -> h n d', h = h)
+        # rel_logits = einsum('b h i d, h j d -> b h i j', q + self.rel_pos_bias, rel_k)
+        # rel_logits = relative_shift(rel_logits)
+
+        logits = content_logits #+ rel_logits
+        attn = logits.softmax(dim = -1)
+        attn = self.attn_dropout(attn)
+
+        out = einsum('b h i j, b h j d -> b h i d', attn, v)
+        out = rearrange(out, 'b h n d -> b n (h d)')
+        return self.to_out(out)
+
 
 ##################################
 # Our classes 
@@ -405,7 +474,6 @@ class Conv_Embedding_residual_pointwise(nn.Module):
         # print("after conv", x.size())
         return x
 
-
 class Conv_Embedding_max_pool(nn.Module):
     def __init__(self, config):
         super().__init__()
@@ -459,7 +527,6 @@ class Conv_Embedding_atten_pool(nn.Module):
         self.conv1 = ConvBlock(config.n_encod, 64, kernel_size = 5)
         self.pool1 = AttentionPool(64, pool_size = 2)
         
-
         self.batch_norm1=nn.BatchNorm1d(64)
         self.conv2 = ConvBlock(64, 256, kernel_size = 5)
         self.pool2 = AttentionPool(256, pool_size = 2)
@@ -604,7 +671,6 @@ class Conv_Embedding_enformer_residual_for_pointwise(nn.Module):
         x = self.conv_tower(x)
         return x
 
-
 class Conv_Embedding_enformer_residual_resnet_kernel(nn.Module):
     def __init__(self, config):
         super().__init__()
@@ -651,7 +717,6 @@ class Conv_Embedding_enformer_residual_resnet_kernel(nn.Module):
         # print("after cnn size", x.size())
         return x
 
-
 class Conv_Embedding_enformer_residual_resnet_kernel_pointwise(nn.Module):
     def __init__(self, config):
         super().__init__()
@@ -694,7 +759,6 @@ class Conv_Embedding_enformer_residual_resnet_kernel_pointwise(nn.Module):
         # r = torch.cuda.memory_reserved(0)
         # print("787 reserved", r)
         return x
-
 
 class Conv_Embedding_enformer_max_pool(nn.Module):
     def __init__(self, config):
@@ -835,9 +899,6 @@ class Attention_no_out(nn.Module):
         out = rearrange(out, 'b h n d -> b n (h d)')
         return out#self.to_out(out)
 
-
-
-
 class Attention_Embedding_enformer(nn.Module):
     def __init__(self, config):
         super().__init__()
@@ -873,7 +934,6 @@ class Attention_Embedding_enformer(nn.Module):
     def forward(self, x):
         x = self.transformer(x)
         return x
-
 
 class Attention_Embedding_enformer_no_out(nn.Module):
     def __init__(self, config):
@@ -911,10 +971,7 @@ class Attention_Embedding_enformer_no_out(nn.Module):
         x = self.transformer(x)
         return x
 
-
-
-
-class Attention_Embedding_enformer_no_relative_position_embd(nn.Module):
+class Attention_embd_enformer_with_performer_attention(nn.Module):
     def __init__(self, config):
         super().__init__()
         self.dim= config.enformer_dim
@@ -924,7 +981,44 @@ class Attention_Embedding_enformer_no_relative_position_embd(nn.Module):
             transformer.append(nn.Sequential(
                 Residual(nn.Sequential(
                     nn.LayerNorm(self.dim),
-                    Attention(
+                    Performer_SelfAttention(
+                        dim = config.performer_dim,
+                        heads = config.performer_heads,
+                        causal = False,
+                        feature_redraw_interval = config.performer_feature_redraw_interval,
+                        dim_head = config.performer_dim//config.performer_heads,
+                        nb_features = config.performer_nb_features,
+                        dropout = 0,
+                        
+                    ),
+                    nn.Dropout(config.enformer_dropout_rate)
+                )),
+                Residual(nn.Sequential(
+                    nn.LayerNorm(self.dim),
+                    nn.Linear(self.dim, self.dim * 2),
+                    nn.Dropout(config.enformer_dropout_rate),
+                    nn.ReLU(),
+                    nn.Linear(self.dim * 2, self.dim),
+                    nn.Dropout(config.enformer_dropout_rate)
+                ))
+            ))
+
+        self.transformer = nn.Sequential(*transformer)
+    def forward(self, x):
+        x = self.transformer(x)
+        return x
+
+class Attention_Embedding_enformer_no_positon_embd(nn.Module):
+    def __init__(self, config):
+        super().__init__()
+        self.dim= config.enformer_dim
+        transformer = []
+        for _ in range(config.enformer_depth):
+            
+            transformer.append(nn.Sequential(
+                Residual(nn.Sequential(
+                    nn.LayerNorm(self.dim),
+                    Attention_no_posisiton_embd(
                         self.dim,
                         heads = config.enformer_heads,
                         dim_key = config.enformer_attn_dim_key,
@@ -950,15 +1044,11 @@ class Attention_Embedding_enformer_no_relative_position_embd(nn.Module):
         x = self.transformer(x)
         return x
 
-
 class Position_Embeddings(nn.Module):
     def __init__(self, config):
         super().__init__()
-        if config.enformer_conv:
-            self.pos_emb= nn.Parameter(torch.zeros(1, config.max_short_seq_len, config.enformer_dim))
-            # print("config.enformer_dim", config.enformer_dim)
-        else:
-            self.pos_emb= nn.Parameter(torch.zeros(1, config.max_short_seq_len, config.n_embd))
+        
+        self.pos_emb= nn.Parameter(torch.zeros(1, config.max_short_seq_len, config.n_embd))
             # print("config.n_embd",config.n_embd)
         #self.tok_emb= nn.Linear(config.n_input_val, config.n_embd)
         self.drop = nn.Dropout(config.embd_pdrop)
@@ -1041,6 +1131,79 @@ class Block(nn.Module):
         #print("after each attention mlp")
         return x
 
+
+class Attention_Embedding_enformer_no_out_less_linear1(nn.Module):
+    def __init__(self, config):
+        super().__init__()
+        self.dim= config.enformer_dim
+        transformer = []
+        for _ in range(config.enformer_depth):
+            
+            transformer.append(nn.Sequential(
+                Residual(nn.Sequential(
+                    nn.LayerNorm(self.dim),
+                    Attention_no_out(
+                        self.dim,
+                        heads = config.enformer_heads,
+                        dim_key = config.enformer_attn_dim_key,
+                        dim_value = self.dim // config.enformer_heads,
+                        dropout = config.enformer_attn_dropout,
+                        pos_dropout = config.enformer_pos_dropout,
+                        num_rel_pos_features = self.dim // config.enformer_heads
+                    ),
+                    nn.Dropout(config.enformer_dropout_rate)
+                )),
+                Residual(nn.Sequential(
+                    nn.LayerNorm(self.dim),
+                    nn.Linear(self.dim, self.dim),
+                    nn.Dropout(config.enformer_dropout_rate),
+                    nn.ReLU(),
+                    # nn.Linear(self.dim * 2, self.dim),
+                    # nn.Dropout(config.enformer_dropout_rate)
+                ))
+            ))
+
+        self.transformer = nn.Sequential(*transformer)
+    def forward(self, x):
+        x = self.transformer(x)
+        return x
+
+
+class Attention_Embedding_enformer_no_out_less_linear2(nn.Module):
+    def __init__(self, config):
+        super().__init__()
+        self.dim= config.enformer_dim
+        transformer = []
+        for _ in range(config.enformer_depth):
+            
+            transformer.append(nn.Sequential(
+                Residual(nn.Sequential(
+                    nn.LayerNorm(self.dim),
+                    Attention_no_out(
+                        self.dim,
+                        heads = config.enformer_heads,
+                        dim_key = config.enformer_attn_dim_key,
+                        dim_value = self.dim // config.enformer_heads,
+                        dropout = config.enformer_attn_dropout,
+                        pos_dropout = config.enformer_pos_dropout,
+                        num_rel_pos_features = self.dim // config.enformer_heads
+                    ),
+                    nn.Dropout(config.enformer_dropout_rate)
+                )),
+                # Residual(nn.Sequential(
+                #     nn.LayerNorm(self.dim),
+                #     nn.Linear(self.dim, self.dim),
+                #     nn.Dropout(config.enformer_dropout_rate),
+                #     nn.ReLU(),
+                #     # nn.Linear(self.dim * 2, self.dim),
+                #     # nn.Dropout(config.enformer_dropout_rate)
+                # ))
+            ))
+
+        self.transformer = nn.Sequential(*transformer)
+    def forward(self, x):
+        x = self.transformer(x)
+        return x
 
 
 ##########################
@@ -1128,14 +1291,12 @@ class BERT_rewrite(nn.Module):
         elif config.conv_type =='bert_atten_pool': 
             self.acnn = Conv_Embedding_atten_pool(config)
         
-
         elif config.conv_type =='enformer': 
             self.acnn = Conv_Embedding_enformer(config)
         elif config.conv_type =='enformer_max_pool': 
             self.acnn = Conv_Embedding_enformer_max_pool(config)
         elif config.conv_type =='enformer_residual_change_pointwise_to_kernel': 
             self.acnn = Conv_Embedding_enformer_residual_change_pointwise_to_kernel(config)
-        
         elif config.conv_type =='enformer_residual_for_pointwise': 
             self.acnn = Conv_Embedding_enformer_residual_for_pointwise(config)
         elif config.conv_type =='enformer_residual_resnet_kernel': 
@@ -1159,6 +1320,23 @@ class BERT_rewrite(nn.Module):
         elif config.attention_type =='enformer_no_out':
             print("initialize enformer attention")
             self.attention = Attention_Embedding_enformer_no_out(config)
+
+        elif config.attention_type =='enformer_performer_attention':
+            print("initialize enformer_performer_attention")
+            self.attention = Attention_embd_enformer_with_performer_attention(config)
+
+        elif config.attention_type =='enformer_no_position_embd':
+            print("initialize enformer_no_position_embd")
+            self.attention = Attention_Embedding_enformer_no_positon_embd(config)
+        
+        elif config.attention_type =='enformer_no_out_less_linear1':
+            print("initialize enformer_no_out_less_linear1")
+            self.attention = Attention_Embedding_enformer_no_out_less_linear1(config)
+
+        elif config.attention_type =='enformer_no_out_less_linear2':
+            print("initialize enformer_no_out_less_linear2")
+            self.attention = Attention_Embedding_enformer_no_out_less_linear2(config)
+
 
         elif config.attention_type =='performer':
             print("initialize performer attention")
@@ -1264,8 +1442,11 @@ class BERT_rewrite(nn.Module):
         ##########################
         # attention
         ##########################
-        x = self.attention(x)
-
+        if self.config.use_checkpointing :
+            x = checkpoint_sequential(self.attention, self.config.enformer_depth, x)
+        else:
+            x = self.attention(x)
+        
         ##########################
         # norm
         ##########################
@@ -1289,9 +1470,6 @@ class BERT_rewrite(nn.Module):
             # print("final_pointwise use")
         
 
-        
-
-        
         return x
     def forward(self, x):
         
