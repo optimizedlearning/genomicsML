@@ -37,3 +37,13 @@ One of these commands will make you choose a project name (although we can and p
 
 That's it! now in the code we will replace `writer.add_scalar` calls with `wandb.log` calls.
 WandB will provide some default name for each run that is some nonsense combination of words like `graceful-mango-3` or whatever. You can change these programmatically, or in the web ui if you want. However, this  may not be necessary, because in the start of the code we can provide all the hyperparameters to wandb with `wandb.config`, and then sort and group runs by hyperparameter values when plotting so that the name is just a convenience to make sure runs have different names.
+
+
+## Basenji_combined.sh usage
+
+The parameter "model_architecture" will switch the model file it uses. There are 2 main options: "enformer_pytorch", and "enformer_rewrite". "enformer_pytorch" is pure enformer and its related parameters start with "efa" prefix. "enformer_rewrite" is the one that I am constantly using and I am trying to merge every options into it. This option will use the model file "enformer_rewrite.py". The parameters related to this starts with "ro_" prefix. The parameters start with "ro_enformer_" are only for the enformer blocks in the enformer_rewrite.py. The parameters start with "ro_performer_" are only for the performer block in the enformer_rewrite.py. The parameters that start with only "ro_" are either for plain bert or custom model class.
+
+The main options I editing are type of attention layer with the parameter "ro_attention_type"line90, type of conv layer with the parameter "ro_conv_type" line91. I put the options for each in comment in the same line. Each of those options correspond to one layer class in the enformer_rewrite.py. 
+
+
+
