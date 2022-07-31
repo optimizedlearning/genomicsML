@@ -14,6 +14,7 @@ import model.evaluate_enformer as eval_enformer
 import wandb
 import math
 import gc
+import model.utils as utils
 
 
 
@@ -22,7 +23,7 @@ class TrainerConfig:
     epochs = 1000
     learning_rate = 3e-4 #default: 1e-3
     betas = (0.9, 0.999) #default (0.9, 0.999)
-    grad_norm_clip = 1.0
+    grad_norm_clip = 0.2 #1.0
     optimizer = 'adamw'
     weight_decay = 0.1 # only applied on matmul weights
     logdir = './runs/'
@@ -43,7 +44,8 @@ class TrainerConfig:
     lr_decay = False
     warmup_tokens = 375e6 # these two numbers come from the GPT-3 paper, but may not be good defaults elsewhere
     final_tokens = 260e9 # (at what point we reach 10% of original LR)
-
+    to_train = True
+    weight_decay = 0.02
 
 
     def __init__(self, **kwargs):
@@ -52,15 +54,18 @@ class TrainerConfig:
 
 
 class Trainer:
-    def __init__(self, model, train_dataset,validation_dataset, config):
+    def __init__(self, model, train_dataset,validation_dataset, config,**kwargs):
         self.model = model
         self.config = config
         self.train_dataset = train_dataset
         self.validation_dataset = validation_dataset
-        # self.reg_or_classify = 'reg'
+        self.mouse_train_dataset = None
+        self.mouse_validation_dataset = None
+
         self.tokens = 0
         self.organism = config.organism
         self.pretrain_tag = config.pretrain_tag
+
 
 
         self.device = 'cpu'# if no GPU then it is cpu
@@ -74,6 +79,9 @@ class Trainer:
             if not (self.pretrain_tag=="6000" or self.pretrain_tag=="7000" or self.pretrain_tag=="3500"):
                 self.model = torch.nn.DataParallel(self.model)#.to(self.device)
             self.model.to(self.device)
+        
+        for k,v in kwargs.items():
+            setattr(self, k ,v)
             
 
 
@@ -86,7 +94,7 @@ class Trainer:
         total_params = cparam(model)
         print("Total_Params:", total_params)
         print("")
-        optimizer = optim.AdamW(model.parameters(), lr=config.learning_rate, betas=config.betas)
+        optimizer = optim.AdamW(model.parameters(), lr=config.learning_rate, betas=config.betas, weight_decay=config.weight_decay)
         
         if config.loss_type == 'MSE':
             loss_function = torch.nn.MSELoss()
@@ -103,11 +111,9 @@ class Trainer:
 
         elif config.loss_type == 'torch_poisson': 
             loss_function=torch.nn.PoissonNLLLoss()
-            
 
         elif config.loss_type == 'cross_entropy' :
             loss_function = torch.nn.CrossEntropyLoss()
-            
 
 
         writer = SummaryWriter(config.logdir)
@@ -119,8 +125,12 @@ class Trainer:
             ex_initial = ex_total
             model.train
             data = self.train_dataset
-
             loader = DataLoader(data, batch_size=config.batch_size, num_workers=config.num_workers)
+
+            if not self.mouse_train_dataset==None:
+                mouse_data = self.mouse_train_dataset
+                mouse_loader = DataLoader(mouse_data, batch_size=config.batch_size, num_workers=config.num_workers)
+                mouse_iter = iter(mouse_loader)
 
             #Assuming progress bar is always TRUE
             if max_examples > 0:
@@ -178,18 +188,13 @@ class Trainer:
                         writer.add_scalar(k, result, it_total)
 
             def convert45(sequence):
-                    """Convert a 4 base letter sequence to 4-row x-cols hot coded sequence"""
-                    sequence[sequence == 5] = 4
-                    return sequence
+                """Convert a 4 base letter sequence to 4-row x-cols hot coded sequence"""
+                sequence[sequence == 5] = 4
+                return sequence
                     
 
             for it , one_seq in pbar:
-                # a = torch.cuda.memory_allocated(0)
-                # r = torch.cuda.memory_reserved(0)
-                # print("before passing input")
-                # print("allocated:", a)
-                # print("reserved:", r)
-
+                
                 x = one_seq[0]
                 x = convert45(x)#.long().clone().detach()
                 x = x.to(self.device)
@@ -197,39 +202,51 @@ class Trainer:
                 targets = one_seq[1]#.clone().detach()
                 targets = targets.to(self.device)
 
-                b,m, n = targets.size()
-                #targets = targets.view(b,m,n)
-                # a = torch.cuda.memory_allocated(0)
-                # r = torch.cuda.memory_reserved(0)
-                # print("after passing input")
-                # print("allocated:", a)
-                # print("reserved:", r)
+                b,m,n = targets.size()
+                # targets = targets.view(b,m,n)
+                
                 # forward the model
                 with torch.set_grad_enabled(True):
-
-                    if config.lr_decay:
-                        self.tokens += 1000000#(targets >= 0).sum() # number of tokens processed this step (i.e. label is not -100)
-                        if self.tokens < config.warmup_tokens:
-                            # linear warmup
-                            lr_mult = float(self.tokens) / float(max(1, config.warmup_tokens))
+                    if config.lr_type=='cosine':
+                        # print("enter cosine")
+                        if config.lr_decay:
+                            self.tokens += 500000#(targets >= 0).sum() # number of tokens processed this step (i.e. label is not -100)
+                            if self.tokens < config.warmup_tokens:
+                                # linear warmup
+                                lr_mult = float(self.tokens) / float(max(1, config.warmup_tokens))
+                            else:
+                                if not printed:
+                                    #print("finished warmup!")
+                                    printed = True
+                                # cosine learning rate decay
+                                progress = float(self.tokens - config.warmup_tokens) / float(max(1, config.final_tokens - config.warmup_tokens))
+                                lr_mult = max(0.1, 0.5 * (1.0 + math.cos(math.pi * progress)))
+                            lr = config.learning_rate * lr_mult
+                            for param_group in optimizer.param_groups:
+                                param_group['lr'] = lr
                         else:
-                            if not printed:
-                                #print("finished warmup!")
-                                printed = True
-                            # cosine learning rate decay
-                            progress = float(self.tokens - config.warmup_tokens) / float(max(1, config.final_tokens - config.warmup_tokens))
-                            lr_mult = max(0.1, 0.5 * (1.0 + math.cos(math.pi * progress)))
-                        lr = config.learning_rate * lr_mult
-                        for param_group in optimizer.param_groups:
-                            param_group['lr'] = lr
-                    else:
-                        lr = config.learning_rate
+                            lr = config.learning_rate
+                    elif config.lr_type=='enformer':
+                        # print("enter enformer")
+                        num_warmup_steps=320000 #(5000*64)
+                        target_learning_rate = config.learning_rate
+                        if it_total<= 1:
+                            lr=0
+                        elif it_total > 1:
+                            # learning_rate_frac = tf.math.minimum(
+                            #     1.0, it_total / tf.math.maximum(1.0, num_warmup_steps))     
+                            learning_rate_frac = min(
+                                1.0, it_total / max(1.0, num_warmup_steps))
+                            # learning_rate.assign(target_learning_rate * learning_rate_frac)
+                            lr=(target_learning_rate * learning_rate_frac)
+                    # print("lr", lr) 
 
-                    if config.model_architecture=='enformer_pytorch' or config.model_architecture=='enformer_pytorch_adjust' : #or config.model_architecture=='enformer_rewrite':
+                    if config.model_architecture=='enformer_pytorch' or config.model_architecture=='enformer_pytorch_adjust' or config.model_architecture=='pretrained_enformer': #or config.model_architecture=='enformer_rewrite':
                         
                         logits = model(x)['human']
                     else:
                         logits = model(x)
+                        
                     
                     #If we are given some desired targets also calculate the loss
                     loss = None
@@ -241,34 +258,28 @@ class Trainer:
                     
                     #Backprop and update the parameters
                     #Zero all of the gradients for the variables it will update
-                    optimizer.zero_grad() #Should this be like this or model.zero_grad()
-                    
-                    # a = torch.cuda.memory_allocated(0)
-                    # r = torch.cuda.memory_reserved(0)
-                    # print("before backward input")
-                    # print("allocated:", a)
-                    # print("reserved:", r)
+                    if config.to_train:
                         
-                    gc.collect()
-                    #BackwardPass: compute gradient of the loss with respect to model
-                    loss.backward()
-
-                    # a = torch.cuda.memory_allocated(0)
-                    # r = torch.cuda.memory_reserved(0)
-                    # print("after backward input")
-                    # print("allocated:", a)
-                    # print("reserved:", r)
+                        optimizer.zero_grad() #Should this be like this or model.zero_grad()
                     
-                    #gradient clipping
-                    torch.nn.utils.clip_grad_norm_(model.parameters(), config.grad_norm_clip)
+                        # a = torch.cuda.memory_allocated(0)
+                        # r = torch.cuda.memory_reserved(0)
+                        # print("before backward input")
+                        # print("allocated:", a)
+                        # print("reserved:", r)
+                        gc.collect()
+                        #BackwardPass: compute gradient of the loss with respect to model
+                        loss.backward()
+                        #gradient clipping
+                        norm=utils.calculate_norm(model.parameters())
+                        print("norm", norm)
+                        torch.nn.utils.clip_grad_norm_(model.parameters(), config.grad_norm_clip)
 
-                    optimizer.step()  #update the parameters
+
+                        norm=utils.calculate_norm(model.parameters())
+                        print("norm", norm)
+                        optimizer.step()  #update the parameters
                     
-                    # a = torch.cuda.memory_allocated(0)
-                    # r = torch.cuda.memory_reserved(0)
-                    # print("after backward input")
-                    # print("allocated:", a)
-                    # print("reserved:", r)
                     #Speed
                     current_time = time.monotonic()
                     delta_time = current_time - last_time
@@ -331,7 +342,20 @@ class Trainer:
                             ]
                     log_metrics(train_metrics, prefix='train')
 
+            if not self.mouse_data==None:
+                
+                print("next(mouse_iter)", next(mouse_iter))
+                it, one_seq = next(mouse_iter)
+                x = one_seq[0]
+                x = convert45(x)#.long().clone().detach()
+                x = x.to(self.device)
+                
+                targets = one_seq[1]#.clone().detach()
+                targets = targets.to(self.device)
 
+                b,m,n = targets.size()
+                print("x", x)
+                print("target", targets)
 
 
             ##########################################################################
@@ -402,7 +426,7 @@ class Trainer:
                     # forward the model
                     with torch.set_grad_enabled(False):
 
-                        if config.model_architecture=='enformer_pytorch' or config.model_architecture=='enformer_pytorch_adjust':
+                        if config.model_architecture=='enformer_pytorch' or config.model_architecture=='enformer_pytorch_adjust' or config.model_architecture=='pretrained_enformer':
                             logits = model(x)['human']
                         else:
                             logits = model(x)
@@ -411,10 +435,7 @@ class Trainer:
                         validation_it_total = validation_it_total+1
 
                         validation_metric.update_state(targets.cpu(), logits.cpu())
-                        # print("targets.size()",targets.size())
-                        # m = targets[:,:,0:673]
-                        # print("targets[:,:,0:673].size()",m.size())
-
+                        
                         validation_metric_DNASE.update_state(targets[:,:,DNASE_index_1:DNASE_index_2].cpu(), logits[:,:,DNASE_index_1:DNASE_index_2].cpu())
                         validation_metric_ATAC.update_state(targets[:,:,ATAC_index_1:ATAC_index_2].cpu(), logits[:,:,ATAC_index_1:ATAC_index_2].cpu())
                         validation_metric_CHIP.update_state(targets[:,:,CHIP_index_1:CHIP_index_2].cpu(), logits[:,:,CHIP_index_1:CHIP_index_2].cpu())

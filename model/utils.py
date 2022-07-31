@@ -21,9 +21,23 @@ def extract_center(x, target_len):
 
     assert answer.size()[1] == target_len, f"error in extract center, target_len: {target_len}, input shape: {x.size()}, but returned shape {answer.size()}"
     
-    # print("start:end", start,end)
-    # print("util size", answer.size())
     return answer
+
+
+def calculate_norm(parameters, norm_type: float = 2.0):
+                        
+    if isinstance(parameters, torch.Tensor):
+        parameters = [parameters]
+    parameters = [p for p in parameters if p.grad is not None]
+    # max_norm = float(max_norm)
+    norm_type = float(norm_type)
+    if len(parameters) == 0:
+        return torch.tensor(0.)
+    device = parameters[0].grad.device
+    
+    total_norm = torch.norm(torch.stack([torch.norm(p.grad.detach(), norm_type).to(device) for p in parameters]), norm_type)
+    return total_norm
+
 
 
 def activation(config):

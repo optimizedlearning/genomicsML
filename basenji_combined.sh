@@ -38,6 +38,7 @@ validation_numlines=2213
 #validation_numlines=4
 lr_type='enformer' # 'cosine' 'enformer'
 
+
 # training values 
 epochs=10
 lr_decay='true'
@@ -46,10 +47,11 @@ organism_tag='human'
 loss_type='manual_poisson' # 'MSE' #options: MSE, manual_poisson, torch_poisson, cross_entropy
 to_train='true' # 'true' 'false'
 include_mouse='true'
+task_type='basenji' #'basenji', 'pretraining'
 
 # general info
 wandb_project='test_fangrui' #'change_enformer_train' 'test_fangrui' 'array_tuning' 'compare' 'test_fangrui'
-model_architecture='enformer_pytorch' # Options: 'enformer_rewrite' 'pretrained_enformer''enformer_pytorch' 'enformer_pytorch_adjust''bert'  #
+model_architecture='enformer_rewrite' # Options: 'enformer_rewrite' 'pretrained_enformer''enformer_pytorch' 'bert'  #
 notes="only_cut_linear"
 
 
@@ -63,6 +65,7 @@ br_freeze_pretrained_layers='false' #'True'# haven't figured uot how to use bool
 br_unfreeze_pretrained_layers=0 # if this number more than 0 then unfreeze the pretrained layers after # iteration
 br_zero_last_layer='false' 
 
+# enformer
 efa_enformer_n_layer=10
 efa_no_batch_norm='false'
 efa_no_residual='false'
@@ -86,7 +89,7 @@ ro_posi_embd='false'
 ro_mid_norm='false'
 
 ro_final_pointwise='false'
-ro_attention_type='enformer_no_out_less_linear2' # 'enformer', 'enformer_no_out', 'bert', 'performer','enformer_performer_attention'
+ro_attention_type='enformer_no_out_less_linear1' # 'enformer', 'enformer_no_out', 'bert', 'performer','enformer_performer_attention'
 ro_conv_type='enformer' # options: 'enformer_residual_resnet_kernel_pointwise', 'enformer_residual_resnet_kernel', 'enformer', 'enformer_max_pool', 'enformer_residual_for_pointwise_kernel', 'enformer_residual_for_kernel',  'enformer_residual_for_pointwise', 'bert_embd', 'bert_residual_pointwise', 'bert_max_pool', 'bert_atten_pool'
 ro_softplus='true'
 ro_use_checkpointing='false'
@@ -168,6 +171,7 @@ python submit_basenji_combined.py \
 --lr_type $lr_type \
 --notes $notes \
 --to_train $to_train \
+--task_type $task_type \
 --include_mouse $include_mouse \
 --wandb_project $wandb_project \
 --logdir $logging_path \

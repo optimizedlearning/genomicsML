@@ -1370,9 +1370,19 @@ class BERT_rewrite(nn.Module):
                 nn.Dropout(config.enformer_dropout_rate / 8),
                 GELU()
             )
-            self.basenji_last_layer=nn.Linear(self.dim*2, self.exp_num)
-        else:
-            self.basenji_last_layer=nn.Linear(self.dim, self.exp_num)
+            
+        
+        if self.config.task_type=='basenji': 
+            if self.config.final_pointwise:
+                self.last_layer=nn.Linear(self.dim*2, self.exp_num)
+            else:
+                self.last_layer=nn.Linear(self.dim, self.exp_num)
+
+        if self.config.task_type=='pretraining': 
+            if self.config.final_pointwise:
+                self.last_layer=nn.Linear(self.dim*2, 4*219)
+            else:
+                self.last_layer=nn.Linear(self.dim, 4*219)
 
         ##########################
         # others
@@ -1473,13 +1483,14 @@ class BERT_rewrite(nn.Module):
         return x
     def forward(self, x):
         
-
         x = self.get_features(x)
         
-        x = self.basenji_last_layer(x)
-        if self.config.softplus: 
+        x = self.last_layer(x)
+        if self.config.softplus and self.config.task_type=='basenji': 
             x = self.softplus(x)
-       
+        if self.config.task_type=='pretraining':
+            b, len, k = x.size()
+            x=x.view(b,196224,4)
         return x
 
 
