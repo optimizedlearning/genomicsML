@@ -50,8 +50,8 @@ class Trainer:
         if torch.cuda.is_available():
             print("Let's use", torch.cuda.device_count(), "GPUs!")
             self.device = torch.cuda.current_device() # if there is GPU then use GPU 
-            print(" self.device", self.device)
-            self.model = torch.nn.DataParallel(self.model).to(self.device) 
+            print("self.device", self.device)
+            self.model = torch.nn.DataParallel(self.model).to(self.device)
                             # I think this is a combination of 2 lines of code: 
                             # 1. self.model = torch.nn.DataParallel(self.model)
                             # 2. self.model.to(device)
@@ -61,7 +61,7 @@ class Trainer:
 
         total_params = cparam(model)
         print("Total_Params:", total_params)    
-        print("")    
+        print("")
         optimizer = optim.AdamW(model.parameters(), lr=config.learning_rate, betas=config.betas)
 
         if self.reg_or_classify=='classify':
@@ -78,7 +78,6 @@ class Trainer:
             
             loader = DataLoader(data, batch_size=config.batch_size, num_workers=config.num_workers)
 
-            #print("it_total", it_total)
             #Assuming progress bar is always TRUE
             pbar = tqdm(enumerate(loader), total=len(loader))
             #print("len(loader) ", len(loader))

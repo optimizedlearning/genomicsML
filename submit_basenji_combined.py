@@ -43,6 +43,9 @@ parser.add_argument('--include_mouse', type=str, default='false', choices=['true
 parser.add_argument('--notes', default=None,type=str, help='any special thing that this trial has')
 parser.add_argument('--loss_type', default=None,type=str, help='type of loss function',choices=['manual_poisson', 'torch_poisson', 'MSE','cross_entropy'])
 parser.add_argument('--task_type', default='basenji',type=str, choices=['basenji', 'pretraining'])
+parser.add_argument('--weight_decay', type=float, default=0.01)
+parser.add_argument('--grad_norm_clip', type=float, default=0.2)
+
 
 parser.add_argument('--model_architecture', type=str, default='bert', help='which kind of model to run (i.e. bert vs statespace vs enformer_pytorch)')
 
@@ -204,10 +207,10 @@ efa_change_relative_positional_encod_to_normal = args.efa_change_relative_positi
 
 
 if args.task_type=='basenji':
-    train_dataset = BasenjiDataset('human', 'test')  # -> returns a IterableDataset object
+    train_dataset = BasenjiDataset('human', 'train')  # -> returns a IterableDataset object
     validation_dataset = BasenjiDataset('human', 'valid')
 
-    mouse_train_dataset = BasenjiDataset('mouse', 'test')  # -> returns a IterableDataset object
+    mouse_train_dataset = BasenjiDataset('mouse', 'train')  # -> returns a IterableDataset object
     mouse_validation_dataset = BasenjiDataset('mouse', 'valid')
 
 elif args.task_type=='pretraining':
@@ -375,7 +378,10 @@ tconf = TrainerConfig(epochs=epochs, batch_size=batch_size,
                     model_architecture=args.model_architecture,
                     lr_type=lr_type,
                     to_train=args.to_train,
-                    include_mouse=args.include_mouse)
+                    include_mouse=args.include_mouse,
+                    weight_decay=args.weight_decay,
+                    grad_norm_clip=args.grad_norm_clip
+                    )
 
 if args.task_type=='basenji':
     trainer = Trainer(model, train_dataset, validation_dataset, tconf, mouse_train_dataset=mouse_train_dataset, mouse_validation_dataset=mouse_validation_dataset)

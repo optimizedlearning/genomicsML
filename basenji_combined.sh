@@ -37,6 +37,8 @@ numlines=29295
 validation_numlines=2213
 #validation_numlines=4
 lr_type='cosine' # 'cosine' 'enformer'
+weight_decay=0.01
+grad_norm_clip=1
 
 
 # training values 
@@ -46,13 +48,13 @@ organism_tag='human'
 #script_name=$FOO
 loss_type='manual_poisson' # 'MSE' #options: MSE, manual_poisson, torch_poisson, cross_entropy
 to_train='true' # 'true' 'false'
-include_mouse='true'
+include_mouse='false'
 task_type='basenji' #'basenji', 'pretraining'
 
 # general info
-wandb_project='test_fangrui' #'change_enformer_train' 'test_fangrui' 'array_tuning' 'compare' 'test_fangrui'
-model_architecture='enformer_rewrite' # Options: 'enformer_rewrite' 'pretrained_enformer''enformer_pytorch' 'bert'  #
-notes="only_cut_linear"
+wandb_project='change_enformer_train' #'change_enformer_train' 'test_fangrui' 'array_tuning' 'compare' 'test_fangrui'
+model_architecture='enformer_pytorch' # Options: 'enformer_rewrite' 'pretrained_enformer''enformer_pytorch' 'bert'  #
+notes="compare_clipping_1"
 
 
 # bert
@@ -168,10 +170,12 @@ python submit_basenji_combined.py \
 --organism_tag $organism_tag \
 --timestamp $timestamp \
 --loss_type $loss_type \
+--weight_decay $weight_decay \
 --lr_type $lr_type \
 --notes $notes \
 --to_train $to_train \
 --task_type $task_type \
+--grad_norm_clip $grad_norm_clip \
 --include_mouse $include_mouse \
 --wandb_project $wandb_project \
 --logdir $logging_path \

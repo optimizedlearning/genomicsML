@@ -94,6 +94,7 @@ class Trainer:
         total_params = cparam(model)
         print("Total_Params:", total_params)
         print("")
+        print("weight decay ", config.weight_decay)
         optimizer = optim.AdamW(model.parameters(), lr=config.learning_rate, betas=config.betas, weight_decay=config.weight_decay)
         
         if config.loss_type == 'MSE':
@@ -272,12 +273,11 @@ class Trainer:
                         loss.backward()
                         #gradient clipping
                         norm=utils.calculate_norm(model.parameters())
-                        print("norm", norm)
+                        # print("config.grad_norm_clip", config.grad_norm_clip)
                         torch.nn.utils.clip_grad_norm_(model.parameters(), config.grad_norm_clip)
 
-
                         norm=utils.calculate_norm(model.parameters())
-                        print("norm", norm)
+                        # print("after clip norm", norm)
                         optimizer.step()  #update the parameters
                     
                     #Speed
@@ -344,7 +344,7 @@ class Trainer:
 
             if not self.mouse_data==None:
                 
-                print("next(mouse_iter)", next(mouse_iter))
+                # print("next(mouse_iter)", next(mouse_iter))
                 it, one_seq = next(mouse_iter)
                 x = one_seq[0]
                 x = convert45(x)#.long().clone().detach()
@@ -354,8 +354,8 @@ class Trainer:
                 targets = targets.to(self.device)
 
                 b,m,n = targets.size()
-                print("x", x)
-                print("target", targets)
+                # print("x", x)
+                # print("target", targets)
 
 
             ##########################################################################

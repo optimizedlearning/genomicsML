@@ -1382,23 +1382,28 @@ class BERT_rewrite(nn.Module):
             
         
         if self.config.task_type=='basenji': 
+            print("basenji")
             if self.config.final_pointwise:
                 if self.config.include_mouse==False:
                     self.last_layer=nn.Linear(self.dim*2, self.exp_num)
+                    print("basenji mouse false")
                 elif self.config.include_mouse==True:
                     self.last_layer = nn.ModuleDict({
                     'human': nn.Linear(self.dim*2, 5313),
                     'mouse': nn.Linear(self.dim*2, 1643)
                     })
+                    print("basenji mouse true")
 
             else:
                 if self.config.include_mouse==False:
                     self.last_layer=nn.Linear(self.dim, self.exp_num)
+                    print("basenji mouse false")
                 elif self.config.include_mouse==True:
                     self.last_layer = nn.ModuleDict({
                     'human': nn.Linear(self.dim, 5313),
                     'mouse': nn.Linear(self.dim, 1643)
                     })
+                    print("basenji mouse true no final pointwise")
         if self.config.task_type=='pretraining': 
             if self.config.final_pointwise:
                 self.last_layer=nn.Linear(self.dim*2, 4*219)
@@ -1438,28 +1443,25 @@ class BERT_rewrite(nn.Module):
         ##########################
         # one hot 
         ##########################
-        print("x 1441", x.size())
+        
         if isinstance(x, list):
             x = str_to_one_hot(x)
 
         elif x.dtype == torch.long:
             x = seq_indices_to_one_hot(x)
-        print("x 1447", x.size())
-
+        
         ##########################
         # token embd
         ##########################
         if self.config.token_embd:
             x = self.encod(x)
             
-        print("x 1455", x.size())
         ##########################
         # conv 
         ##########################
         # x = x.transpose(1, 2)
         if self.config.task_type =='pretraining':
             b,a,c,d = x.size()
-            print("abcd", b,a,c,d)
             x= x.view(b,c,d) 
         x = rearrange(x, 'b n d -> b d n')
         # print("pre cnn", x.size())
@@ -1467,7 +1469,6 @@ class BERT_rewrite(nn.Module):
         # print("post cnn", x.size())
         x = rearrange(x, 'b d n -> b n d')
 
-        print("x 1466", x.size())
         ##########################
         # position embd
         ##########################
@@ -1510,8 +1511,10 @@ class BERT_rewrite(nn.Module):
     def forward(self, x, organism):
         
         x = self.get_features(x)
-        
-        x = self.last_layer(x)
+        if self.config.include_mouse:
+            x = self.last_layer[organism](x)
+        elif self.config.include_mouse:
+            x = self.last_layer(x)
         if self.config.softplus and self.config.task_type=='basenji': 
             x = self.softplus(x)
         if self.config.task_type=='pretraining':
