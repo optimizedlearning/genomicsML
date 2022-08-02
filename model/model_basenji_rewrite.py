@@ -1438,12 +1438,13 @@ class BERT_rewrite(nn.Module):
         ##########################
         # one hot 
         ##########################
+        print("x 1441", x.size())
         if isinstance(x, list):
             x = str_to_one_hot(x)
 
         elif x.dtype == torch.long:
             x = seq_indices_to_one_hot(x)
-            
+        print("x 1447", x.size())
 
         ##########################
         # token embd
@@ -1451,18 +1452,22 @@ class BERT_rewrite(nn.Module):
         if self.config.token_embd:
             x = self.encod(x)
             
-
+        print("x 1455", x.size())
         ##########################
         # conv 
         ##########################
         # x = x.transpose(1, 2)
+        if self.config.task_type =='pretraining':
+            b,a,c,d = x.size()
+            print("abcd", b,a,c,d)
+            x= x.view(b,c,d) 
         x = rearrange(x, 'b n d -> b d n')
         # print("pre cnn", x.size())
         x = self.acnn(x)
         # print("post cnn", x.size())
         x = rearrange(x, 'b d n -> b n d')
 
-
+        print("x 1466", x.size())
         ##########################
         # position embd
         ##########################
@@ -1506,7 +1511,7 @@ class BERT_rewrite(nn.Module):
         
         x = self.get_features(x)
         
-        x = self.last_layer[organism](x)
+        x = self.last_layer(x)
         if self.config.softplus and self.config.task_type=='basenji': 
             x = self.softplus(x)
         if self.config.task_type=='pretraining':

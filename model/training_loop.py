@@ -8,7 +8,8 @@ from torch.nn import functional as F
 import time #Speed
 import math
 from model.helpers import cparam
-
+import model.utils as utils
+import wandb
 
 class TrainerConfig:
     # optimization parameters
@@ -20,7 +21,6 @@ class TrainerConfig:
     weight_decay = 0.1 # only applied on matmul weights
     logdir = './runs/'
 
-
     model_name = 'trained_model/test_model_1000line.model'
 
 #For DATALOADER
@@ -29,7 +29,6 @@ class TrainerConfig:
     lr_decay = False
     warmup_tokens = 375e6 # these two numbers come from the GPT-3 paper, but may not be good defaults elsewhere
     final_tokens = 260e9 # (at what point we reach 10% of original LR)
-
 
 
     def __init__(self, **kwargs):
@@ -72,7 +71,7 @@ class Trainer:
         
         writer = SummaryWriter(config.logdir)
 
-        
+        wandb.init()
         def run_epoch(it_total=0):
             model.train
             data = self.train_dataset
@@ -87,14 +86,38 @@ class Trainer:
             last_time = time.monotonic()
 
             printed = False
+
+            def log_metrics(metrics, prefix=''):
+                if len(prefix) > 0 and prefix[-1] != '/':
+                    prefix = prefix + '/'
+
+                for metric in metrics:
+                    for k, v in metric.result().items():
+                        # print(k,v)
+                        result = v.numpy().mean()
+                        wandb.log({
+                            prefix + k: result,
+                            },
+                            step = it_total)
+                        writer.add_scalar(k, result, it_total)
             
             for it , example in pbar:
                 #print("it", it)
                 # X -> Mask sequence
+                print()
                 x = example[0].long()
                 x = x.to(self.device)
                 # Targets -> Original sequence
+
+                
                 targets = torch.tensor(example[1])
+                # print("x.size()", x)
+                # print("targets.size()", targets)
+                targets=targets.transpose(1, 2)
+                targets = utils.extract_center(targets, 196224)
+                targets=targets.transpose(1, 2)
+                # print("targets.size()", targets.size())
+        
                 targets = targets.to(self.device)
                 # mask -> Indicates which position is mutated 
                 mask = example[2].float()
@@ -121,7 +144,7 @@ class Trainer:
                     else:
                         lr = config.learning_rate
                     
-                    logits = model(x)
+                    logits = model(x, 'human')
                     
                     #If we are given some desired targets also calculate the loss
                     loss = None
@@ -150,6 +173,8 @@ class Trainer:
 
                     #gradient clipping
                     torch.nn.utils.clip_grad_norm_(model.parameters(), config.grad_norm_clip)
+                    
+                    
 
                     optimizer.step()  #update the parameters
 
@@ -172,6 +197,17 @@ class Trainer:
                     #Returns the loses
                     running_loss += (loss.item() - running_loss)/min(it+1.0, 1000.0)
                     pbar.set_description(f"epoch {epoch+1} iter {it}: train loss {loss.item():.5f}. Accuracy {accuracy}, running loss {running_loss:0.5f}, Iteration/second {1.0/delta_time}")
+
+                    wandb.log({
+                        'train/Accuracy': accuracy,
+                        'train/loss': loss,
+                        'iterations': it_total,
+                        'learning rate': lr,
+                        'it per sec': 1.0/delta_time,
+                        # 'examples': ex_total,
+                        },
+                        step=it_total)
+            
             return it_total
 
         it_total = 0
