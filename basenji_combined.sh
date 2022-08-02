@@ -30,13 +30,13 @@ module load tensorflow
 source env/bin/activate
 
 # Share variables
-lr=5e-4
+lr=1e-4
 batch_size=1 #1 #5
 numlines=29295
 #numlines=8
 validation_numlines=2213
 #validation_numlines=4
-lr_type='enformer' # 'cosine' 'enformer'
+lr_type='cosine' # 'cosine' 'enformer'
 
 
 # training values 
@@ -89,7 +89,7 @@ ro_posi_embd='false'
 ro_mid_norm='false'
 
 ro_final_pointwise='false'
-ro_attention_type='enformer_no_out_less_linear1' # 'enformer', 'enformer_no_out', 'bert', 'performer','enformer_performer_attention'
+ro_attention_type='enformer_no_out' # 'enformer', 'enformer_no_out', 'bert', 'performer','enformer_performer_attention''enformer_no_out_less_linear1''enformer_no_out_less_linear2' 
 ro_conv_type='enformer' # options: 'enformer_residual_resnet_kernel_pointwise', 'enformer_residual_resnet_kernel', 'enformer', 'enformer_max_pool', 'enformer_residual_for_pointwise_kernel', 'enformer_residual_for_kernel',  'enformer_residual_for_pointwise', 'bert_embd', 'bert_residual_pointwise', 'bert_max_pool', 'bert_atten_pool'
 ro_softplus='true'
 ro_use_checkpointing='false'

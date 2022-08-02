@@ -3,6 +3,7 @@ import logging
 from re import X
 import sys
 from tkinter.tix import X_REGION
+from xml.etree.ElementInclude import include
 #sys.path.append('path_to_venv/lib/python3.8/site-packages')
 
 import torch
@@ -153,11 +154,9 @@ class Residual(nn.Module):
     def forward(self, x, **kwargs):
         return self.fn(x, **kwargs) + x
 
-
 class GELU(nn.Module):
     def forward(self, x):
         return torch.sigmoid(1.702 * x) * x
-
 
 class AttentionPool(nn.Module):
     def __init__(self, dim, pool_size = 2):
@@ -187,7 +186,6 @@ class AttentionPool(nn.Module):
 
         return (x * attn).sum(dim = -1)
 
-
 class TargetLengthCrop(nn.Module):
     def __init__(self, target_length):
         super().__init__()
@@ -213,7 +211,6 @@ class TargetLengthCrop(nn.Module):
         # print("enformer crop ",(x[:, -trim:trim]).size())
         return x[:, -trim:trim]
 
-
 def ConvBlock(dim, dim_out = None, kernel_size = 1):
     # print("hello enformer conv")
     if kernel_size%2==0:
@@ -225,7 +222,6 @@ def ConvBlock(dim, dim_out = None, kernel_size = 1):
         GELU(),
         nn.Conv1d(dim, default(dim_out, dim), kernel_size, padding = padding)
     )
-
 
 class Attention(nn.Module):
     def __init__(
@@ -292,7 +288,6 @@ class Attention(nn.Module):
         out = einsum('b h i j, b h j d -> b h i d', attn, v)
         out = rearrange(out, 'b h n d -> b n (h d)')
         return self.to_out(out)
-
 
 class Attention_no_posisiton_embd(nn.Module):
     def __init__(
@@ -1131,7 +1126,6 @@ class Block(nn.Module):
         #print("after each attention mlp")
         return x
 
-
 class Attention_Embedding_enformer_no_out_less_linear1(nn.Module):
     def __init__(self, config):
         super().__init__()
@@ -1167,7 +1161,6 @@ class Attention_Embedding_enformer_no_out_less_linear1(nn.Module):
     def forward(self, x):
         x = self.transformer(x)
         return x
-
 
 class Attention_Embedding_enformer_no_out_less_linear2(nn.Module):
     def __init__(self, config):
@@ -1240,6 +1233,17 @@ class Residual_downsample(nn.Module):
 
 
 ##########################
+# add head
+##########################
+
+def add_heads(self, **kwargs):
+        self.output_heads = kwargs
+        self._heads = nn.ModuleDict(map_values(lambda features: nn.Sequential(
+            nn.Linear(self.dim * 2, features),
+            nn.Softplus()
+        ), kwargs))
+
+##########################
 # config
 ##########################
 
@@ -1254,6 +1258,11 @@ class BERTConfig:
         for k,v in kwargs.items():
             setattr(self, k ,v)
         self.max_short_seq_len = 2000
+
+        if self.include_mouse==True:
+            self.output_heads = dict(human = 5313, mouse= 1643)
+        elif self.include_mouse==False:
+            self.output_heads = dict(human = 5313) #, mouse= 1643)
 
 
 class BERT_rewrite(nn.Module):
@@ -1374,10 +1383,22 @@ class BERT_rewrite(nn.Module):
         
         if self.config.task_type=='basenji': 
             if self.config.final_pointwise:
-                self.last_layer=nn.Linear(self.dim*2, self.exp_num)
-            else:
-                self.last_layer=nn.Linear(self.dim, self.exp_num)
+                if self.config.include_mouse==False:
+                    self.last_layer=nn.Linear(self.dim*2, self.exp_num)
+                elif self.config.include_mouse==True:
+                    self.last_layer = nn.ModuleDict({
+                    'human': nn.Linear(self.dim*2, 5313),
+                    'mouse': nn.Linear(self.dim*2, 1643)
+                    })
 
+            else:
+                if self.config.include_mouse==False:
+                    self.last_layer=nn.Linear(self.dim, self.exp_num)
+                elif self.config.include_mouse==True:
+                    self.last_layer = nn.ModuleDict({
+                    'human': nn.Linear(self.dim, 5313),
+                    'mouse': nn.Linear(self.dim, 1643)
+                    })
         if self.config.task_type=='pretraining': 
             if self.config.final_pointwise:
                 self.last_layer=nn.Linear(self.dim*2, 4*219)
@@ -1481,11 +1502,11 @@ class BERT_rewrite(nn.Module):
         
 
         return x
-    def forward(self, x):
+    def forward(self, x, organism):
         
         x = self.get_features(x)
         
-        x = self.last_layer(x)
+        x = self.last_layer[organism](x)
         if self.config.softplus and self.config.task_type=='basenji': 
             x = self.softplus(x)
         if self.config.task_type=='pretraining':

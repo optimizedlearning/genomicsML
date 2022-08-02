@@ -7,7 +7,9 @@ import os
 
 import model.model_basenji as bert_model
 import model.ss_model as ss_model
-import model.training_loop_reg as trainer
+import model.training_loop_reg as trainer_regression
+import model.training_loop_reg_human_mouse as trainer_regression_human_mouse
+import model.training_loop as trainer_classification
 import loader.pickledataset as dataset
 import wandb
 
@@ -40,6 +42,8 @@ parser.add_argument('--to_train', type=str, default='true', choices=['true', 'fa
 parser.add_argument('--include_mouse', type=str, default='false', choices=['true', 'false'])
 parser.add_argument('--notes', default=None,type=str, help='any special thing that this trial has')
 parser.add_argument('--loss_type', default=None,type=str, help='type of loss function',choices=['manual_poisson', 'torch_poisson', 'MSE','cross_entropy'])
+parser.add_argument('--task_type', default='basenji',type=str, choices=['basenji', 'pretraining'])
+
 parser.add_argument('--model_architecture', type=str, default='bert', help='which kind of model to run (i.e. bert vs statespace vs enformer_pytorch)')
 
 # Bert model 
@@ -199,12 +203,18 @@ efa_change_attention_pool_to_max_pool = args.efa_change_attention_pool_to_max_po
 efa_change_relative_positional_encod_to_normal = args.efa_change_relative_positional_encod_to_normal
 
 
+if args.task_type=='basenji':
+    train_dataset = BasenjiDataset('human', 'test')  # -> returns a IterableDataset object
+    validation_dataset = BasenjiDataset('human', 'valid')
 
-train_dataset = BasenjiDataset('human', 'train')  # -> returns a IterableDataset object
-validation_dataset = BasenjiDataset('human', 'valid') 
+    mouse_train_dataset = BasenjiDataset('mouse', 'test')  # -> returns a IterableDataset object
+    mouse_validation_dataset = BasenjiDataset('mouse', 'valid')
 
-mouse_train_dataset = BasenjiDataset('mouse', 'train')  # -> returns a IterableDataset object
-mouse_validation_dataset = BasenjiDataset('mouse', 'valid') 
+elif args.task_type=='pretraining':
+    pickle_path= '100k_line_196k_len_June_26.pickle'
+    # pickle_path= '100k_line_100k_len_Mar_25.pickle'
+    train_dataset = dataset.SeqDataset(pickle_path,numlines=numlines,skip_numlines=validation_numlines)
+    validation_dataset = dataset.SeqDataset(pickle_path,numlines=validation_numlines,skip_numlines=0)
 
 if organism_tag=='mouse':
     exp_num = 1643
@@ -223,12 +233,12 @@ if args.model_architecture == 'bert':
     
     if not args.br_pretrain_tag=="no_pretrain":
         if args.br_pretrain_tag == '6000':
-    
+            
             br_n_attention_layer=1
             br_n_head=20
             br_n_embd=6000
             br_loaddir= "./runs/embd_lr3e-4/lrdecay1/bs16/n_att_layer1/head20/n_embd6000/seq_len100000/em_dr0/res_dr0/att_dr/epoch20/nlines100000/04-15-2022_02-37-06/model"
-            mconf = BERTConfig(n_input_val,n_output_val,seq_len=br_seq_len,n_attention_layer=br_n_attention_layer,n_head=br_n_head,n_embd=br_n_embd, attn_pdrop=br_attn_pdrop,resid_pdrop=br_resid_pdrop, embd_pdrop=br_embd_pdrop,exp_num=exp_num, freeze_pretrained_layer=freeze_pretrained_layers)
+            mconf = BERTConfig(n_input_val,n_output_val,seq_len=br_seq_len,n_attention_layer=br_n_attention_layer,n_head=br_n_head,n_embd=br_n_embd, attn_pdrop=br_attn_pdrop,resid_pdrop=br_resid_pdrop, embd_pdrop=br_embd_pdrop,exp_num=exp_num, freeze_pretrained_layer=args.freeze_pretrained_layers )
             model = BERT(mconf)
 
         elif args.br_pretrain_tag == '7000':
@@ -291,7 +301,6 @@ elif args.model_architecture == 'statespace':
 elif args.model_architecture == 'enformer_pytorch':
     print("enter enformer_pytorch")
 
-    
     model = Enformer.from_hparams(
     dim = 1536,
     depth = efa_enformer_n_layer, #11,
@@ -317,7 +326,7 @@ elif args.model_architecture == 'enformer_rewrite':
     ro_config_args['exp_num'] = exp_num
     ro_config_args['enformer_output_heads']=dict(human = 5313)
     print("ro_config_args",ro_config_args)
-    mconf = our_model_rewrite.BERTConfig(**ro_config_args)
+    mconf = our_model_rewrite.BERTConfig(task_type=args.task_type,include_mouse=args.include_mouse,**ro_config_args)
     model = our_model_rewrite.BERT_rewrite(mconf)
 
 elif args.model_architecture == 'pretrained_enformer':
@@ -330,8 +339,17 @@ else:
 
 # Trainer part
 # Extract class
-Trainer = trainer.Trainer
-TrainerConfig = trainer.TrainerConfig
+if args.task_type=='basenji':
+    if args.include_mouse ==False:
+        Trainer = trainer_regression.Trainer
+        TrainerConfig = trainer_regression.TrainerConfig
+    elif args.include_mouse ==True:
+        print("include mouse")
+        Trainer = trainer_regression_human_mouse.Trainer
+        TrainerConfig = trainer_regression_human_mouse.TrainerConfig
+elif args.task_type=='pretraining':
+    Trainer = trainer_classification.Trainer
+    TrainerConfig = trainer_classification.TrainerConfig
 
 wandb.init(project=args.wandb_project)
 model_path = os.path.join(wandb.run.dir, 'model')
@@ -359,8 +377,11 @@ tconf = TrainerConfig(epochs=epochs, batch_size=batch_size,
                     to_train=args.to_train,
                     include_mouse=args.include_mouse)
 
-
-trainer = Trainer(model, train_dataset, validation_dataset, tconf, mouse_train_dataset=mouse_train_dataset, mouse_validation_dataset=mouse_validation_dataset)
+if args.task_type=='basenji':
+    trainer = Trainer(model, train_dataset, validation_dataset, tconf, mouse_train_dataset=mouse_train_dataset, mouse_validation_dataset=mouse_validation_dataset)
+    
+elif args.task_type=='pretraining':
+    trainer = Trainer(model=model, train_dataset=train_dataset, config=tconf)
 
 # Train
 
