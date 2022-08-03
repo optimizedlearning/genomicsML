@@ -444,20 +444,20 @@ class Trainer:
 
 
                         #TensorBoard
-                        #writer.add_scalar('Accuracy', accuracy, it_total)
-                        wandb.log({
-                            'train/loss': loss,
-                            'iterations': it_total,
-                            'learning rate': lr,
-                            'it per sec': 1.0/delta_time,
-                            'examples': ex_total,
-                            },
-                            step=it_total)
-                        writer.add_scalar('Loss', loss, it_total)
-                        writer.add_scalar('Learning rate',lr, it_total)
-                        writer.add_scalar('Iteration/second', 1.0/delta_time, it_total)
-                        it_total = it_total+1
-                        ex_total += b
+                        # writer.add_scalar('Accuracy', accuracy, it_total)
+                        # wandb.log({
+                        #     'train/loss': loss,
+                        #     'iterations': it_total,
+                        #     'learning rate': lr,
+                        #     'it per sec': 1.0/delta_time,
+                        #     'examples': ex_total,
+                        #     },
+                            # step=it_total)
+                        # writer.add_scalar('Loss', loss, it_total)
+                        # writer.add_scalar('Learning rate',lr, it_total)
+                        # writer.add_scalar('Iteration/second', 1.0/delta_time, it_total)
+                        # it_total = it_total+1
+                        # ex_total += b
 
 
                         if config.freeze_pretrained_layers and it_total>config.unfreeze_pretrained_layers:
