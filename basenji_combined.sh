@@ -19,7 +19,8 @@
 #$ -m e
 
 # Set maximum time to 20 days
-#$ -l h_rt=100:00:00
+# -l h_rt=100:00:00
+#$ -l h_rt=90:00:00
 
 # -l gpu_memory=32
 
@@ -37,8 +38,8 @@ numlines=29295
 validation_numlines=2213
 #validation_numlines=4
 lr_type='cosine' # 'cosine' 'enformer'
-weight_decay=0.01
-grad_norm_clip=1
+weight_decay=0.01 #
+grad_norm_clip=0.05
 
 
 # training values 
@@ -49,12 +50,13 @@ organism_tag='human'
 loss_type='manual_poisson' # 'MSE' #options: MSE, manual_poisson, torch_poisson, cross_entropy
 to_train='true' # 'true' 'false'
 include_mouse='false'
-task_type='basenji' #'basenji', 'pretraining'
+task_type='basenji' # 'basenji', 'pretraining'
+optim_type='adamw_norm' # 'adafactor' 'adamw' 'adamw_norm'
 
 # general info
 wandb_project='change_enformer_train' #'change_enformer_train' 'test_fangrui' 'array_tuning' 'compare' 'test_fangrui'
-model_architecture='enformer_pytorch' # Options: 'enformer_rewrite' 'pretrained_enformer''enformer_pytorch' 'bert'  #
-notes="compare_clipping_1"
+model_architecture='enformer_rewrite' # Options: 'enformer_rewrite' 'pretrained_enformer''enformer_pytorch' 'bert'  #
+notes="adamw_norm"
 
 
 # bert
@@ -76,19 +78,19 @@ efa_change_relative_positional_encod_to_normal='false'
 
 
 # rewrite our model 
-ro_n_attention_layer=5
+ro_n_attention_layer=1
 ro_n_head=8
-ro_n_embd=1536
+ro_n_embd=6000 #1536 # 
 ro_embd_pdrop=0
 ro_resid_pdrop=0
 ro_attn_pdrop=0
 ro_seq_len=196608
 ro_n_encod=4
-ro_token_embd='false'
+ro_token_embd='false' #'true' 'false' 
 ro_enformer_n_cnn_layer_coefficient=1
 
-ro_posi_embd='false'
-ro_mid_norm='false'
+ro_posi_embd='false' #'true' 'false' 
+ro_mid_norm='false' #'true' 'false' 
 
 ro_final_pointwise='false'
 ro_attention_type='enformer_no_out' # 'enformer', 'enformer_no_out', 'bert', 'performer','enformer_performer_attention''enformer_no_out_less_linear1''enformer_no_out_less_linear2' 
@@ -175,6 +177,7 @@ python submit_basenji_combined.py \
 --notes $notes \
 --to_train $to_train \
 --task_type $task_type \
+--optim_type $optim_type \
 --grad_norm_clip $grad_norm_clip \
 --include_mouse $include_mouse \
 --wandb_project $wandb_project \

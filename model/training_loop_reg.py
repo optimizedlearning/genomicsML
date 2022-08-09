@@ -15,6 +15,8 @@ import wandb
 import math
 import gc
 import model.utils as utils
+import model.adafactor as adafactor
+import model.adamw_norm as adamw_norm
 
 
 
@@ -95,8 +97,18 @@ class Trainer:
         print("Total_Params:", total_params)
         print("")
         print("weight decay ", config.weight_decay)
-        optimizer = optim.AdamW(model.parameters(), lr=config.learning_rate, betas=config.betas, weight_decay=config.weight_decay)
-        
+        if self.config.optim_type == 'adamw':
+            print("aaaadam")
+            optimizer = optim.AdamW(model.parameters(), lr=config.learning_rate, betas=config.betas, weight_decay=config.weight_decay)
+        elif self.config.optim_type == 'adafactor':
+            print("aaaadafactor")
+            optimizer = adafactor.Adafactor(model.parameters(), lr=config.learning_rate)
+        elif self.config.optim_type == 'adamw_norm':
+            print("aaaadamw_norm")
+            optimizer = adamw_norm.AdamW_bias(model.parameters(), lr=config.learning_rate, weight_decay=config.weight_decay, use_norm_scaling=True)
+
+
+
         if config.loss_type == 'MSE':
             loss_function = torch.nn.MSELoss()
             
@@ -245,8 +257,10 @@ class Trainer:
                     if config.model_architecture=='enformer_pytorch' or config.model_architecture=='enformer_pytorch_adjust' or config.model_architecture=='pretrained_enformer': #or config.model_architecture=='enformer_rewrite':
                         
                         logits = model(x)['human']
+                        # print("logits", logits.size())
+                        # print("target", targets.size())
                     else:
-                        logits = model(x)
+                        logits = model(x,'human')
                         
                     
                     #If we are given some desired targets also calculate the loss
@@ -254,6 +268,8 @@ class Trainer:
                     
 
                     if targets is not None:
+                        # print("target", targets.size())
+                        # print("logits", logits.size())
                         loss = loss_function(logits,targets)
                         # print("loss",loss)
                     
@@ -262,7 +278,7 @@ class Trainer:
                     if config.to_train:
                         
                         optimizer.zero_grad() #Should this be like this or model.zero_grad()
-                    
+
                         # a = torch.cuda.memory_allocated(0)
                         # r = torch.cuda.memory_reserved(0)
                         # print("before backward input")
@@ -323,7 +339,6 @@ class Trainer:
                 
                 
                 
-
                 if it_total >2:
                     train_metric.update_state(targets, logits)
                     
@@ -342,20 +357,7 @@ class Trainer:
                             ]
                     log_metrics(train_metrics, prefix='train')
 
-            if not self.mouse_data==None:
-                
-                # print("next(mouse_iter)", next(mouse_iter))
-                it, one_seq = next(mouse_iter)
-                x = one_seq[0]
-                x = convert45(x)#.long().clone().detach()
-                x = x.to(self.device)
-                
-                targets = one_seq[1]#.clone().detach()
-                targets = targets.to(self.device)
-
-                b,m,n = targets.size()
-                # print("x", x)
-                # print("target", targets)
+            
 
 
             ##########################################################################
