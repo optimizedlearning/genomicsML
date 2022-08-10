@@ -22,7 +22,6 @@ do_statespace=false
 learning_rate=(1e-4 1e-3)
 epochs=(10)
 organism_tag=("human")
-pretrain_tag=("no_pretrain" "6000")
 model_type_tag=("classic") # IDK what this does...
 numlines=(100) # I think this is can be deprecated
 validation_numlines=(100) # I this can also be deprecated
@@ -34,13 +33,14 @@ wandb_project=("array_tuning")
 
 
 # bert model config
-n_attention_layer=(1)
-n_head=(20)
-n_embd=(6000)
-embd_pdrop=(0.0)
-resid_pdrop=(0.0)
-attn_pdrop=(0.0)
-seq_len=(100000)
+br_pretrain_tag=("no_pretrain" "6000")
+br_n_attention_layer=(1)
+br_n_head=(20)
+br_n_embd=(6000)
+br_embd_pdrop=(0.0)
+br_resid_pdrop=(0.0)
+br_attn_pdrop=(0.0)
+br_seq_len=(100000)
 
 # statespace model config
 ss_n_encode=(6)
@@ -161,25 +161,25 @@ common_args=" \
 
 ## bert loop
 if [ "${do_bert}" = true ]; then
-for n_attention_layer_trial in ${n_attention_layer[@]}; do
-for n_head_trial in ${n_head[@]}; do
-for n_embd_trial in ${n_embd[@]}; do
-for embd_pdrop_trial in ${embd_pdrop[@]}; do
-for resid_pdrop_trial in ${resid_pdrop[@]}; do
-for attn_pdrop_trial in ${attn_pdrop[@]}; do
-for seq_len_trial in ${seq_len[@]}; do
-for pretrain_tag_trial in ${pretrain_tag[@]}; do
+for br_n_attention_layer_trial in ${br_n_attention_layer[@]}; do
+for br_n_head_trial in ${br_n_head[@]}; do
+for br_n_embd_trial in ${br_n_embd[@]}; do
+for br_embd_pdrop_trial in ${br_embd_pdrop[@]}; do
+for br_resid_pdrop_trial in ${br_resid_pdrop[@]}; do
+for br_attn_pdrop_trial in ${br_attn_pdrop[@]}; do
+for br_seq_len_trial in ${br_seq_len[@]}; do
+for br_pretrain_tag_trial in ${br_pretrain_tag[@]}; do
 
 bert_args=" \
 --model_architecture bert \
---n_attention_layer ${n_attention_layer_trial} \
---n_head ${n_head_trial} \
---n_embd ${n_embd_trial} \
---embd_pdrop ${embd_pdrop_trial} \
---resid_pdrop ${resid_pdrop_trial} \
---attn_pdrop ${attn_pdrop_trial} \
---seq_len ${seq_len_trial} \
---pretrain_tag ${pretrain_tag_trial} 
+--br_n_attention_layer ${br_n_attention_layer_trial} \
+--br_n_head ${br_n_head_trial} \
+--br_n_embd ${br_n_embd_trial} \
+--br_embd_pdrop ${br_embd_pdrop_trial} \
+--br_resid_pdrop ${br_resid_pdrop_trial} \
+--br_attn_pdrop ${br_attn_pdrop_trial} \
+--br_seq_len ${br_seq_len_trial} \
+--br_pretrain_tag ${br_pretrain_tag_trial} 
 "
 
 

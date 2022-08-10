@@ -5,15 +5,19 @@ from torch.nn import functional as F
 
 import os
 
-import model.model_classic_basenji as model
+import model.model_basenji as bert_model
 import model.ss_model as ss_model
-import model.training_loop_reg as trainer
+import model.training_loop_reg as trainer_regression
+import model.training_loop_reg_human_mouse as trainer_regression_human_mouse
+import model.training_loop as trainer_classification
 import loader.pickledataset as dataset
 import wandb
 
 from loader.expanded_basenji import BasenjiDataset
 from enformer_pytorch import Enformer
 from enformer_pytorch.modeling_enformer_adjust import Enformer_adjust
+import model.model_basenji_rewrite as our_model_rewrite
+import model.model_basenji_rewrite_enformer as Enformer_rewrite_enformer
 ################################################################
 import argparse
 
@@ -22,34 +26,83 @@ parser = argparse.ArgumentParser(description='Pretrain a BERT model on genomic d
 parser.add_argument('--learning_rate', '-lr', type=float, default= 3e-4)
 parser.add_argument('--batch_size', '-b', type=int, default=16)
 parser.add_argument('--epochs', '-e', type=int, default=992)
-parser.set_defaults(lr_decay=False)
-parser.add_argument('--n_attention_layer', type=int, default=12)
-parser.add_argument('--n_head', type=int, default=12)
-#parser.add_argument('--type', type=int, default=1)
-parser.add_argument('--n_embd', type=int, default=768)
 parser.add_argument('--numlines', type=int, default=992, help='number of lines of training data to process')
 parser.add_argument('--validation_numlines', type=int, default=992, help='number of lines of validation data to process')
-parser.add_argument('--lr_decay', type=int, default=0)
-parser.add_argument('--embd_pdrop', type=float, default=0.0)
-parser.add_argument('--resid_pdrop', type=float, default=0.0)
-parser.add_argument('--attn_pdrop', type=float, default=0.0)
-parser.add_argument('--seq_len', type=int, default=100000, help='number of base pairs in one training sequences.')
+parser.add_argument('--lr_decay', default='true',type=str, choices=['true', 'false'])
+parser.add_argument('--lr_type', default='true',type=str, choices=['enformer', 'cosine'])
 parser.add_argument('--logdir', default='./runs/', help='Tensorboard logdir')
-parser.add_argument('--loaddir', default=None, help='Pretrained model loaddir')
 parser.add_argument('--wandb_project', default=None, help='set wandb project default loads from wand login setting in environment variable')
 parser.add_argument('--script_name', default=None, help='name and time stamp of the submit script')
 parser.add_argument('--timestamp', default=None, help='time stamp of the submit script')
 parser.add_argument('--organism_tag',type=str, default='human',choices=['human', 'mouse'])
-parser.add_argument('--pretrain_tag',type=str, default='no_pretrain',choices=['no_pretrain', '6000', '7000', '3500'])
-parser.add_argument('--model_type_tag',type=str, default='classic', help='model_type_tag')
 parser.add_argument('--target_len', type=int, default=896, help='sequence length of targets')
+parser.add_argument('--max_train_examples', type=int, default=0, help='maximum number of examples to run in one epoch. 0=use entire training set')
+parser.add_argument('--validate', type=str, default='true', choices=['true', 'false'])
+parser.add_argument('--to_train', type=str, default='true', choices=['true', 'false'])
+parser.add_argument('--include_mouse', type=str, default='false', choices=['true', 'false'])
+parser.add_argument('--notes', default=None,type=str, help='any special thing that this trial has')
+parser.add_argument('--loss_type', default=None,type=str, help='type of loss function',choices=['manual_poisson', 'torch_poisson', 'MSE','cross_entropy'])
+parser.add_argument('--task_type', default='basenji',type=str, choices=['basenji', 'pretraining'])
+parser.add_argument('--weight_decay', type=float, default=0.01)
+parser.add_argument('--grad_norm_clip', type=float, default=0.2)
+
 
 parser.add_argument('--model_architecture', type=str, default='bert', help='which kind of model to run (i.e. bert vs statespace vs enformer_pytorch)')
 
-parser.add_argument('--max_train_examples', type=int, default=0, help='maximum number of examples to run in one epoch. 0=use entire training set')
-parser.add_argument('--validate', type=str, default='true', choices=['true', 'false'])
-parser.set_defaults(feature=True)
-parser.add_argument('--enformer_n_layer', type=int, default=11, help='number of attention layers in enformer')
+# Bert model 
+parser.add_argument('--br_n_attention_layer', type=int, default=12)
+parser.add_argument('--br_n_head', type=int, default=12)
+parser.add_argument('--br_n_embd', type=int, default=768)
+parser.add_argument('--br_embd_pdrop', type=float, default=0.0)
+parser.add_argument('--br_resid_pdrop', type=float, default=0.0)
+parser.add_argument('--br_attn_pdrop', type=float, default=0.0)
+parser.add_argument('--br_loaddir', default=None, help='Pretrained model loaddir')
+parser.add_argument('--br_pretrain_tag',type=str, default='no_pretrain',choices=['no_pretrain', '6000', '7000', '3500'])
+parser.add_argument('--br_seq_len', type=int, default=100000, help='number of base pairs in one training sequences.')
+parser.add_argument('--br_freeze_pretrained_layers', default='false',type=str, choices=['true', 'false'])
+parser.add_argument('--br_zero_last_layer', default='true',type=str, choices=['true', 'false'])
+parser.add_argument('--br_unfreeze_pretrained_layers', type=int, default=0)
+
+
+# rewrite our model 
+parser.add_argument('--ro_n_attention_layer', type=int, default=12)
+parser.add_argument('--ro_n_head', type=int, default=12)
+parser.add_argument('--ro_n_embd', type=int, default=768)
+parser.add_argument('--ro_n_encod', type=int, default=5)
+parser.add_argument('--ro_embd_pdrop', type=float, default=0.0)
+parser.add_argument('--ro_resid_pdrop', type=float, default=0.0)
+parser.add_argument('--ro_attn_pdrop', type=float, default=0.0)
+parser.add_argument('--ro_seq_len', type=int, default=196608, help='number of base pairs in one training sequences.')
+parser.add_argument('--ro_token_embd', type=str, default='false', choices=['true', 'false'])
+parser.add_argument('--ro_posi_embd', type=str, default='false', choices=['true', 'false'])
+parser.add_argument('--ro_mid_norm', type=str, default='false', choices=['true', 'false'])
+parser.add_argument('--ro_final_pointwise', type=str, default='false', choices=['true', 'false'])
+parser.add_argument('--ro_attention_type', type=str, default='bert')
+parser.add_argument('--ro_conv_type', type=str, default='enformer')
+parser.add_argument('--ro_softplus', type=str, default='false', choices=['true', 'false'])
+parser.add_argument('--ro_use_checkpointing', type=str, default='fals', choices=['true', 'false'])
+
+
+parser.add_argument('--ro_enformer_dim', type=int, default=1280)
+parser.add_argument('--ro_enformer_depth', type=int, default=5)
+parser.add_argument('--ro_enformer_heads', type=int, default=8)
+parser.add_argument('--ro_enformer_target_length', type=int, default=896)
+parser.add_argument('--ro_enformer_attn_dim_key', type=int, default=64)
+parser.add_argument('--ro_enformer_dropout_rate', type=float, default=0.4)
+parser.add_argument('--ro_enformer_attn_dropout', type=float, default=0.05)
+parser.add_argument('--ro_enformer_pos_dropout', type=float, default=0.01)
+parser.add_argument('--ro_enformer_use_checkpointing', type=str, default='true', choices=['true', 'false'])
+parser.add_argument('--ro_enformer_use_convnext', type=str, default='false', choices=['true', 'false'])
+parser.add_argument('--ro_enformer_num_downsamples', type=int, default=7)
+parser.add_argument('--ro_enformer_dim_divisible_by', type=int, default=128)
+parser.add_argument('--ro_enformer_n_cnn_layer_coefficient', type=int, default=1)
+parser.add_argument('--ro_performer_ff_mult', type=int, default=1)
+
+parser.add_argument('--ro_performer_dim', type=int, default=1536)
+parser.add_argument('--ro_performer_depth', type=int, default=5)
+parser.add_argument('--ro_performer_heads', type=int, default=8)
+parser.add_argument('--ro_performer_feature_redraw_interval', type=int, default=1000)
+parser.add_argument('--ro_performer_nb_features', type=int, default=256)
 
 
 # State space model parameters
@@ -66,45 +119,47 @@ parser.add_argument('--ss_activation', type=str, default='gelu', help='activatio
 parser.add_argument('--ss_n_conv', type=int, default=1, help='number of initial conv layers (high reduces sequence length)')
 parser.add_argument('--ss_head_init', type=str, default='kaimeng', help='how to initialize head linear layer', choices=['kaimeng', 'zero'])
 
-parser.add_argument('--notes', default=None,type=str, help='any special thing that this trial has')
-parser.add_argument('--loss_type', default=None,type=str, help='type of loss function',choices=['manual_poisson', 'torch_poisson', 'MSE','cross_entropy'])
-parser.add_argument('--freeze_pretrained_layers', default='False',type=str, choices=['True', 'False'])
-parser.add_argument('--zero_last_layer', default='True',type=str, choices=['True', 'False'])
-parser.add_argument('--unfreeze_pretrained_layers', type=int, default=0)
+# SGE model
 parser.add_argument('--sge_stderr', type=str, default='none')
 parser.add_argument('--sge_stdout', type=str, default='none')
 parser.add_argument('--sge_task_id', type=str, default='none')
 parser.add_argument('--sge_job_id', type=str, default='none')
 
-parser.add_argument('--no_batch_norm', type=str, default='false', choices=['true', 'false'])
-parser.add_argument('--no_residual', type=str, default='false', choices=['true', 'false'])
-parser.add_argument('--change_attention_pool_to_max_pool', type=str, default='false', choices=['true', 'false'])
-parser.add_argument('--change_relative_positional_encod_to_normal', type=str, default='false', choices=['true', 'false'])
+# Enformer model and enformer with adjustments
+parser.add_argument('--efa_enformer_n_layer', type=int, default=6, help='number of attention layers in enformer')
+# Enformer adjustments
+parser.add_argument('--efa_no_batch_norm', type=str, default='false', choices=['true', 'false'])
+parser.add_argument('--efa_no_residual', type=str, default='false', choices=['true', 'false'])
+parser.add_argument('--efa_change_attention_pool_to_max_pool', type=str, default='false', choices=['true', 'false'])
+parser.add_argument('--efa_change_relative_positional_encod_to_normal', type=str, default='false', choices=['true', 'false'])
 
 args = parser.parse_args()
 
 args.validate = args.validate == 'true'
-args.no_batch_norm = args.no_batch_norm == 'true'
-args.no_residual = args.no_residual == 'true'
-args.change_attention_pool_to_max_pool = args.change_attention_pool_to_max_pool == 'true'
-args.change_relative_positional_encod_to_normal = args.change_relative_positional_encod_to_normal == 'true'
+args.efa_no_batch_norm = args.efa_no_batch_norm == 'true'
+args.efa_no_residual = args.efa_no_residual == 'true'
+args.efa_change_attention_pool_to_max_pool = args.efa_change_attention_pool_to_max_pool == 'true'
+args.efa_change_relative_positional_encod_to_normal = args.efa_change_relative_positional_encod_to_normal == 'true'
+args.br_freeze_pretrained_layers= args.br_freeze_pretrained_layers == 'true'
+args.lr_decay = args.lr_decay == 'true'
+args.to_train = args.to_train == 'true'
+args.include_mouse = args.include_mouse == 'true'
 
+args.ro_token_embd = args.ro_token_embd == 'true'
+args.ro_posi_embd = args.ro_posi_embd == 'true'
+args.ro_mid_norm = args.ro_mid_norm == 'true'
+args.ro_final_pointwise = args.ro_final_pointwise == 'true'
+# args.ro_enformer_attention = args.ro_enformer_attention == 'true'
+args.ro_softplus = args.ro_softplus == 'true'
+args.ro_enformer_use_checkpointing = args.ro_enformer_use_checkpointing == 'true'
+args.ro_use_checkpointing = args.ro_use_checkpointing == 'true'
 
 ################################################################
-
 
 
 print("Pretraining Bert with the following arguments:")
 for arg in vars(args):
     print(arg, getattr(args, arg))
-
-
-if args.freeze_pretrained_layers == 'True':
-    print("true ")
-    freeze_pretrained_layer=True
-elif args.freeze_pretrained_layers == 'False':
-    print("false ")
-    freeze_pretrained_layer=False
 
 
 # GPU setting: Define the device
@@ -116,43 +171,53 @@ if torch.cuda.is_available():
 # Settings
 
 lr = args.learning_rate
-lr_decay= False
-if args.lr_decay==0:
-    lr_decay=False
-else:
-    lr_decay = True
+lr_decay= args.lr_decay
 batch_size=args.batch_size
-n_attention_layer = args.n_attention_layer
-n_head=args.n_head
-seq_len=args.seq_len
+lr_type=args.lr_type
+
+
 epochs=args.epochs
 numlines=(args.numlines-(args.numlines%args.batch_size))
 validation_numlines=args.validation_numlines
 logdir=args.logdir
-n_embd=args.n_embd
-embd_pdrop=args.embd_pdrop
-resid_pdrop=args.resid_pdrop
-attn_pdrop=args.attn_pdrop
 timestamp=args.timestamp
-loaddir=args.loaddir
 script_name=args.script_name
 organism_tag=args.organism_tag
-model_type_tag=args.model_type_tag
-pretrain_tag=args.pretrain_tag
 loss_type=args.loss_type
-unfreeze_pretrained_layers=args.unfreeze_pretrained_layers
-freeze_pretrained_layers=args.freeze_pretrained_layers
-enformer_n_layer=args.enformer_n_layer
-
-no_batch_norm = args.no_batch_norm
-no_residual = args.no_residual
-change_attention_pool_to_max_pool = args.change_attention_pool_to_max_pool
-change_relative_positional_encod_to_normal = args.change_relative_positional_encod_to_normal
 
 
+br_n_attention_layer = args.br_n_attention_layer
+br_n_head=args.br_n_head
+br_n_embd=args.br_n_embd
+br_loaddir=args.br_loaddir
+br_pretrain_tag=args.br_pretrain_tag
+br_embd_pdrop=args.br_embd_pdrop
+br_resid_pdrop=args.br_resid_pdrop
+br_attn_pdrop=args.br_attn_pdrop
+br_seq_len=args.br_seq_len
+br_unfreeze_pretrained_layers=args.br_unfreeze_pretrained_layers
+br_freeze_pretrained_layers=args.br_freeze_pretrained_layers
 
-train_dataset = BasenjiDataset('human', 'train')  # -> returns a IterableDataset object
-validation_dataset = BasenjiDataset('human', 'valid') 
+
+efa_enformer_n_layer=args.efa_enformer_n_layer
+efa_no_batch_norm = args.efa_no_batch_norm
+efa_no_residual = args.efa_no_residual
+efa_change_attention_pool_to_max_pool = args.efa_change_attention_pool_to_max_pool
+efa_change_relative_positional_encod_to_normal = args.efa_change_relative_positional_encod_to_normal
+
+
+if args.task_type=='basenji':
+    train_dataset = BasenjiDataset('human', 'train')  # -> returns a IterableDataset object
+    validation_dataset = BasenjiDataset('human', 'valid')
+
+    mouse_train_dataset = BasenjiDataset('mouse', 'train')  # -> returns a IterableDataset object
+    mouse_validation_dataset = BasenjiDataset('mouse', 'valid')
+
+elif args.task_type=='pretraining':
+    pickle_path= '100k_line_196k_len_June_26.pickle'
+    # pickle_path= '100k_line_100k_len_Mar_25.pickle'
+    train_dataset = dataset.SeqDataset(pickle_path,numlines=numlines,skip_numlines=validation_numlines)
+    validation_dataset = dataset.SeqDataset(pickle_path,numlines=validation_numlines,skip_numlines=0)
 
 if organism_tag=='mouse':
     exp_num = 1643
@@ -164,39 +229,41 @@ if organism_tag=='human':
 
 if args.model_architecture == 'bert':
     
-    BERT = model.BERT
-    BERTConfig = model.BERTConfig
+    BERT = bert_model.BERT
+    BERTConfig = bert_model.BERTConfig
     n_input_val = 1
     n_output_val = 1
-    mconf = BERTConfig(n_input_val,n_output_val,seq_len=seq_len,n_attention_layer=n_attention_layer,n_head=n_head,n_embd=n_embd, attn_pdrop=attn_pdrop,resid_pdrop=resid_pdrop, embd_pdrop=embd_pdrop,exp_num=exp_num, freeze_pretrained_layer=freeze_pretrained_layer)
-    model = BERT(mconf)
-    if not args.pretrain_tag=="no_pretrain":
-        if args.pretrain_tag == '6000':
     
-            n_attention_layer=1
-            n_head=20
-            n_embd=6000
-            loaddir= "./runs/embd_lr3e-4/lrdecay1/bs16/n_att_layer1/head20/n_embd6000/seq_len100000/em_dr0/res_dr0/att_dr/epoch20/nlines100000/04-15-2022_02-37-06/model"
-    
-        elif args.pretrain_tag == '7000':
+    if not args.br_pretrain_tag=="no_pretrain":
+        if args.br_pretrain_tag == '6000':
             
-            n_attention_layer=1
-            n_head=10
-            n_embd=7000
-            loaddir = "./runs/embd_lr3e-4/lrdecay1/bs16/n_att_layer1/head10/n_embd7000/seq_len100000/em_dr0/res_dr0/att_dr/epoch20/nlines100000/04-15-2022_02-39-58/model"
+            br_n_attention_layer=1
+            br_n_head=20
+            br_n_embd=6000
+            br_loaddir= "./runs/embd_lr3e-4/lrdecay1/bs16/n_att_layer1/head20/n_embd6000/seq_len100000/em_dr0/res_dr0/att_dr/epoch20/nlines100000/04-15-2022_02-37-06/model"
+            mconf = BERTConfig(n_input_val,n_output_val,seq_len=br_seq_len,n_attention_layer=br_n_attention_layer,n_head=br_n_head,n_embd=br_n_embd, attn_pdrop=br_attn_pdrop,resid_pdrop=br_resid_pdrop, embd_pdrop=br_embd_pdrop,exp_num=exp_num, freeze_pretrained_layer=args.freeze_pretrained_layers )
+            model = BERT(mconf)
 
+        elif args.br_pretrain_tag == '7000':
             
-        elif args.pretrain_tag == '3500':
-            n_attention_layer=5
-            n_head=4
-            n_embd=3500
-            loaddir = "./runs_performer/classic_transformer_4embd_lr3e-4/lrdecay1/bs8/n_att_layer5/head4/n_embd3500/seq_len100000/epoch20/nlines100000/04-23-2022_13-33-43/model"
-            # loaddir= "/projectnb2/aclab/fangruih/genomicsML_v2/genomicsML/wandb/run-20220620_222258-6l8ts23t/files/model"
-    
+            br_n_attention_layer=1
+            br_n_head=10
+            br_n_embd=7000
+            br_loaddir = "./runs/embd_lr3e-4/lrdecay1/bs16/n_att_layer1/head10/n_embd7000/seq_len100000/em_dr0/res_dr0/att_dr/epoch20/nlines100000/04-15-2022_02-39-58/model"
+            mconf = BERTConfig(n_input_val,n_output_val,seq_len=br_seq_len,n_attention_layer=br_n_attention_layer,n_head=br_n_head,n_embd=br_n_embd, attn_pdrop=br_attn_pdrop,resid_pdrop=br_resid_pdrop, embd_pdrop=br_embd_pdrop,exp_num=exp_num, freeze_pretrained_layer=freeze_pretrained_layers)
+            model = BERT(mconf)
+            
+        elif args.br_pretrain_tag == '3500':
+            br_n_attention_layer=5
+            br_n_head=4
+            br_n_embd=3500
+            br_loaddir = "./runs_performer/classic_transformer_4embd_lr3e-4/lrdecay1/bs8/n_att_layer5/head4/n_embd3500/seq_len100000/epoch20/nlines100000/04-23-2022_13-33-43/model"
+            mconf = BERTConfig(n_input_val,n_output_val,seq_len=br_seq_len,n_attention_layer=br_n_attention_layer,n_head=br_n_head,n_embd=br_n_embd, attn_pdrop=br_attn_pdrop,resid_pdrop=br_resid_pdrop, embd_pdrop=br_embd_pdrop,exp_num=exp_num, freeze_pretrained_layer=freeze_pretrained_layers)
+            model = BERT(mconf)
 
         model =torch.nn.DataParallel(model)
 
-        load_path = loaddir 
+        load_path = br_loaddir 
         loaded_model_dict = torch.load(load_path, map_location=torch.device('cpu')).state_dict()
         # initial model state
         model_dict = model.state_dict()
@@ -207,22 +274,23 @@ if args.model_architecture == 'bert':
         # load the updated initial to model
         model.load_state_dict(model_dict)
         
-        if args.freeze_pretrained_layers=='True':
-            freeze_pretrained_layers=True
+        if args.freeze_pretrained_layers:
+            
             for name, param in model.named_parameters():
                 if param.requires_grad and 'basenji_last_layer' not in name:
                     param.requires_grad = False
         else:
             freeze_pretrained_layers=False
+    else: 
+        mconf = BERTConfig(n_input_val,n_output_val,seq_len=br_seq_len,n_attention_layer=br_n_attention_layer,n_head=br_n_head,n_embd=br_n_embd, attn_pdrop=br_attn_pdrop,resid_pdrop=br_resid_pdrop, embd_pdrop=br_embd_pdrop,exp_num=exp_num, freeze_pretrained_layer=freeze_pretrained_layers)
+        model = BERT(mconf)    
         
+    if args.zero_last_layer:
         
-    if args.zero_last_layer=='True':
-        zero_last_layer=True
         for name, param in model.named_parameters():
             if 'basenji_last_layer' in name:
                 torch.nn.init.zeros_(param)
-            # if 'basenji_last_layer' in name:
-                # print(name, param)
+            
 
 elif args.model_architecture == 'statespace':
     # get args that start with 'ss_'. Strip the 'ss_' from the front of the name.
@@ -235,37 +303,56 @@ elif args.model_architecture == 'statespace':
 
 elif args.model_architecture == 'enformer_pytorch':
     print("enter enformer_pytorch")
+
     model = Enformer.from_hparams(
     dim = 1536,
-    depth = enformer_n_layer, #11,
+    depth = efa_enformer_n_layer, #11,
     #depth = 11, # the orignial one is 11
     heads = 8,
     output_heads = dict(human = 5313),#, mouse = 1643),
     target_length = 896,
+    
     )
-elif args.model_architecture == 'enformer_pytorch_adjust':
-    print("enter enformer_pytorch adjust")
-    model = Enformer_adjust.from_hparams(
-    dim = 1536,
-    depth = enformer_n_layer, #11,
-    #depth = 11, # the orignial one is 11
-    heads = 8,
-    output_heads = dict(human = 5313),#, mouse = 1643),
-    target_length = 896,
-    no_batch_norm = no_batch_norm,
-    no_residual=no_residual,
-    change_attention_pool_to_max_pool = change_attention_pool_to_max_pool, 
-    change_relative_positional_encod_to_normal = change_relative_positional_encod_to_normal,
 
-    )
+
+elif args.model_architecture == 'enformer_rewrite':
+    print("enter enformer rewrite")
+    
+    n_input_val = 1
+    n_output_val = 1
+    
+    ro_prefix = 'ro_'
+    ro_config_args = {argname[len(ro_prefix):]: argval for argname, argval in vars(args).items() if argname.find(ro_prefix) == 0}
+    ro_config_args['target_len'] = args.target_len
+    ro_config_args['n_input'] = n_input_val
+    ro_config_args['n_output'] = n_output_val
+    ro_config_args['exp_num'] = exp_num
+    ro_config_args['enformer_output_heads']=dict(human = 5313)
+    print("ro_config_args",ro_config_args)
+    mconf = our_model_rewrite.BERTConfig(task_type=args.task_type,include_mouse=args.include_mouse,**ro_config_args)
+    model = our_model_rewrite.BERT_rewrite(mconf)
+
+elif args.model_architecture == 'pretrained_enformer':
+    print("enter pretrained enformer")
+    model = Enformer.from_pretrained('EleutherAI/enformer-official-rough',use_checkpointing = True)
+
 else:
     raise ValueError('unknown model architecture!')
 
 
 # Trainer part
 # Extract class
-Trainer = trainer.Trainer
-TrainerConfig = trainer.TrainerConfig
+if args.task_type=='basenji':
+    if args.include_mouse ==False:
+        Trainer = trainer_regression.Trainer
+        TrainerConfig = trainer_regression.TrainerConfig
+    elif args.include_mouse ==True:
+        print("include mouse")
+        Trainer = trainer_regression_human_mouse.Trainer
+        TrainerConfig = trainer_regression_human_mouse.TrainerConfig
+elif args.task_type=='pretraining':
+    Trainer = trainer_classification.Trainer
+    TrainerConfig = trainer_classification.TrainerConfig
 
 wandb.init(project=args.wandb_project)
 model_path = os.path.join(wandb.run.dir, 'model')
@@ -277,19 +364,30 @@ wandb.config.update(args)
 
 
 tconf = TrainerConfig(epochs=epochs, batch_size=batch_size,
-                    learning_rate= lr,logdir= logdir,lr_decay = lr_decay,
+                    learning_rate= lr,
+                    logdir= logdir,
+                    lr_decay = lr_decay,
                     model_name=model_path,
                     organism=organism_tag,
-                    pretrain_tag=pretrain_tag,
+                    pretrain_tag=br_pretrain_tag,
                     loss_type=loss_type,
-                    freeze_pretrained_layers=freeze_pretrained_layers,
-                    unfreeze_pretrained_layers=unfreeze_pretrained_layers,
+                    freeze_pretrained_layers=br_freeze_pretrained_layers,
+                    unfreeze_pretrained_layers=br_unfreeze_pretrained_layers,
                     max_train_examples=args.max_train_examples,
                     validate=args.validate,
-                    model_architecture= args.model_architecture)
+                    model_architecture=args.model_architecture,
+                    lr_type=lr_type,
+                    to_train=args.to_train,
+                    include_mouse=args.include_mouse,
+                    weight_decay=args.weight_decay,
+                    grad_norm_clip=args.grad_norm_clip
+                    )
 
-
-trainer = Trainer(model, train_dataset, validation_dataset, tconf)
+if args.task_type=='basenji':
+    trainer = Trainer(model, train_dataset, validation_dataset, tconf, mouse_train_dataset=mouse_train_dataset, mouse_validation_dataset=mouse_validation_dataset)
+    
+elif args.task_type=='pretraining':
+    trainer = Trainer(model=model, train_dataset=train_dataset, config=tconf)
 
 # Train
 

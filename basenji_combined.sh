@@ -19,9 +19,10 @@
 #$ -m e
 
 # Set maximum time to 20 days
-## -l h_rt=600:00:00
+# -l h_rt=100:00:00
+#$ -l h_rt=90:00:00
 
-#$ -l gpu_memory=16
+# -l gpu_memory=32
 
 module load python3
 module load pytorch
@@ -36,60 +37,119 @@ numlines=29295
 #numlines=8
 validation_numlines=2213
 #validation_numlines=4
-seq_len=100000
-epochs=1
-lr_decay=1
-embd_pdrop=0
-resid_pdrop=0
-attn_pdrop=0
+lr_type='cosine' # 'cosine' 'enformer'
+weight_decay=0.01 #
+grad_norm_clip=0.05
+
+
+# training values 
+epochs=10
+lr_decay='true'
 organism_tag='human'
-pretrain_tag='3500' # this variable can be 'no_pretrain', '3500', '6000', '7000'
-model_type_tag='classic'
-script_name=$FOO
-wandb_project='array_tuning' # 'test_fangrui' #  'compare' #
-loss_type='manual_poisson' # options: MSE, manual_poisson, torch_poisson, cross_entropy
-freeze_pretrained_layers='False' #'True'# haven't figured uot how to use boolean so string for now 
-unfreeze_pretrained_layers=0 # if this number more than 0 then unfreeze the pretrained layers after # iteration
-zero_last_layer='False' 
-notes="this_one_has_smaller_batch_size_step_different"
-model_architecture='enformer_pytorch' # 'enformer_pytorch' #'bert'
-enformer_n_layer=5
-no_batch_norm='false'
-no_residual='false'
-change_attention_pool_to_max_pool='false'
-change_relative_positional_encod_to_normal='false'
+#script_name=$FOO
+loss_type='manual_poisson' # 'MSE' #options: MSE, manual_poisson, torch_poisson, cross_entropy
+to_train='true' # 'true' 'false'
+include_mouse='false'
+task_type='basenji' # 'basenji', 'pretraining'
+optim_type='adamw_norm' # 'adafactor' 'adamw' 'adamw_norm'
+
+# general info
+wandb_project='change_enformer_train' #'change_enformer_train' 'test_fangrui' 'array_tuning' 'compare' 'test_fangrui'
+model_architecture='enformer_rewrite' # Options: 'enformer_rewrite' 'pretrained_enformer''enformer_pytorch' 'bert'  #
+notes="adamw_norm"
+
+
+# bert
+br_embd_pdrop=0
+br_resid_pdrop=0
+br_attn_pdrop=0
+br_pretrain_tag='no_pretrain' # this variable can be 'no_pretrain', '3500', '6000', '7000'
+br_seq_len=196608
+br_freeze_pretrained_layers='false' #'True'# haven't figured uot how to use boolean so string for now 
+br_unfreeze_pretrained_layers=0 # if this number more than 0 then unfreeze the pretrained layers after # iteration
+br_zero_last_layer='false' 
+
+# enformer
+efa_enformer_n_layer=10
+efa_no_batch_norm='false'
+efa_no_residual='false'
+efa_change_attention_pool_to_max_pool='false'
+efa_change_relative_positional_encod_to_normal='false'
+
+
+# rewrite our model 
+ro_n_attention_layer=1
+ro_n_head=8
+ro_n_embd=6000 #1536 # 
+ro_embd_pdrop=0
+ro_resid_pdrop=0
+ro_attn_pdrop=0
+ro_seq_len=196608
+ro_n_encod=4
+ro_token_embd='false' #'true' 'false' 
+ro_enformer_n_cnn_layer_coefficient=1
+
+ro_posi_embd='false' #'true' 'false' 
+ro_mid_norm='false' #'true' 'false' 
+
+ro_final_pointwise='false'
+ro_attention_type='enformer_no_out' # 'enformer', 'enformer_no_out', 'bert', 'performer','enformer_performer_attention''enformer_no_out_less_linear1''enformer_no_out_less_linear2' 
+ro_conv_type='enformer' # options: 'enformer_residual_resnet_kernel_pointwise', 'enformer_residual_resnet_kernel', 'enformer', 'enformer_max_pool', 'enformer_residual_for_pointwise_kernel', 'enformer_residual_for_kernel',  'enformer_residual_for_pointwise', 'bert_embd', 'bert_residual_pointwise', 'bert_max_pool', 'bert_atten_pool'
+ro_softplus='true'
+ro_use_checkpointing='false'
+
+
+ro_enformer_dim=1536
+ro_enformer_depth=5
+ro_enformer_heads=8
+ro_enformer_target_length=896
+ro_enformer_attn_dim_key=64
+ro_enformer_dropout_rate=0.4 #0.4
+ro_enformer_attn_dropout=0.05
+ro_enformer_pos_dropout=0.01
+ro_enformer_use_checkpointing='false'
+ro_enformer_use_convnext='false'
+ro_enformer_num_downsamples=7    # genetic sequence is downsampled 2 ** 7 == 128x in default Enformer - can be changed for higher resolution
+ro_enformer_dim_divisible_by=128
+
+ro_performer_dim=1536
+ro_performer_depth=5
+ro_performer_heads=8
+ro_performer_feature_redraw_interval=1000
+ro_performer_nb_features=256
+ro_performer_ff_mult=2
 
 
 
 timestamp=$(date +%m-%d-%Y_%H-%M-%S)
 logging_path_root=./runs_basenji
-logging_path="${logging_path_root}/$organism_tag/$model_type_tag/$pretrain_tag/lr$lr/lrdecay$lr_decay/bs$batch_size/n_att_layer$n_attention_layer/head$n_head/n_embd$n_embd/seq_len$seq_len/epoch$epochs/nlines$numlines/$timestamp"
+logging_path="${logging_path_root}/$organism_tag/$model_type_tag/$br_pretrain_tag/lr$lr/lrdecay$lr_decay/bs$batch_size/br_n_att_layer$br_n_attention_layer/br_head$br_n_head/br_n_embd$br_n_embd/seq_len$br_seq_len/epoch$epochs/nlines$numlines/$timestamp"
 
 
 
-if [ $pretrain_tag == 'no_pretrain' ]; then 
+if [ $br_pretrain_tag == 'no_pretrain' ]; then 
     # The following 3 variables can be changed 
-    n_attention_layer=1
-    n_head=20
-    n_embd=6000 
+    br_n_attention_layer=5
+    br_n_head=10
+    br_n_embd=3500 
     
-elif [ $pretrain_tag == '6000' ]; then 
+elif [ $br_pretrain_tag == '6000' ]; then 
     # The following 3 variables might not be changed because only one model of this n_embd is trained
-    n_attention_layer=1
-    n_head=20
-    n_embd=6000
+    br_n_attention_layer=1
+    br_n_head=20
+    br_n_embd=6000
 
-elif [ $pretrain_tag == '7000' ]; then 
+elif [ $br_pretrain_tag == '7000' ]; then 
     # The following 3 variables might not be changed because only one model of this n_embd is trained
-    n_attention_layer=1
-    n_head=10
-    n_embd=7000
+    br_n_attention_layer=1
+    br_n_head=10
+    br_n_embd=7000
     
-elif [ $pretrain_tag == '3500' ]; then 
+elif [ $br_pretrain_tag == '3500' ]; then 
     # The following 3 variables might not be changed because only one model of this n_embd is trained
-    n_attention_layer=5
-    n_head=4
-    n_embd=3500
+    br_n_attention_layer=5
+    br_n_head=4
+    br_n_embd=3500
 else 
     echo "enter none"
 fi
@@ -101,36 +161,77 @@ mkdir -p $logging_path
 
 
 python submit_basenji_combined.py \
---logdir $logging_path \
+--model_architecture $model_architecture \
 --learning_rate $lr \
 --lr_decay $lr_decay \
 --batch_size $batch_size \
---n_attention_layer $n_attention_layer \
---n_head $n_head \
---n_embd $n_embd \
 --numlines $numlines \
 --validation_numlines $validation_numlines \
---seq_len $seq_len \
+--br_seq_len $br_seq_len \
 --epochs $epochs \
---embd_pdrop $embd_pdrop \
---resid_pdrop $resid_pdrop \
---attn_pdrop $attn_pdrop \
 --organism_tag $organism_tag \
---model_type_tag $model_type_tag \
 --timestamp $timestamp \
---pretrain_tag $pretrain_tag \
 --loss_type $loss_type \
+--weight_decay $weight_decay \
+--lr_type $lr_type \
 --notes $notes \
---freeze_pretrained_layers $freeze_pretrained_layers \
---unfreeze_pretrained_layers $unfreeze_pretrained_layers \
---zero_last_layer $zero_last_layer \
---model_architecture $model_architecture \
---enformer_n_layer $enformer_n_layer \
+--to_train $to_train \
+--task_type $task_type \
+--optim_type $optim_type \
+--grad_norm_clip $grad_norm_clip \
+--include_mouse $include_mouse \
 --wandb_project $wandb_project \
---no_batch_norm $no_batch_norm \
---no_residual $no_residual \
---change_attention_pool_to_max_pool $change_attention_pool_to_max_pool \
---change_relative_positional_encod_to_normal $change_relative_positional_encod_to_normal \
+--logdir $logging_path \
+--br_n_attention_layer $br_n_attention_layer \
+--br_n_head $br_n_head \
+--br_n_embd $br_n_embd \
+--br_pretrain_tag $br_pretrain_tag \
+--br_embd_pdrop $br_embd_pdrop \
+--br_resid_pdrop $br_resid_pdrop \
+--br_attn_pdrop $br_attn_pdrop \
+--br_freeze_pretrained_layers $br_freeze_pretrained_layers \
+--br_unfreeze_pretrained_layers $br_unfreeze_pretrained_layers \
+--br_zero_last_layer $br_zero_last_layer \
+--ro_n_attention_layer $ro_n_attention_layer \
+--ro_n_head $ro_n_head \
+--ro_n_embd $ro_n_embd \
+--ro_embd_pdrop $ro_embd_pdrop \
+--ro_resid_pdrop $ro_resid_pdrop \
+--ro_attn_pdrop $ro_attn_pdrop \
+--ro_seq_len $ro_seq_len \
+--ro_token_embd $ro_token_embd \
+--ro_posi_embd $ro_posi_embd \
+--ro_n_encod $ro_n_encod \
+--ro_mid_norm $ro_mid_norm \
+--ro_final_pointwise $ro_final_pointwise \
+--ro_attention_type $ro_attention_type \
+--ro_conv_type $ro_conv_type \
+--ro_softplus $ro_softplus \
+--ro_use_checkpointing $ro_use_checkpointing \
+--ro_enformer_dim $ro_enformer_dim \
+--ro_enformer_depth $ro_enformer_depth \
+--ro_enformer_heads $ro_enformer_heads \
+--ro_enformer_target_length $ro_enformer_target_length \
+--ro_enformer_attn_dim_key $ro_enformer_attn_dim_key \
+--ro_enformer_dropout_rate $ro_enformer_dropout_rate \
+--ro_enformer_attn_dropout $ro_enformer_attn_dropout \
+--ro_enformer_pos_dropout $ro_enformer_pos_dropout \
+--ro_enformer_use_checkpointing $ro_enformer_use_checkpointing \
+--ro_enformer_use_convnext $ro_enformer_use_convnext \
+--ro_enformer_num_downsamples $ro_enformer_num_downsamples \
+--ro_enformer_dim_divisible_by $ro_enformer_dim_divisible_by \
+--ro_enformer_n_cnn_layer_coefficient $ro_enformer_n_cnn_layer_coefficient \
+--ro_performer_dim $ro_performer_dim \
+--ro_performer_depth $ro_performer_depth \
+--ro_performer_heads $ro_performer_heads \
+--ro_performer_feature_redraw_interval $ro_performer_feature_redraw_interval \
+--ro_performer_nb_features $ro_performer_nb_features \
+--ro_performer_ff_mult $ro_performer_ff_mult \
+--efa_enformer_n_layer $efa_enformer_n_layer \
+--efa_no_batch_norm $efa_no_batch_norm \
+--efa_no_residual $efa_no_residual \
+--efa_change_attention_pool_to_max_pool $efa_change_attention_pool_to_max_pool \
+--efa_change_relative_positional_encod_to_normal $efa_change_relative_positional_encod_to_normal \
 
 
 # --script_name $script_name \
