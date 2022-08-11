@@ -347,7 +347,7 @@ class Trainer:
                 #
                 ##########################################################################
                 # print("self.config.include_mouse==True", self.config.include_mouse)
-                if self.config.include_mouse==True and it< 29295:
+                if self.config.include_mouse==True and it < ((29295/self.config.batch_size)-1):
                     
                     # print("next(mouse_iter)")
                     x, targets = next(self.mouse_iter)
