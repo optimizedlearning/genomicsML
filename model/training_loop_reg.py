@@ -428,10 +428,15 @@ class Trainer:
                     # forward the model
                     with torch.set_grad_enabled(False):
 
-                        if config.model_architecture=='enformer_pytorch' or config.model_architecture=='enformer_pytorch_adjust' or config.model_architecture=='pretrained_enformer':
+
+                        if config.model_architecture=='enformer_pytorch' or config.model_architecture=='enformer_pytorch_adjust' or config.model_architecture=='pretrained_enformer': #or config.model_architecture=='enformer_rewrite':
+                        
                             logits = model(x)['human']
+                            # print("logits", logits.size())
+                            # print("target", targets.size())
                         else:
-                            logits = model(x)
+                            logits = model(x,'human')
+                        
 
                         validation_loss_sum += loss_function(logits,targets)
                         validation_it_total = validation_it_total+1
