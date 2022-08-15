@@ -833,6 +833,7 @@ class Conv_Embedding_enformer_max_pool(nn.Module):
 class Conv_Embedding_enformer(nn.Module):
     def __init__(self, config):
         super().__init__()
+        self.config=config
         self.dim = config.enformer_dim
         half_dim = self.dim // 2
         twice_dim = self.dim * 2
@@ -841,11 +842,18 @@ class Conv_Embedding_enformer(nn.Module):
         self.filter_list = exponential_linspace_int(half_dim, self.dim, num = num, divisible_by = config.enformer_dim_divisible_by)
         self.filter_list = [half_dim, *self.filter_list]
         
-        self.stem = nn.Sequential(
-                nn.Conv1d(4, half_dim, 15, padding = 7),
-                Residual(ConvBlock(half_dim)),
-                AttentionPool(half_dim, pool_size = 2)
-            )
+        if config.pretrain_length == 100 and config.task_type=='pretraining':
+            self.stem = nn.Sequential(
+                    nn.Conv1d(4, half_dim, 15, padding = 7),
+                    Residual(ConvBlock(half_dim))
+                    # AttentionPool(half_dim, pool_size = 2)
+                )
+        else:
+            self.stem = nn.Sequential(
+                    nn.Conv1d(4, half_dim, 15, padding = 7),
+                    Residual(ConvBlock(half_dim)),
+                    AttentionPool(half_dim, pool_size = 2)
+                )
             # create conv tower
             
         conv_layers = []
@@ -859,6 +867,10 @@ class Conv_Embedding_enformer(nn.Module):
         self.conv_tower = nn.Sequential(*conv_layers)
 
     def forward(self, x):
+        if self.config.pretrain_length ==100:
+            a,b,c,d = x.size()
+            x= x.view(a,c,d)
+            x=x.transpose(1,2)
         x = self.stem(x)
         x = self.conv_tower(x)
         return x
@@ -1451,12 +1463,19 @@ class BERT_rewrite(nn.Module):
                 if self.config.final_pointwise:
                     self.last_layer=nn.Linear(self.dim*2, 4*219)
                 else:
-                    self.last_layer=nn.Linear(self.config.n_embd, 4*219)
+                    if self.config.conv_type=='bert':
+                        self.last_layer=nn.Linear(self.config.n_embd, 4*219)
+                    elif self.config.conv_type=='enformer' or self.config.conv_type=='enformer_no_out':
+                        self.last_layer=nn.Linear(self.dim, 4*219)
             elif self.config.pretrain_length==100:
                 if self.config.final_pointwise:
                     self.last_layer=nn.Linear(self.dim*2, 4*219)
                 else:
-                    self.last_layer=nn.Linear(self.config.n_embd, 4*100)
+                    if self.config.conv_type=='bert':
+                        self.last_layer=nn.Linear(self.config.n_embd, 4*100)
+                    elif self.config.conv_type=='enformer' or self.config.conv_type=='enformer_no_out':
+                        print("self.dim", self.dim)
+                        self.last_layer=nn.Linear(self.dim,260)
         ##########################
         # others
         ##########################
@@ -1516,12 +1535,15 @@ class BERT_rewrite(nn.Module):
         if self.config.task_type =='pretraining':
             b,a,c,d = x.size()
             x= x.view(b,c,d) '''
-        if not (self.config.task_type =='pretraining' and self.config.pretrain_length==100):
+        if not (self.config.task_type =='pretraining' and self.config.pretrain_length==100 ):
             x = rearrange(x, 'b n d -> b d n')
         # print("pre cnn", x.size())
         x = self.acnn(x)
         # print("post cnn", x.size())
+        
         x = rearrange(x, 'b d n -> b n d')
+        x = utils.extract_center(x, 1536)
+        # print("post extract", x.size())
 
         ##########################
         # position embd
@@ -1587,19 +1609,20 @@ class BERT_rewrite(nn.Module):
 
         if self.config.task_type=='pretraining':
             if self.config.pretrain_length==196:
-                print("pre last layer", x.size())
+                # print("pre last layer", x.size())
                 x = self.last_layer(x)
-                print("post last layer", x.size())
+                # print("post last layer", x.size())
                 b, len, k = x.size()
-                print("before view",x.size())
+                # print("before view",x.size())
                 x = x.view(b,196224,4)
                 # print("after view",x.size())
             elif self.config.pretrain_length==100:
                 x = self.last_layer(x)
-                print("post last layer", x.size())
+                # print("post last layer", x.size())
                 b, len, k = x.size()
-                print("before view",x.size())
-                x=x.view(b,100000,4)
+                # print("before view",x.size())
+                # x=x.view(b,100000,4)
+                x=x.view(b,99840,4)
         return x
 
 

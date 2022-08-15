@@ -47,6 +47,7 @@ parser.add_argument('--task_type', default='basenji',type=str, choices=['basenji
 parser.add_argument('--optim_type', default='adamw',type=str, choices=['adamw', 'adafactor','adamw_norm'])
 parser.add_argument('--weight_decay', type=float, default=0.01)
 parser.add_argument('--grad_norm_clip', type=float, default=0.2)
+parser.add_argument('--freeze_pretrained_layers_test', default='false',type=str, choices=['true', 'false'])
 
 
 parser.add_argument('--model_architecture', type=str, default='bert', help='which kind of model to run (i.e. bert vs statespace vs enformer_pytorch)')
@@ -144,6 +145,7 @@ args.efa_no_residual = args.efa_no_residual == 'true'
 args.efa_change_attention_pool_to_max_pool = args.efa_change_attention_pool_to_max_pool == 'true'
 args.efa_change_relative_positional_encod_to_normal = args.efa_change_relative_positional_encod_to_normal == 'true'
 args.br_freeze_pretrained_layers= args.br_freeze_pretrained_layers == 'true'
+args.freeze_pretrained_layers_test= args.freeze_pretrained_layers_test == 'true'
 args.lr_decay = args.lr_decay == 'true'
 args.to_train = args.to_train == 'true'
 args.include_mouse = args.include_mouse == 'true'
@@ -221,12 +223,15 @@ elif args.task_type=='pretraining':
     if args.pretrain_length==196:
         pickle_path= '100k_line_196k_len_June_26.pickle'
         # pickle_path= '100k_line_100k_len_Mar_25.pickle'
-        train_dataset = dataset.SeqDataset(pickle_path,numlines=numlines,skip_numlines=validation_numlines)
-        validation_dataset = dataset.SeqDataset(pickle_path,numlines=validation_numlines,skip_numlines=0)
+
+        
+        train_dataset = dataset.SeqDataset(pickle_path,numlines=numlines,skip_numlines=validation_numlines, )
+        validation_dataset = dataset.SeqDataset(pickle_path,numlines=validation_numlines,skip_numlines=0, )
     elif args.pretrain_length==100:
         pickle_path= '100k_line_100k_len_Mar_25.pickle'
-        train_dataset = dataset.SeqDataset(pickle_path,numlines=numlines,skip_numlines=validation_numlines)
-        validation_dataset = dataset.SeqDataset(pickle_path,numlines=validation_numlines,skip_numlines=0)
+        
+        train_dataset = dataset.SeqDataset(pickle_path,numlines=numlines,skip_numlines=validation_numlines,)
+        validation_dataset = dataset.SeqDataset(pickle_path,numlines=validation_numlines,skip_numlines=0,)
 
 if organism_tag=='mouse':
     exp_num = 1643
@@ -371,6 +376,16 @@ print("model_path",model_path)
 args.model_path=model_path
 wandb.config.update(args)
 
+
+if args.freeze_pretrained_layers_test:
+            
+    for name, param in model.named_parameters():
+        if param.requires_grad and 'last_layer' not in name:
+            param.requires_grad = False
+
+for name, param in model.named_parameters():
+    print(name, param.requires_grad)
+         
 
 tconf = TrainerConfig(epochs=epochs, batch_size=batch_size,
                     learning_rate= lr,

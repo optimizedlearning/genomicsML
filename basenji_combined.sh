@@ -4,7 +4,7 @@
 #$ -pe omp 1
 
 # Request 4 GPU
-#$ -l gpus=1
+#$ -l gpus=2
 
 # Request at least capability 3.5/6.0/7.0
 #$ -l gpu_c=7.0
@@ -20,7 +20,7 @@
 
 # Set maximum time to 20 days
 # -l h_rt=100:00:00
-#$ -l h_rt=90:00:00
+# -l h_rt=600:00:00
 
 # -l gpu_memory=32
 
@@ -31,14 +31,14 @@ module load tensorflow
 source env/bin/activate
 
 # Share variables
-lr=1e-4
+lr=1e-5
 batch_size=1 #1 #5
 numlines=29295
 #numlines=8
 validation_numlines=2213
 #validation_numlines=4
 lr_type='cosine' # 'cosine' 'enformer'
-weight_decay=0.01 #
+weight_decay=0.0001 #0.01 #0.01 #
 grad_norm_clip=0.05
 
 
@@ -49,15 +49,18 @@ organism_tag='human'
 #script_name=$FOO
 loss_type='manual_poisson' # 'MSE' #options: MSE, manual_poisson, torch_poisson, cross_entropy
 to_train='true' # 'true' 'false'
-include_mouse='false'
+include_mouse='true'
 task_type='basenji' # 'basenji', 'pretraining'
 optim_type='adamw_norm' # 'adafactor' 'adamw' 'adamw_norm'
 
 # general info
-wandb_project='change_enformer_train' #'change_enformer_train' 'test_fangrui' 'array_tuning' 'compare' 'test_fangrui'
+wandb_project='test_fangrui' #'change_enformer_train' 'test_fangrui' 'array_tuning' 'compare' 'pretraining'
 model_architecture='enformer_rewrite' # Options: 'enformer_rewrite' 'pretrained_enformer''enformer_pytorch' 'bert'  #
-notes="adamw_norm"
+notes="adam_norm_smaller"
 
+# pretraining 
+pretrain_length=196 # 100 196
+freeze_pretrained_layers_test='true'
 
 # bert
 br_embd_pdrop=0
@@ -93,7 +96,7 @@ ro_posi_embd='false' #'true' 'false'
 ro_mid_norm='false' #'true' 'false' 
 
 ro_final_pointwise='false'
-ro_attention_type='enformer_no_out' # 'enformer', 'enformer_no_out', 'bert', 'performer','enformer_performer_attention''enformer_no_out_less_linear1''enformer_no_out_less_linear2' 
+ro_attention_type='enformer' # 'enformer', 'enformer_no_out', 'bert', 'performer','enformer_performer_attention''enformer_no_out_less_linear1''enformer_no_out_less_linear2' 
 ro_conv_type='enformer' # options: 'enformer_residual_resnet_kernel_pointwise', 'enformer_residual_resnet_kernel', 'enformer', 'enformer_max_pool', 'enformer_residual_for_pointwise_kernel', 'enformer_residual_for_kernel',  'enformer_residual_for_pointwise', 'bert_embd', 'bert_residual_pointwise', 'bert_max_pool', 'bert_atten_pool'
 ro_softplus='true'
 ro_use_checkpointing='false'
@@ -182,6 +185,8 @@ python submit_basenji_combined.py \
 --include_mouse $include_mouse \
 --wandb_project $wandb_project \
 --logdir $logging_path \
+--pretrain_length $pretrain_length \
+--freeze_pretrained_layers_test $freeze_pretrained_layers_test \
 --br_n_attention_layer $br_n_attention_layer \
 --br_n_head $br_n_head \
 --br_n_embd $br_n_embd \
@@ -236,7 +241,3 @@ python submit_basenji_combined.py \
 
 # --script_name $script_name \
 # --loaddir $loading_path \
-
-
-
-
