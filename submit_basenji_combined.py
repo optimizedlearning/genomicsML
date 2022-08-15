@@ -26,6 +26,7 @@ parser = argparse.ArgumentParser(description='Pretrain a BERT model on genomic d
 parser.add_argument('--learning_rate', '-lr', type=float, default= 3e-4)
 parser.add_argument('--batch_size', '-b', type=int, default=16)
 parser.add_argument('--epochs', '-e', type=int, default=992)
+parser.add_argument('--pretrain_length',  type=int, default=100)
 parser.add_argument('--numlines', type=int, default=992, help='number of lines of training data to process')
 parser.add_argument('--validation_numlines', type=int, default=992, help='number of lines of validation data to process')
 parser.add_argument('--lr_decay', default='true',type=str, choices=['true', 'false'])
@@ -43,6 +44,7 @@ parser.add_argument('--include_mouse', type=str, default='false', choices=['true
 parser.add_argument('--notes', default=None,type=str, help='any special thing that this trial has')
 parser.add_argument('--loss_type', default=None,type=str, help='type of loss function',choices=['manual_poisson', 'torch_poisson', 'MSE','cross_entropy'])
 parser.add_argument('--task_type', default='basenji',type=str, choices=['basenji', 'pretraining'])
+parser.add_argument('--optim_type', default='adamw',type=str, choices=['adamw', 'adafactor','adamw_norm'])
 parser.add_argument('--weight_decay', type=float, default=0.01)
 parser.add_argument('--grad_norm_clip', type=float, default=0.2)
 
@@ -81,6 +83,7 @@ parser.add_argument('--ro_attention_type', type=str, default='bert')
 parser.add_argument('--ro_conv_type', type=str, default='enformer')
 parser.add_argument('--ro_softplus', type=str, default='false', choices=['true', 'false'])
 parser.add_argument('--ro_use_checkpointing', type=str, default='fals', choices=['true', 'false'])
+parser.add_argument('--ro_one_hot_encode', default='true',type=str, choices=['true', 'false'])
 
 
 parser.add_argument('--ro_enformer_dim', type=int, default=1280)
@@ -153,6 +156,7 @@ args.ro_final_pointwise = args.ro_final_pointwise == 'true'
 args.ro_softplus = args.ro_softplus == 'true'
 args.ro_enformer_use_checkpointing = args.ro_enformer_use_checkpointing == 'true'
 args.ro_use_checkpointing = args.ro_use_checkpointing == 'true'
+args.ro_one_hot_encode = args.ro_one_hot_encode == 'true'
 
 ################################################################
 
@@ -214,10 +218,15 @@ if args.task_type=='basenji':
     mouse_validation_dataset = BasenjiDataset('mouse', 'valid')
 
 elif args.task_type=='pretraining':
-    pickle_path= '100k_line_196k_len_June_26.pickle'
-    # pickle_path= '100k_line_100k_len_Mar_25.pickle'
-    train_dataset = dataset.SeqDataset(pickle_path,numlines=numlines,skip_numlines=validation_numlines)
-    validation_dataset = dataset.SeqDataset(pickle_path,numlines=validation_numlines,skip_numlines=0)
+    if args.pretrain_length==196:
+        pickle_path= '100k_line_196k_len_June_26.pickle'
+        # pickle_path= '100k_line_100k_len_Mar_25.pickle'
+        train_dataset = dataset.SeqDataset(pickle_path,numlines=numlines,skip_numlines=validation_numlines)
+        validation_dataset = dataset.SeqDataset(pickle_path,numlines=validation_numlines,skip_numlines=0)
+    elif args.pretrain_length==100:
+        pickle_path= '100k_line_100k_len_Mar_25.pickle'
+        train_dataset = dataset.SeqDataset(pickle_path,numlines=numlines,skip_numlines=validation_numlines)
+        validation_dataset = dataset.SeqDataset(pickle_path,numlines=validation_numlines,skip_numlines=0)
 
 if organism_tag=='mouse':
     exp_num = 1643
@@ -282,7 +291,7 @@ if args.model_architecture == 'bert':
         else:
             freeze_pretrained_layers=False
     else: 
-        mconf = BERTConfig(n_input_val,n_output_val,seq_len=br_seq_len,n_attention_layer=br_n_attention_layer,n_head=br_n_head,n_embd=br_n_embd, attn_pdrop=br_attn_pdrop,resid_pdrop=br_resid_pdrop, embd_pdrop=br_embd_pdrop,exp_num=exp_num, freeze_pretrained_layer=freeze_pretrained_layers)
+        mconf = BERTConfig(n_input_val,n_output_val,seq_len=br_seq_len,n_attention_layer=br_n_attention_layer,n_head=br_n_head,n_embd=br_n_embd, attn_pdrop=br_attn_pdrop,resid_pdrop=br_resid_pdrop, embd_pdrop=br_embd_pdrop,exp_num=exp_num, freeze_pretrained_layer=args.freeze_pretrained_layers,pretrain_length=args.pretrain_length)
         model = BERT(mconf)    
         
     if args.zero_last_layer:
@@ -329,7 +338,7 @@ elif args.model_architecture == 'enformer_rewrite':
     ro_config_args['exp_num'] = exp_num
     ro_config_args['enformer_output_heads']=dict(human = 5313)
     print("ro_config_args",ro_config_args)
-    mconf = our_model_rewrite.BERTConfig(task_type=args.task_type,include_mouse=args.include_mouse,**ro_config_args)
+    mconf = our_model_rewrite.BERTConfig(task_type=args.task_type,include_mouse=args.include_mouse,pretrain_length=args.pretrain_length,**ro_config_args)
     model = our_model_rewrite.BERT_rewrite(mconf)
 
 elif args.model_architecture == 'pretrained_enformer':
@@ -380,7 +389,9 @@ tconf = TrainerConfig(epochs=epochs, batch_size=batch_size,
                     to_train=args.to_train,
                     include_mouse=args.include_mouse,
                     weight_decay=args.weight_decay,
-                    grad_norm_clip=args.grad_norm_clip
+                    grad_norm_clip=args.grad_norm_clip,
+                    optim_type= args.optim_type,
+                    pretrain_length=args.pretrain_length
                     )
 
 if args.task_type=='basenji':

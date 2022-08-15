@@ -392,6 +392,46 @@ class ConvBlock_class(nn.Module):
         x = self.conv(x)
         return x
 
+
+class Conv_Embedding_100k(nn.Module):
+    def __init__(self, config):
+        super().__init__()
+
+        self.encod = nn.Embedding(config.n_encod,config.n_encod)
+        # The first parameter is num_embeddings (int) – size of the dictionary of embeddings
+        # The second parameter is embedding_dim (int) – the size of each embedding vector
+        # The n_encod is 5. 
+        # Our volcab size is 5(4+1). So the first dimension is 5 = n_encod. 
+        # For each number, we want a (5,1) vector to represent it. So the second dimension is n_encod. 
+        
+        self.cnn1 = nn.Conv1d(in_channels=config.n_encod, out_channels=64, kernel_size=8, stride=4, padding = 3)
+        self.cnn2 = nn.Conv1d(in_channels=64, out_channels=256, kernel_size=10, stride=5, padding = 4)
+        self.cnn3 = nn.Conv1d(in_channels=256, out_channels=config.n_embd, kernel_size=10, stride=5, padding = 4)
+        
+    def forward(self, x):
+        # print("before encod", x.size())
+        # print("before encoding", x)
+        # x = x.long()
+        # print("before encoding", x)
+        x = self.encod(x)#.view(b,small_seq_len,w)
+        # print("after encod", x.size())
+        b, c, seq_len, w = x.size()
+        # print("b, seq_len, c, w ", b, seq_len, c, w )
+        x = x.view(b,seq_len,w)
+        x = x.transpose(1, 2)
+        # print("before cnn1", x.size())
+        x = self.cnn1(x)
+        # print("after conv1", x.size())
+        x = F.relu(x)
+        x = self.cnn2(x)
+        # print("after conv2", x.size())
+        x = F.relu(x)
+        x = self.cnn3(x)
+        # print("after conv3", x.size())
+        x = F.relu(x)
+        # x = x.transpose(1, 2)
+        return x 
+
 class Conv_Embedding(nn.Module):
     def __init__(self, config):
         super().__init__()
@@ -410,7 +450,7 @@ class Conv_Embedding(nn.Module):
         
         
     def forward(self, x):
-
+        # print("before cnn", x.size())
         x = self.cnn1(x)
 
         x = self.batch_norm1(x)
@@ -424,7 +464,7 @@ class Conv_Embedding(nn.Module):
         x = self.batch_norm3(x)
         x = F.relu(x)
         x = self.cnn4(x)
-
+        # print("after cnn", x.size())
         return x
 
 class Conv_Embedding_residual_pointwise(nn.Module):
@@ -1119,11 +1159,11 @@ class Block(nn.Module):
 
     def forward(self, x):
         # Not using residual at all
-        #print("before each self attention ", x.size())
+        # print("before each self attention ", x.size())
         x = x + self.attn(self.ln1(x))
-        #print("after each self attention ")
+        # print("after each self attention ", x.size())
         x = x + self.mlp(self.ln2(x))
-        #print("after each attention mlp")
+        # print("after each attention mlp", x.size())
         return x
 
 class Attention_Embedding_enformer_no_out_less_linear1(nn.Module):
@@ -1291,8 +1331,10 @@ class BERT_rewrite(nn.Module):
         self.filter_list = [half_dim, *self.filter_list]
         print("self.filter_list",self.filter_list)
 
-        if config.conv_type =='bert_embd': 
+        if config.conv_type =='bert': 
             self.acnn = Conv_Embedding(config)
+        if config.conv_type =='bert_100k': 
+            self.acnn = Conv_Embedding_100k(config)
         elif config.conv_type =='bert_residual_pointwise': 
             self.acnn = Conv_Embedding_residual_pointwise(config)
         elif config.conv_type =='bert_max_pool': 
@@ -1404,12 +1446,17 @@ class BERT_rewrite(nn.Module):
                     'mouse': nn.Linear(self.dim, 1643)
                     })
                     print("basenji mouse true no final pointwise")
-        if self.config.task_type=='pretraining': 
-            if self.config.final_pointwise:
-                self.last_layer=nn.Linear(self.dim*2, 4*219)
-            else:
-                self.last_layer=nn.Linear(self.dim, 4*219)
-
+        if self.config.task_type=='pretraining':
+            if self.config.pretrain_length==196:
+                if self.config.final_pointwise:
+                    self.last_layer=nn.Linear(self.dim*2, 4*219)
+                else:
+                    self.last_layer=nn.Linear(self.config.n_embd, 4*219)
+            elif self.config.pretrain_length==100:
+                if self.config.final_pointwise:
+                    self.last_layer=nn.Linear(self.dim*2, 4*219)
+                else:
+                    self.last_layer=nn.Linear(self.config.n_embd, 4*100)
         ##########################
         # others
         ##########################
@@ -1443,27 +1490,34 @@ class BERT_rewrite(nn.Module):
         ##########################
         # one hot 
         ##########################
-        
-        if isinstance(x, list):
-            x = str_to_one_hot(x)
+        if self.config.one_hot_encode:
+            if isinstance(x, list):
+                # print("before everything ", x.size())
+                x = str_to_one_hot(x)
+                # print("after one hot ", x.size())
 
-        elif x.dtype == torch.long:
-            x = seq_indices_to_one_hot(x)
+            elif x.dtype == torch.long:
+                x = seq_indices_to_one_hot(x)
+        
         
         ##########################
         # token embd
         ##########################
         if self.config.token_embd:
+            # print("before encod", x.size())
             x = self.encod(x)
+            # print("after encod", x.size())
             
         ##########################
         # conv 
         ##########################
         # x = x.transpose(1, 2)
+        '''
         if self.config.task_type =='pretraining':
             b,a,c,d = x.size()
-            x= x.view(b,c,d) 
-        x = rearrange(x, 'b n d -> b d n')
+            x= x.view(b,c,d) '''
+        if not (self.config.task_type =='pretraining' and self.config.pretrain_length==100):
+            x = rearrange(x, 'b n d -> b d n')
         # print("pre cnn", x.size())
         x = self.acnn(x)
         # print("post cnn", x.size())
@@ -1473,7 +1527,9 @@ class BERT_rewrite(nn.Module):
         # position embd
         ##########################
         if self.config.posi_embd:
+            # print("before position embd", x.size())
             x = self.aembd(x)
+            # print("after  position embd", x.size())
 
 
         ##########################
@@ -1482,22 +1538,26 @@ class BERT_rewrite(nn.Module):
         if self.config.use_checkpointing :
             x = checkpoint_sequential(self.attention, self.config.enformer_depth, x)
         else:
+            # print("before attention", x.size())
             x = self.attention(x)
+            # print("after attention", x.size())
         
         ##########################
         # norm
         ##########################
         if self.config.mid_norm:
+            # print("before mid norm", x.size())
             x = self.norm(x)
+            # print("after mid norm", x.size())
             
         
         ##########################
         # extract center
         ##########################
         # x = utils.extract_center(x, self.config.target_len)
-        
-        x = self.crop_final(x)
-        # print("before final pointwise", x.size())
+        if not (self.config.pretrain_length==100 and self.config.task_type=='pretraining'):
+            x = self.crop_final(x)
+            # print("after crop final", x.size())
 
         ##########################
         # final pointwise
@@ -1511,15 +1571,35 @@ class BERT_rewrite(nn.Module):
     def forward(self, x, organism):
         
         x = self.get_features(x)
-        if self.config.include_mouse:
-            x = self.last_layer[organism](x)
-        elif self.config.include_mouse:
-            x = self.last_layer(x)
+        # print("after get features", x.size())
+        if self.config.task_type=='basenji':
+            if self.config.include_mouse:
+                # print("pre last layer", x.size())
+                x = self.last_layer[organism](x)
+                # print("post last layer", x.size())
+                
+            elif not self.config.include_mouse:
+
+                x = self.last_layer(x)
+            
         if self.config.softplus and self.config.task_type=='basenji': 
             x = self.softplus(x)
+
         if self.config.task_type=='pretraining':
-            b, len, k = x.size()
-            x=x.view(b,196224,4)
+            if self.config.pretrain_length==196:
+                print("pre last layer", x.size())
+                x = self.last_layer(x)
+                print("post last layer", x.size())
+                b, len, k = x.size()
+                print("before view",x.size())
+                x = x.view(b,196224,4)
+                # print("after view",x.size())
+            elif self.config.pretrain_length==100:
+                x = self.last_layer(x)
+                print("post last layer", x.size())
+                b, len, k = x.size()
+                print("before view",x.size())
+                x=x.view(b,100000,4)
         return x
 
 

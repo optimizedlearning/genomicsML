@@ -196,8 +196,6 @@ class Trainer:
                     
 
             for it , one_seq in pbar:
-                # print("one seq", one_seq)
-                
                 
                 x = one_seq[0]
                 x = convert45(x)#.long().clone().detach()
@@ -257,6 +255,8 @@ class Trainer:
                     
 
                     if targets is not None:
+                        # print("logits.size()", logits.size())
+                        # print("targets.size()", targets.size())
                         loss = loss_function(logits,targets)
                         # print("loss",loss)
                     
