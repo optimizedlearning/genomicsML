@@ -110,13 +110,27 @@ class Trainer:
 
                 
                 targets = torch.tensor(example[1])
-                # print("x.size()", x)
-                # print("targets.size()", targets)
-                targets=targets.transpose(1, 2)
-                targets = utils.extract_center(targets, 196224)
-                targets=targets.transpose(1, 2)
-                # print("targets.size()", targets.size())
-        
+                # print(" before x.size()", x.size())
+                # print(" before targets.size()", targets.size())
+
+                if self.config.both_middle_100k:
+                    targets=targets.transpose(1, 2)
+                    targets = utils.extract_center(targets, 100000)
+                    targets=targets.transpose(1, 2)
+
+                    x = x.transpose(1, 2)
+                    x = utils.extract_center(x, 100000)
+                    x = x.transpose(1, 2)
+
+                if self.config.pretrain_length==196 and not self.config.both_middle_100k:
+                    targets=targets.transpose(1, 2)
+                    targets = utils.extract_center(targets, 196224)
+                    targets=targets.transpose(1, 2)
+                    # print("targets.size()", targets.size())
+                elif ((self.config.pretrain_length==100 or self.config.both_middle_100k) and self.config.conv_type=='enformer'):
+                    targets=targets.transpose(1, 2)
+                    targets = utils.extract_center(targets, 99840)
+                    targets=targets.transpose(1, 2)
                 targets = targets.to(self.device)
                 # mask -> Indicates which position is mutated 
                 mask = example[2].float()

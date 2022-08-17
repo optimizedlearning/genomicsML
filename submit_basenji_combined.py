@@ -48,7 +48,7 @@ parser.add_argument('--optim_type', default='adamw',type=str, choices=['adamw', 
 parser.add_argument('--weight_decay', type=float, default=0.01)
 parser.add_argument('--grad_norm_clip', type=float, default=0.2)
 parser.add_argument('--freeze_pretrained_layers_test', default='false',type=str, choices=['true', 'false'])
-
+parser.add_argument('--both_middle_100k', default='false',type=str, choices=['true', 'false'])
 
 parser.add_argument('--model_architecture', type=str, default='bert', help='which kind of model to run (i.e. bert vs statespace vs enformer_pytorch)')
 
@@ -149,6 +149,7 @@ args.freeze_pretrained_layers_test= args.freeze_pretrained_layers_test == 'true'
 args.lr_decay = args.lr_decay == 'true'
 args.to_train = args.to_train == 'true'
 args.include_mouse = args.include_mouse == 'true'
+args.both_middle_100k = args.both_middle_100k == 'true'
 
 args.ro_token_embd = args.ro_token_embd == 'true'
 args.ro_posi_embd = args.ro_posi_embd == 'true'
@@ -220,7 +221,7 @@ if args.task_type=='basenji':
     mouse_validation_dataset = BasenjiDataset('mouse', 'valid')
 
 elif args.task_type=='pretraining':
-    if args.pretrain_length==196:
+    if args.pretrain_length==196 or args.both_middle_100k:
         pickle_path= '100k_line_196k_len_June_26.pickle'
         # pickle_path= '100k_line_100k_len_Mar_25.pickle'
 
@@ -343,7 +344,7 @@ elif args.model_architecture == 'enformer_rewrite':
     ro_config_args['exp_num'] = exp_num
     ro_config_args['enformer_output_heads']=dict(human = 5313)
     print("ro_config_args",ro_config_args)
-    mconf = our_model_rewrite.BERTConfig(task_type=args.task_type,include_mouse=args.include_mouse,pretrain_length=args.pretrain_length,**ro_config_args)
+    mconf = our_model_rewrite.BERTConfig(task_type=args.task_type,include_mouse=args.include_mouse,pretrain_length=args.pretrain_length,both_middle_100k=args.both_middle_100k, **ro_config_args)
     model = our_model_rewrite.BERT_rewrite(mconf)
 
 elif args.model_architecture == 'pretrained_enformer':
@@ -377,7 +378,7 @@ args.model_path=model_path
 wandb.config.update(args)
 
 
-if args.freeze_pretrained_layers_test:
+if args.freeze_pretrained_layers_test and args.task_type=='pretraining':
             
     for name, param in model.named_parameters():
         if param.requires_grad and 'last_layer' not in name:
@@ -406,7 +407,9 @@ tconf = TrainerConfig(epochs=epochs, batch_size=batch_size,
                     weight_decay=args.weight_decay,
                     grad_norm_clip=args.grad_norm_clip,
                     optim_type= args.optim_type,
-                    pretrain_length=args.pretrain_length
+                    pretrain_length=args.pretrain_length,
+                    conv_type=args.ro_conv_type,
+                    both_middle_100k=args.both_middle_100k
                     )
 
 if args.task_type=='basenji':

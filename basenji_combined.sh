@@ -4,7 +4,7 @@
 #$ -pe omp 1
 
 # Request 4 GPU
-#$ -l gpus=2
+#$ -l gpus=1
 
 # Request at least capability 3.5/6.0/7.0
 #$ -l gpu_c=7.0
@@ -31,14 +31,14 @@ module load tensorflow
 source env/bin/activate
 
 # Share variables
-lr=1e-5
+lr=1e-4
 batch_size=1 #1 #5
 numlines=29295
 #numlines=8
 validation_numlines=2213
 #validation_numlines=4
 lr_type='cosine' # 'cosine' 'enformer'
-weight_decay=0.0001 #0.01 #0.01 #
+weight_decay=0 #0.01 #0.01 #
 grad_norm_clip=0.05
 
 
@@ -49,18 +49,19 @@ organism_tag='human'
 #script_name=$FOO
 loss_type='manual_poisson' # 'MSE' #options: MSE, manual_poisson, torch_poisson, cross_entropy
 to_train='true' # 'true' 'false'
-include_mouse='true'
-task_type='basenji' # 'basenji', 'pretraining'
-optim_type='adamw_norm' # 'adafactor' 'adamw' 'adamw_norm'
+include_mouse='false'
+task_type='pretraining' # 'basenji', 'pretraining'
+optim_type='adamw' # 'adafactor' 'adamw' 'adamw_norm'
+both_middle_100k='true'
 
 # general info
-wandb_project='test_fangrui' #'change_enformer_train' 'test_fangrui' 'array_tuning' 'compare' 'pretraining'
+wandb_project='pretraining' #'change_enformer_train' 'test_fangrui' 'array_tuning' 'compare' 'pretraining'
 model_architecture='enformer_rewrite' # Options: 'enformer_rewrite' 'pretrained_enformer''enformer_pytorch' 'bert'  #
-notes="adam_norm_smaller"
+notes="bert_196k_middle_100k"
 
-# pretraining 
+# pretraining
 pretrain_length=196 # 100 196
-freeze_pretrained_layers_test='true'
+freeze_pretrained_layers_test='false'
 
 # bert
 br_embd_pdrop=0
@@ -71,6 +72,7 @@ br_seq_len=196608
 br_freeze_pretrained_layers='false' #'True'# haven't figured uot how to use boolean so string for now 
 br_unfreeze_pretrained_layers=0 # if this number more than 0 then unfreeze the pretrained layers after # iteration
 br_zero_last_layer='false' 
+
 
 # enformer
 efa_enformer_n_layer=10
@@ -88,7 +90,7 @@ ro_embd_pdrop=0
 ro_resid_pdrop=0
 ro_attn_pdrop=0
 ro_seq_len=196608
-ro_n_encod=4
+ro_n_encod=5
 ro_token_embd='false' #'true' 'false' 
 ro_enformer_n_cnn_layer_coefficient=1
 
@@ -213,6 +215,7 @@ python submit_basenji_combined.py \
 --ro_conv_type $ro_conv_type \
 --ro_softplus $ro_softplus \
 --ro_use_checkpointing $ro_use_checkpointing \
+--both_middle_100k $both_middle_100k \
 --ro_enformer_dim $ro_enformer_dim \
 --ro_enformer_depth $ro_enformer_depth \
 --ro_enformer_heads $ro_enformer_heads \
