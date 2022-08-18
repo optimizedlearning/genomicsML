@@ -430,7 +430,7 @@ class Conv_Embedding_100k(nn.Module):
         x = self.cnn3(x)
         # print("after conv3", x.size())
         x = F.relu(x)
-        # x = x.transpose(1, 2)
+        x = x.transpose(1, 2)
         return x 
 
 class Conv_Embedding(nn.Module):
@@ -1477,9 +1477,11 @@ class BERT_rewrite(nn.Module):
                     self.last_layer=nn.Linear(self.dim*2, 4*219)
                 else:
                     if self.config.conv_type=='bert' or self.config.conv_type=='bert_100k':
-                        self.last_layer=nn.Linear(self.config.n_embd, 4*219)
+                        # self.last_layer=nn.Linear(self.config.n_embd, 4*219)
+                        self.last_layer=nn.Linear(self.config.n_embd, 512)
                     elif self.config.conv_type=='enformer' or self.config.conv_type=='enformer_no_out':
-                        self.last_layer=nn.Linear(self.dim, 4*219)
+                        # self.last_layer=nn.Linear(self.dim, 4*219)
+                        self.last_layer=nn.Linear(self.dim, 512)
             
         ##########################
         # others
@@ -1548,9 +1550,11 @@ class BERT_rewrite(nn.Module):
         # print("pre cnn", x.size())
         x = self.acnn(x)
         # print("post cnn", x.size())
-        
-        x = rearrange(x, 'b d n -> b n d')
+
+        if self.config.conv_type =='enformer':
+            x = rearrange(x, 'b d n -> b n d')
         _, l, _ = x.size()
+        # print("pre extract", x.size())
         if l>1536:
             x = utils.extract_center(x, 1536)
         # print("post extract", x.size())
@@ -1588,10 +1592,16 @@ class BERT_rewrite(nn.Module):
         # extract center
         ##########################
         # x = utils.extract_center(x, self.config.target_len)
-        if not ((self.config.pretrain_length==100 and self.config.task_type=='pretraining') or self.config.both_middle_100k):
-            x = self.crop_final(x)
-            # print("after crop final", x.size())
+        # print("before crop final", x.size())
 
+        # if not ((self.config.pretrain_length==100 and self.config.task_type=='pretraining') or self.config.both_middle_100k):
+        #     x = self.crop_final(x)
+            # print("after crop final", x.size())
+        
+
+        if not self.config.task_type=='pretraining':
+            x = self.crop_final(x)
+        # print("after crop final", x.size())
         ##########################
         # final pointwise
         ##########################
@@ -1625,17 +1635,21 @@ class BERT_rewrite(nn.Module):
                 # print("post last layer", x.size())
                 b, len, k = x.size()
                 # print("before view",x.size())
-                x = x.view(b,196224,4)
+                # x = x.view(b,196224,4)
+                x = x.view(b,196608,4)
                 # print("after view",x.size())
             elif self.config.pretrain_length==100 or self.config.both_middle_100k:
+                # print("1641c pre last layer", x.size())
                 x = self.last_layer(x)
                 # print("post last layer", x.size())
                 b, len, k = x.size()
                 # print("before view",x.size())
                 if self.config.conv_type=='enformer':
+                    
                     x=x.view(b,99840,4)
                 else:
                     x=x.view(b,100000,4)
+                # print("after view",x.size())
                 # x=x.view(b,99840,4)
         return x
 

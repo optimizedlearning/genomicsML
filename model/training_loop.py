@@ -124,7 +124,7 @@ class Trainer:
 
                 if self.config.pretrain_length==196 and not self.config.both_middle_100k:
                     targets=targets.transpose(1, 2)
-                    targets = utils.extract_center(targets, 196224)
+                    # targets = utils.extract_center(targets, 196224)
                     targets=targets.transpose(1, 2)
                     # print("targets.size()", targets.size())
                 elif ((self.config.pretrain_length==100 or self.config.both_middle_100k) and self.config.conv_type=='enformer'):
