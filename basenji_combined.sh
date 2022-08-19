@@ -32,7 +32,7 @@ source env/bin/activate
 
 # Share variables
 lr=1e-4
-batch_size=4 #1 #5
+batch_size=1 #1 #5
 numlines=29295
 #numlines=8
 validation_numlines=2213
@@ -57,7 +57,9 @@ optim_type='adamw' # 'adafactor' 'adamw' 'adamw_norm'
 # general info
 wandb_project='test_fangrui' #'change_enformer_train' 'test_fangrui' 'array_tuning' 'compare' 'pretraining'
 model_architecture='enformer_rewrite' # Options: 'enformer_rewrite' 'pretrained_enformer''enformer_pytorch' 'bert'  #
-notes="bert_196k_no_crop"
+notes="offline_enformer_100k_enformer"
+wandb_offline='false'
+no_wandb='true'
 
 # pretraining
 pretrain_length=196 # 100 196
@@ -99,8 +101,8 @@ ro_posi_embd='false' #'true' 'false'
 ro_mid_norm='false' #'true' 'false' 
 
 ro_final_pointwise='false'
-ro_attention_type='bert' # 'enformer', 'enformer_no_out', 'bert', 'performer','enformer_performer_attention''enformer_no_out_less_linear1''enformer_no_out_less_linear2' 
-ro_conv_type='bert_100k' # options: 'enformer_residual_resnet_kernel_pointwise', 'enformer_residual_resnet_kernel', 'enformer', 'enformer_max_pool', 'enformer_residual_for_pointwise_kernel', 'enformer_residual_for_kernel',  'enformer_residual_for_pointwise', 'bert_embd', 'bert_residual_pointwise', 'bert_max_pool', 'bert_atten_pool'
+ro_attention_type='enformer' # 'enformer', 'enformer_no_out', 'bert', 'performer','enformer_performer_attention''enformer_no_out_less_linear1''enformer_no_out_less_linear2' 
+ro_conv_type='enformer' # options: 'enformer_residual_resnet_kernel_pointwise', 'enformer_residual_resnet_kernel', 'enformer', 'enformer_max_pool', 'enformer_residual_for_pointwise_kernel', 'enformer_residual_for_kernel',  'enformer_residual_for_pointwise', 'bert_embd', 'bert_residual_pointwise', 'bert_max_pool', 'bert_atten_pool'
 ro_softplus='true'
 ro_use_checkpointing='false'
 
@@ -178,6 +180,7 @@ python submit_basenji_combined.py \
 --organism_tag $organism_tag \
 --timestamp $timestamp \
 --loss_type $loss_type \
+--wandb_offline $wandb_offline \
 --weight_decay $weight_decay \
 --lr_type $lr_type \
 --notes $notes \
@@ -189,6 +192,7 @@ python submit_basenji_combined.py \
 --wandb_project $wandb_project \
 --logdir $logging_path \
 --pretrain_length $pretrain_length \
+--no_wandb $no_wandb \
 --freeze_pretrained_layers_test $freeze_pretrained_layers_test \
 --br_n_attention_layer $br_n_attention_layer \
 --br_n_head $br_n_head \

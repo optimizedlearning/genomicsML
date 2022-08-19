@@ -40,6 +40,9 @@ parser.add_argument('--target_len', type=int, default=896, help='sequence length
 parser.add_argument('--max_train_examples', type=int, default=0, help='maximum number of examples to run in one epoch. 0=use entire training set')
 parser.add_argument('--validate', type=str, default='true', choices=['true', 'false'])
 parser.add_argument('--to_train', type=str, default='true', choices=['true', 'false'])
+parser.add_argument('--wandb_offline', type=str, default='false', choices=['true', 'false'])
+parser.add_argument('--no_wandb', type=str, default='false', choices=['true', 'false'])
+
 parser.add_argument('--include_mouse', type=str, default='false', choices=['true', 'false'])
 parser.add_argument('--notes', default=None,type=str, help='any special thing that this trial has')
 parser.add_argument('--loss_type', default=None,type=str, help='type of loss function',choices=['manual_poisson', 'torch_poisson', 'MSE','cross_entropy'])
@@ -150,6 +153,8 @@ args.lr_decay = args.lr_decay == 'true'
 args.to_train = args.to_train == 'true'
 args.include_mouse = args.include_mouse == 'true'
 args.both_middle_100k = args.both_middle_100k == 'true'
+args.wandb_offline = args.wandb_offline == 'true'
+args.no_wandb = args.no_wandb == 'true'
 
 args.ro_token_embd = args.ro_token_embd == 'true'
 args.ro_posi_embd = args.ro_posi_embd == 'true'
@@ -369,13 +374,21 @@ elif args.task_type=='pretraining':
     Trainer = trainer_classification.Trainer
     TrainerConfig = trainer_classification.TrainerConfig
 
-wandb.init(project=args.wandb_project)
-model_path = os.path.join(wandb.run.dir, 'model')
-print("model_path",model_path)
+if args.wandb_offline:
+    os.environ["WANDB_API_KEY"] = "edbae7642a4b9abb9956aa5e88151020caec0605"
+    os.environ["WANDB_MODE"] = "offline"
+    print("offline")
 
-# send all the arguments as wandb config so they are easily accessible from the web ui.
-args.model_path=model_path
-wandb.config.update(args)
+model_path='./random/model'
+if not args.no_wandb:
+    wandb.init(project=args.wandb_project)
+    model_path = os.path.join(wandb.run.dir, 'model')
+    print("model_path",model_path)
+
+    # send all the arguments as wandb config so they are easily accessible from the web ui.
+    args.model_path=model_path
+    wandb.config.update(args)
+
 
 
 if args.freeze_pretrained_layers_test and args.task_type=='pretraining':
@@ -409,7 +422,8 @@ tconf = TrainerConfig(epochs=epochs, batch_size=batch_size,
                     optim_type= args.optim_type,
                     pretrain_length=args.pretrain_length,
                     conv_type=args.ro_conv_type,
-                    both_middle_100k=args.both_middle_100k
+                    both_middle_100k=args.both_middle_100k,
+                    no_wandb=args.no_wandb
                     )
 
 if args.task_type=='basenji':

@@ -70,8 +70,8 @@ class Trainer:
             loss_function= torch.nn.MSELoss()
         
         writer = SummaryWriter(config.logdir)
-
-        wandb.init()
+        if not self.config.no_wandb:
+            wandb.init()
         def run_epoch(it_total=0):
             model.train
             data = self.train_dataset
@@ -94,10 +94,11 @@ class Trainer:
                     for k, v in metric.result().items():
                         # print(k,v)
                         result = v.numpy().mean()
-                        wandb.log({
-                            prefix + k: result,
-                            },
-                            step = it_total)
+                        if not self.config.no_wandb:
+                            wandb.log({
+                                prefix + k: result,
+                                },
+                                step = it_total)
                         writer.add_scalar(k, result, it_total)
             
             for it , example in pbar:
@@ -210,16 +211,16 @@ class Trainer:
                     #Returns the loses
                     running_loss += (loss.item() - running_loss)/min(it+1.0, 1000.0)
                     pbar.set_description(f"epoch {epoch+1} iter {it}: train loss {loss.item():.5f}. Accuracy {accuracy}, running loss {running_loss:0.5f}, Iteration/second {1.0/delta_time}")
-
-                    wandb.log({
-                        'train/Accuracy': accuracy,
-                        'train/loss': loss,
-                        'iterations': it_total,
-                        'learning rate': lr,
-                        'it per sec': 1.0/delta_time,
-                        # 'examples': ex_total,
-                        },
-                        step=it_total)
+                    if not self.config.no_wandb:
+                        wandb.log({
+                            'train/Accuracy': accuracy,
+                            'train/loss': loss,
+                            'iterations': it_total,
+                            'learning rate': lr,
+                            'it per sec': 1.0/delta_time,
+                            # 'examples': ex_total,
+                            },
+                            step=it_total)
             
             return it_total
 
