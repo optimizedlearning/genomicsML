@@ -211,12 +211,13 @@ class TargetLengthCrop(nn.Module):
         # print("enformer crop ",(x[:, -trim:trim]).size())
         return x[:, -trim:trim]
 
-def ConvBlock(dim, dim_out = None, kernel_size = 1):
+def ConvBlock(dim, dim_out = None, kernel_size = 1, padding=None):
     # print("hello enformer conv")
-    if kernel_size%2==0:
-        padding = (kernel_size+1) // 2
-    else:
-        padding = (kernel_size) // 2
+    if padding==None:
+        if kernel_size%2==0:
+            padding = (kernel_size+1) // 2
+        else:
+            padding = (kernel_size) // 2
     return nn.Sequential(
         nn.BatchNorm1d(dim),
         GELU(),
@@ -878,6 +879,53 @@ class Conv_Embedding_enformer(nn.Module):
         return x
 
 
+class Conv_Embedding_enformer_no_cut(nn.Module):
+    def __init__(self, config):
+        super().__init__()
+        self.config=config
+        self.dim = config.enformer_dim
+        half_dim = self.dim // 2
+        twice_dim = self.dim * 2
+        num = (config.enformer_num_downsamples - config.enformer_n_cnn_layer_coefficient)
+        
+        self.filter_list = exponential_linspace_int(half_dim, self.dim, num = num, divisible_by = config.enformer_dim_divisible_by)
+        self.filter_list = [half_dim, *self.filter_list]
+        
+        if ((config.pretrain_length == 100 or self.config.both_middle_100k) and config.task_type=='pretraining'):
+            self.stem = nn.Sequential(
+                    nn.Conv1d(4, half_dim, 15, padding = 7),
+                    Residual(ConvBlock(half_dim)),
+                    # AttentionPool(half_dim, pool_size = 2)
+                    # here the commented out
+                )
+        else:
+            self.stem = nn.Sequential(
+                    nn.Conv1d(4, half_dim, 15, padding = 7),
+                    Residual(ConvBlock(half_dim)),
+                    AttentionPool(half_dim, pool_size = 2)
+                )
+            # create conv tower
+            
+        conv_layers = []
+        for dim_in, dim_out in zip(self.filter_list[:-1], self.filter_list[1:]):
+            print("dim_in dim_out",dim_in, dim_out)
+            conv_layers.append(nn.Sequential(
+                ConvBlock(dim_in, dim_out, kernel_size = 5, padding=18),
+                Residual(ConvBlock(dim_out, dim_out, 1)),
+                AttentionPool(dim_out, pool_size = 2)
+            ))
+        self.conv_tower = nn.Sequential(*conv_layers)
+
+    def forward(self, x):
+        # if self.config.pretrain_length ==100:
+        #     a,b,c,d = x.size()
+        #     x= x.view(a,c,d)
+        #     x=x.transpose(1,2)
+        x = self.stem(x)
+        x = self.conv_tower(x)
+        return x
+
+
 ##########################
 # Attention modules 
 ##########################
@@ -1368,8 +1416,9 @@ class BERT_rewrite(nn.Module):
             self.acnn = Conv_Embedding_enformer_residual_resnet_kernel(config)
         elif config.conv_type =='enformer_residual_resnet_kernel_pointwise': 
             self.acnn = Conv_Embedding_enformer_residual_resnet_kernel_pointwise(config)
-
-
+        elif config.conv_type =='enformer_no_cut': 
+            self.acnn = Conv_Embedding_enformer_no_cut(config)
+            
         ##########################
         # attention
         ##########################
@@ -1426,7 +1475,7 @@ class BERT_rewrite(nn.Module):
         # final pointwise 
         ##########################
         # this only works when the self.enformer_dim = self. n_embd
-        if self.config.final_pointwise: 
+        if self.config.final_pointwise:
             print("final pointwise init")
             self.final_pointwise = nn.Sequential(
                 Rearrange('b n d -> b d n'),
@@ -1441,7 +1490,10 @@ class BERT_rewrite(nn.Module):
             print("basenji")
             if self.config.final_pointwise:
                 if self.config.include_mouse==False:
-                    self.last_layer=nn.Linear(self.dim*2, self.exp_num)
+                    if self.config.conv_type=='bert_100k':
+                        self.last_layer=nn.Linear(self.dim*2, 2688)
+                    elif self.config.conv_type=='enformer_no_cut':
+                        self.last_layer=nn.Linear(self.dim*2, 3036)
                     print("basenji mouse false")
                 elif self.config.include_mouse==True:
                     self.last_layer = nn.ModuleDict({
@@ -1452,14 +1504,29 @@ class BERT_rewrite(nn.Module):
 
             else:
                 if self.config.include_mouse==False:
-                    self.last_layer=nn.Linear(self.dim, self.exp_num)
-                    print("basenji mouse false")
+                    if self.config.conv_type=='bert_100k':
+                        self.last_layer=nn.Linear(self.config.n_embd, 2688)
+                    elif self.config.conv_type=='enformer_no_cut':
+                        self.last_layer=nn.Linear(self.dim, 3036)
+                    # print("basenji mouse false")
+                    # self.last_layer=nn.Linear(self.dim, self.exp_num)
+                    # print("basenji mouse false")
                 elif self.config.include_mouse==True:
-                    self.last_layer = nn.ModuleDict({
-                    'human': nn.Linear(self.dim, 5313),
-                    'mouse': nn.Linear(self.dim, 1643)
-                    })
-                    print("basenji mouse true no final pointwise")
+                    if self.config.conv_type=='bert_100k':
+                        self.last_layer = nn.ModuleDict({
+                        'human': nn.Linear(self.dim, 5313),
+                        'mouse': nn.Linear(self.dim, 1643)
+                        })
+                        print("basenji mouse true no final pointwise")
+                    elif self.config.conv_type=='enformer_no_cut':
+                        self.last_layer = nn.ModuleDict({
+                        'human': nn.Linear(self.dim, 3036),
+                        'mouse':  nn.Sequential(
+                            TargetLengthCrop(1484),
+                            nn.Linear(self.dim, 992))
+                        })
+                    
+
         if self.config.task_type=='pretraining':
             if self.config.pretrain_length==100 or self.config.both_middle_100k:
                 if self.config.final_pointwise:
@@ -1522,7 +1589,7 @@ class BERT_rewrite(nn.Module):
         ##########################
         # one hot 
         ##########################
-        if self.config.conv_type=='enformer':
+        if self.config.conv_type=='enformer' or self.config.conv_type=='enformer_no_cut':
             if isinstance(x, list):
                 # print("before everything ", x.size())
                 x = str_to_one_hot(x)
@@ -1544,19 +1611,18 @@ class BERT_rewrite(nn.Module):
         # conv 
         ##########################
         # x = x.transpose(1, 2)
-        
-        if self.config.conv_type =='enformer':
-            x = rearrange(x, 'b n d -> b d n')
         # print("pre cnn", x.size())
+        if self.config.conv_type =='enformer' or self.config.conv_type=='enformer_no_cut':
+            x = rearrange(x, 'b n d -> b d n')
         x = self.acnn(x)
-        # print("post cnn", x.size())
-
-        if self.config.conv_type =='enformer':
+        if self.config.conv_type =='enformer' or self.config.conv_type=='enformer_no_cut':
             x = rearrange(x, 'b d n -> b n d')
+
+        # print("post cnn", x.size())
         _, l, _ = x.size()
         # print("pre extract", x.size())
-        if l>1536:
-            x = utils.extract_center(x, 1536)
+        if l>1771:
+            x = utils.extract_center(x, 1771)
         # print("post extract", x.size())
 
         ##########################
@@ -1596,11 +1662,12 @@ class BERT_rewrite(nn.Module):
 
         # if not ((self.config.pretrain_length==100 and self.config.task_type=='pretraining') or self.config.both_middle_100k):
         #     x = self.crop_final(x)
-            # print("after crop final", x.size())
+        # print("before crop final", x.size())
         
 
-        if not self.config.task_type=='pretraining':
+        if self.config.task_type=='basenji' and (not self.config.no_cut):
             x = self.crop_final(x)
+        
         # print("after crop final", x.size())
         ##########################
         # final pointwise
@@ -1622,8 +1689,9 @@ class BERT_rewrite(nn.Module):
                 # print("post last layer", x.size())
                 
             elif not self.config.include_mouse:
-
+                # print("pre last layer", x.size())
                 x = self.last_layer(x)
+                # print("post last layer", x.size())
             
         if self.config.softplus and self.config.task_type=='basenji': 
             x = self.softplus(x)
@@ -1651,6 +1719,28 @@ class BERT_rewrite(nn.Module):
                     x=x.view(b,100000,4)
                 # print("after view",x.size())
                 # x=x.view(b,99840,4)
+        if self.config.task_type=='basenji' and self.config.conv_type=='bert_100k':
+            b, _, _ = x.size()
+            # print("pre-view", x.size())
+            x=x.view(b,896,5313)
+            # print("post-view", x.size())
+        if self.config.task_type=='basenji' and self.config.conv_type=='enformer_no_cut' and not self.config.include_mouse:
+            b, _, _ = x.size()
+            # print("pre-view", x.size())
+            x=x.view(b,896,5313)
+            # print("post-view", x.size())
+
+        if self.config.task_type=='basenji' and self.config.conv_type=='enformer_no_cut' and self.config.include_mouse:
+            b, _, _ = x.size()
+            # print("pre-view", x.size())
+            # print("x", x)
+            if organism =='human':
+                x= x.view(b,896,5313)# NEED DIFFERENT LINEAR LAYER AS WELL 
+            elif organism =='mouse':
+                x= x.view(b,896,1643)
+            # print("post-view", x.size())
+
+            
         return x
 
 

@@ -20,9 +20,17 @@
 
 # Set maximum time to 20 days
 # -l h_rt=100:00:00
-# -l h_rt=600:00:00
+#$ -l h_rt=600:00:00
 
 # -l gpu_memory=32
+
+# model_script=$1
+# submit_model_dir="./model"
+# mkdir -p ${submit_model_dir}
+# timestamp=$(date +%s)
+# submitted_model_script=${submit_dir}/${model_script}.${timestamp}
+# cp $model_script $submitted_model_script
+
 
 module load python3
 module load pytorch
@@ -49,17 +57,17 @@ organism_tag='human'
 #script_name=$FOO
 loss_type='manual_poisson' # 'MSE' #options: MSE, manual_poisson, torch_poisson, cross_entropy
 to_train='true' # 'true' 'false'
-include_mouse='false'
-task_type='pretraining' # 'basenji', 'pretraining'
+include_mouse='true'
+task_type='basenji' # 'basenji', 'pretraining'
 optim_type='adamw' # 'adafactor' 'adamw' 'adamw_norm'
 
 
 # general info
 wandb_project='test_fangrui' #'change_enformer_train' 'test_fangrui' 'array_tuning' 'compare' 'pretraining'
 model_architecture='enformer_rewrite' # Options: 'enformer_rewrite' 'pretrained_enformer''enformer_pytorch' 'bert'  #
-notes="offline_enformer_100k_enformer"
+notes="enformer_no_cut_only_last_layer_mouse"
 wandb_offline='false'
-no_wandb='true'
+no_wandb='false'
 
 # pretraining
 pretrain_length=196 # 100 196
@@ -101,10 +109,11 @@ ro_posi_embd='false' #'true' 'false'
 ro_mid_norm='false' #'true' 'false' 
 
 ro_final_pointwise='false'
-ro_attention_type='enformer' # 'enformer', 'enformer_no_out', 'bert', 'performer','enformer_performer_attention''enformer_no_out_less_linear1''enformer_no_out_less_linear2' 
-ro_conv_type='enformer' # options: 'enformer_residual_resnet_kernel_pointwise', 'enformer_residual_resnet_kernel', 'enformer', 'enformer_max_pool', 'enformer_residual_for_pointwise_kernel', 'enformer_residual_for_kernel',  'enformer_residual_for_pointwise', 'bert_embd', 'bert_residual_pointwise', 'bert_max_pool', 'bert_atten_pool'
+ro_attention_type='enformer_no_out' # 'enformer', 'enformer_no_out', 'bert', 'performer','enformer_performer_attention''enformer_no_out_less_linear1''enformer_no_out_less_linear2' 
+ro_conv_type='enformer_no_cut' # options: 'enformer_residual_resnet_kernel_pointwise', 'enformer_residual_resnet_kernel', 'enformer', 'enformer_max_pool', 'enformer_residual_for_pointwise_kernel', 'enformer_residual_for_kernel',  'enformer_residual_for_pointwise', 'bert_embd', 'bert_residual_pointwise', 'bert_max_pool', 'bert_atten_pool'
 ro_softplus='true'
 ro_use_checkpointing='false'
+ro_no_cut='true'
 
 
 ro_enformer_dim=1536
@@ -240,6 +249,7 @@ python submit_basenji_combined.py \
 --ro_performer_feature_redraw_interval $ro_performer_feature_redraw_interval \
 --ro_performer_nb_features $ro_performer_nb_features \
 --ro_performer_ff_mult $ro_performer_ff_mult \
+--ro_no_cut $ro_no_cut \
 --efa_enformer_n_layer $efa_enformer_n_layer \
 --efa_no_batch_norm $efa_no_batch_norm \
 --efa_no_residual $efa_no_residual \

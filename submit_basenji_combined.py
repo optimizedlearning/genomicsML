@@ -88,7 +88,7 @@ parser.add_argument('--ro_conv_type', type=str, default='enformer')
 parser.add_argument('--ro_softplus', type=str, default='false', choices=['true', 'false'])
 parser.add_argument('--ro_use_checkpointing', type=str, default='fals', choices=['true', 'false'])
 parser.add_argument('--ro_one_hot_encode', default='true',type=str, choices=['true', 'false'])
-
+parser.add_argument('--ro_no_cut', default='false',type=str, choices=['true', 'false'])
 
 parser.add_argument('--ro_enformer_dim', type=int, default=1280)
 parser.add_argument('--ro_enformer_depth', type=int, default=5)
@@ -165,6 +165,7 @@ args.ro_softplus = args.ro_softplus == 'true'
 args.ro_enformer_use_checkpointing = args.ro_enformer_use_checkpointing == 'true'
 args.ro_use_checkpointing = args.ro_use_checkpointing == 'true'
 args.ro_one_hot_encode = args.ro_one_hot_encode == 'true'
+args.ro_no_cut = args.ro_no_cut == 'true'
 
 ################################################################
 
@@ -423,7 +424,8 @@ tconf = TrainerConfig(epochs=epochs, batch_size=batch_size,
                     pretrain_length=args.pretrain_length,
                     conv_type=args.ro_conv_type,
                     both_middle_100k=args.both_middle_100k,
-                    no_wandb=args.no_wandb
+                    no_wandb=args.no_wandb,
+                    no_cut=args.ro_no_cut
                     )
 
 if args.task_type=='basenji':
