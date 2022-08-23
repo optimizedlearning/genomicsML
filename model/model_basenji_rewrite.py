@@ -1492,7 +1492,7 @@ class BERT_rewrite(nn.Module):
                 if self.config.include_mouse==False:
                     if self.config.conv_type=='bert_100k':
                         self.last_layer=nn.Linear(self.dim*2, 2688)
-                    elif self.config.conv_type=='enformer_no_cut':
+                    elif self.config.conv_type=='enformer_no_cut' or self.config.conv_type=='enformer':
                         self.last_layer=nn.Linear(self.dim*2, 3036)
                     print("basenji mouse false")
                 elif self.config.include_mouse==True:
@@ -1506,8 +1506,10 @@ class BERT_rewrite(nn.Module):
                 if self.config.include_mouse==False:
                     if self.config.conv_type=='bert_100k':
                         self.last_layer=nn.Linear(self.config.n_embd, 2688)
-                    elif self.config.conv_type=='enformer_no_cut':
+                    elif self.config.conv_type=='enformer_no_cut' :
                         self.last_layer=nn.Linear(self.dim, 3036)
+                    elif self.config.conv_type=='enformer' :
+                        self.last_layer=nn.Linear(self.dim, 5313)
                     # print("basenji mouse false")
                     # self.last_layer=nn.Linear(self.dim, self.exp_num)
                     # print("basenji mouse false")
@@ -1524,6 +1526,13 @@ class BERT_rewrite(nn.Module):
                         'mouse':  nn.Sequential(
                             TargetLengthCrop(1484),
                             nn.Linear(self.dim, 992))
+                        })
+                    elif self.config.conv_type=='enformer':
+                        self.last_layer = nn.ModuleDict({
+                        'human': nn.Linear(self.dim, 5313),
+                        'mouse':  nn.Sequential(
+                            # TargetLengthCrop(1484),
+                            nn.Linear(self.dim, 1643))
                         })
                     
 
@@ -1614,7 +1623,9 @@ class BERT_rewrite(nn.Module):
         # print("pre cnn", x.size())
         if self.config.conv_type =='enformer' or self.config.conv_type=='enformer_no_cut':
             x = rearrange(x, 'b n d -> b d n')
+        # print("middle pre cnn", x.size())
         x = self.acnn(x)
+        # print("middle post cnn", x.size())
         if self.config.conv_type =='enformer' or self.config.conv_type=='enformer_no_cut':
             x = rearrange(x, 'b d n -> b n d')
 
@@ -1623,6 +1634,9 @@ class BERT_rewrite(nn.Module):
         # print("pre extract", x.size())
         if l>1771:
             x = utils.extract_center(x, 1771)
+
+        if self.config.conv_type=='enformer' and l>1536:
+            x = utils.extract_center(x, 1536)
         # print("post extract", x.size())
 
         ##########################
@@ -1713,12 +1727,12 @@ class BERT_rewrite(nn.Module):
                 b, len, k = x.size()
                 # print("before view",x.size())
                 if self.config.conv_type=='enformer':
-                    
+                    print("x", x.size())
                     x=x.view(b,99840,4)
                 else:
                     x=x.view(b,100000,4)
                 # print("after view",x.size())
-                # x=x.view(b,99840,4)
+                # x = x.view(b,99840,4)
         if self.config.task_type=='basenji' and self.config.conv_type=='bert_100k':
             b, _, _ = x.size()
             # print("pre-view", x.size())

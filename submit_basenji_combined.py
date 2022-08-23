@@ -89,6 +89,8 @@ parser.add_argument('--ro_softplus', type=str, default='false', choices=['true',
 parser.add_argument('--ro_use_checkpointing', type=str, default='fals', choices=['true', 'false'])
 parser.add_argument('--ro_one_hot_encode', default='true',type=str, choices=['true', 'false'])
 parser.add_argument('--ro_no_cut', default='false',type=str, choices=['true', 'false'])
+parser.add_argument('--ro_pretrained_pretraining', default='false',type=str, choices=['true', 'false'])
+parser.add_argument('--ro_pretrained_path', type=str)
 
 parser.add_argument('--ro_enformer_dim', type=int, default=1280)
 parser.add_argument('--ro_enformer_depth', type=int, default=5)
@@ -166,6 +168,7 @@ args.ro_enformer_use_checkpointing = args.ro_enformer_use_checkpointing == 'true
 args.ro_use_checkpointing = args.ro_use_checkpointing == 'true'
 args.ro_one_hot_encode = args.ro_one_hot_encode == 'true'
 args.ro_no_cut = args.ro_no_cut == 'true'
+args.ro_pretrained_pretraining = args.ro_pretrained_pretraining == 'true'
 
 ################################################################
 
@@ -271,7 +274,7 @@ if args.model_architecture == 'bert':
             br_n_head=10
             br_n_embd=7000
             br_loaddir = "./runs/embd_lr3e-4/lrdecay1/bs16/n_att_layer1/head10/n_embd7000/seq_len100000/em_dr0/res_dr0/att_dr/epoch20/nlines100000/04-15-2022_02-39-58/model"
-            mconf = BERTConfig(n_input_val,n_output_val,seq_len=br_seq_len,n_attention_layer=br_n_attention_layer,n_head=br_n_head,n_embd=br_n_embd, attn_pdrop=br_attn_pdrop,resid_pdrop=br_resid_pdrop, embd_pdrop=br_embd_pdrop,exp_num=exp_num, freeze_pretrained_layer=freeze_pretrained_layers)
+            mconf = BERTConfig(n_input_val,n_output_val,seq_len=br_seq_len,n_attention_layer=br_n_attention_layer,n_head=br_n_head,n_embd=br_n_embd, attn_pdrop=br_attn_pdrop,resid_pdrop=br_resid_pdrop, embd_pdrop=br_embd_pdrop,exp_num=exp_num, freeze_pretrained_layer=args.freeze_pretrained_layers)
             model = BERT(mconf)
             
         elif args.br_pretrain_tag == '3500':
@@ -348,10 +351,44 @@ elif args.model_architecture == 'enformer_rewrite':
     ro_config_args['n_input'] = n_input_val
     ro_config_args['n_output'] = n_output_val
     ro_config_args['exp_num'] = exp_num
-    ro_config_args['enformer_output_heads']=dict(human = 5313)
+    ro_config_args['enformer_output_heads'] = dict(human = 5313)
     print("ro_config_args",ro_config_args)
     mconf = our_model_rewrite.BERTConfig(task_type=args.task_type,include_mouse=args.include_mouse,pretrain_length=args.pretrain_length,both_middle_100k=args.both_middle_100k, **ro_config_args)
     model = our_model_rewrite.BERT_rewrite(mconf)
+
+    if args.ro_pretrained_pretraining :
+        model =torch.nn.DataParallel(model)
+        load_path = args.ro_pretrained_path
+        loaded_model_dict = torch.load(load_path, map_location=torch.device('cpu')).state_dict()
+        # initial model state
+        model_dict = model.state_dict()
+        unselected_layers = ['module.expand_layer.weight', 'module.expand_layer.bias','module.ablock.ln1.weight', 'module.ablock.ln1.bias', 'module.ablock.ln2.weight', 'module.ablock.ln2.bias', 'module.ablock.attn.key.weight', 'module.ablock.attn.key.bias', 'module.ablock.attn.query.weight', 'module.ablock.attn.query.bias', 'module.ablock.attn.value.weight', 'module.ablock.attn.value.bias', 'module.ablock.attn.proj.weight', 'module.ablock.attn.proj.bias']
+        if  args.task_type=='basenji':
+            unselected_layers = ['module.last_layer.weight', 'module.last_layer.bias']
+            print("['module.last_layer.weight', 'module.last_layer.bias']")
+        # if args.zero_last_layer:
+        
+        #     for name, param in model.named_parameters():
+        #         if 'last_layer' in name:
+        #             torch.nn.init.zeros_(param)
+        # update initial with loaded model dict
+        pretrained_dict = {k: v for k, v in loaded_model_dict.items() if (k not in unselected_layers)}
+        print("model_dict", model_dict.keys())
+        model_dict.update(pretrained_dict)
+        
+        print("hello")
+        print("hello")
+        print("hello")
+        print("hello")
+        print("hello")
+        print("hello")
+
+        print("pretrained_dict", pretrained_dict.keys())
+        # load the updated initial to model
+        
+        model.load_state_dict(model_dict)
+        
+
 
 elif args.model_architecture == 'pretrained_enformer':
     print("enter pretrained enformer")
@@ -398,8 +435,8 @@ if args.freeze_pretrained_layers_test and args.task_type=='pretraining':
         if param.requires_grad and 'last_layer' not in name:
             param.requires_grad = False
 
-for name, param in model.named_parameters():
-    print(name, param.requires_grad)
+    for name, param in model.named_parameters():
+        print(name, param.requires_grad)
          
 
 tconf = TrainerConfig(epochs=epochs, batch_size=batch_size,
