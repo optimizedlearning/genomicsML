@@ -108,7 +108,8 @@ class Trainer:
                 x = example[0].long()
                 x = x.to(self.device)
                 # Targets -> Original sequence
-
+                mask = example[2].float()
+                mask = mask.to(self.device)
                 
                 targets = torch.tensor(example[1])
                 # print(" before x.size()", x.size())
@@ -122,20 +123,46 @@ class Trainer:
                     x = x.transpose(1, 2)
                     x = utils.extract_center(x, 100000)
                     x = x.transpose(1, 2)
+                    mask=mask.transpose(1, 2)
+                    mask = utils.extract_center(mask, 100000)
+                    mask=mask.transpose(1, 2)
 
-                if self.config.pretrain_length==196 and not self.config.both_middle_100k:
+                if self.config.pretrain_middle_896:
+                    # print(" before x.size()", targets.size())
                     targets=targets.transpose(1, 2)
-                    # targets = utils.extract_center(targets, 196224)
+                    targets = utils.extract_center(targets, 896)
                     targets=targets.transpose(1, 2)
+                    # print(" before x.size()", targets.size())
+
+                    mask=mask.transpose(1, 2)
+                    mask = utils.extract_center(mask, 896)
+                    mask=mask.transpose(1, 2)
+                    # mask = example[2].float()
+                    # mask = mask.to(self.device)
+
+                if self.config.pretrain_middle_1536:
+                    # print(" before x.size()", targets.size())
+                    targets=targets.transpose(1, 2)
+                    targets = utils.extract_center(targets, 1536)
+                    targets=targets.transpose(1, 2)
+                    # print(" before x.size()", targets.size())
+
+                    mask=mask.transpose(1, 2)
+                    mask = utils.extract_center(mask, 1536)
+                    mask=mask.transpose(1, 2)
+                    # mask = example[2].float()
+                    # mask = mask.to(self.device) 
+
+                # if self.config.pretrain_length==196 and not self.config.both_middle_100k:
+                    
                     # print("targets.size()", targets.size())
-                elif ((self.config.pretrain_length==100 or self.config.both_middle_100k) and self.config.conv_type=='enformer'):
+                if ((self.config.pretrain_length==100 or self.config.both_middle_100k) and self.config.conv_type=='enformer'):
                     targets=targets.transpose(1, 2)
                     targets = utils.extract_center(targets, 99840)
                     targets=targets.transpose(1, 2)
                 targets = targets.to(self.device)
                 # mask -> Indicates which position is mutated 
-                mask = example[2].float()
-                mask = mask.to(self.device)
+                
                 
                 # forward the model
                 with torch.set_grad_enabled(True):
@@ -166,16 +193,23 @@ class Trainer:
                     if targets is not None:
                         #Accuracy -> The predictions right now are the logits (output of the mode)
                         #Convert the logits to actual predictions
+                        
                         _, predictions = torch.max(logits.view(-1, logits.size(-1)), 1)
                         total = torch.sum(targets.view(-1) != -100)
+                        
                         correct = (predictions == targets.view(-1)).sum()
+                        # print("correct", correct)
                         accuracy = correct/(total+0.0000001)
                         
                         loss = F.cross_entropy(
                             logits.view(-1, logits.size(-1)), targets.view(-1))
                         loss = (loss * mask).mean()
 
-                        
+                        # print("prediction", predictions.size())
+                        # print("logits", logits.size())
+                        # print("targets", targets.size())
+                        # print("total", total)
+                        # print("mask", mask.size())
 
                     
                     #Backprop and update the parameters

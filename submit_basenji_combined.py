@@ -52,6 +52,8 @@ parser.add_argument('--weight_decay', type=float, default=0.01)
 parser.add_argument('--grad_norm_clip', type=float, default=0.2)
 parser.add_argument('--freeze_pretrained_layers_test', default='false',type=str, choices=['true', 'false'])
 parser.add_argument('--both_middle_100k', default='false',type=str, choices=['true', 'false'])
+parser.add_argument('--no_pretrain_last_layer', default='false',type=str, choices=['true', 'false'])
+parser.add_argument('--mlm_dataset_size', type=int, default=100)
 
 parser.add_argument('--model_architecture', type=str, default='bert', help='which kind of model to run (i.e. bert vs statespace vs enformer_pytorch)')
 
@@ -91,6 +93,9 @@ parser.add_argument('--ro_one_hot_encode', default='true',type=str, choices=['tr
 parser.add_argument('--ro_no_cut', default='false',type=str, choices=['true', 'false'])
 parser.add_argument('--ro_pretrained_pretraining', default='false',type=str, choices=['true', 'false'])
 parser.add_argument('--ro_pretrained_path', type=str)
+parser.add_argument('--ro_pretrain_middle_896', default='false',type=str, choices=['true', 'false'])
+parser.add_argument('--ro_pretrain_middle_1536', default='false',type=str, choices=['true', 'false'])
+
 
 parser.add_argument('--ro_enformer_dim', type=int, default=1280)
 parser.add_argument('--ro_enformer_depth', type=int, default=5)
@@ -169,6 +174,9 @@ args.ro_use_checkpointing = args.ro_use_checkpointing == 'true'
 args.ro_one_hot_encode = args.ro_one_hot_encode == 'true'
 args.ro_no_cut = args.ro_no_cut == 'true'
 args.ro_pretrained_pretraining = args.ro_pretrained_pretraining == 'true'
+args.ro_pretrain_middle_896 = args.ro_pretrain_middle_896 == 'true'
+args.ro_pretrain_middle_1536 = args.ro_pretrain_middle_1536 == 'true'
+args.no_pretrain_last_layer = args.no_pretrain_last_layer == 'true'
 
 ################################################################
 
@@ -231,7 +239,14 @@ if args.task_type=='basenji':
 
 elif args.task_type=='pretraining':
     if args.pretrain_length==196 or args.both_middle_100k:
-        pickle_path= '100k_line_196k_len_June_26.pickle'
+
+        if args.mlm_dataset_size==100:
+            pickle_path= '100k_line_196k_len_June_26.pickle'
+        elif args.mlm_dataset_size==500:
+            epochs= epochs//5
+            args.epochs= args.epochs//5
+            print("500k data and epoch =", epochs)
+            pickle_path= '100k_line_196k_Aug_14.pickle'
         # pickle_path= '100k_line_100k_len_Mar_25.pickle'
 
         
@@ -363,7 +378,7 @@ elif args.model_architecture == 'enformer_rewrite':
         # initial model state
         model_dict = model.state_dict()
         unselected_layers = ['module.expand_layer.weight', 'module.expand_layer.bias','module.ablock.ln1.weight', 'module.ablock.ln1.bias', 'module.ablock.ln2.weight', 'module.ablock.ln2.bias', 'module.ablock.attn.key.weight', 'module.ablock.attn.key.bias', 'module.ablock.attn.query.weight', 'module.ablock.attn.query.bias', 'module.ablock.attn.value.weight', 'module.ablock.attn.value.bias', 'module.ablock.attn.proj.weight', 'module.ablock.attn.proj.bias']
-        if  args.task_type=='basenji':
+        if  args.task_type=='basenji' or args.no_pretrain_last_layer:
             unselected_layers = ['module.last_layer.weight', 'module.last_layer.bias']
             print("['module.last_layer.weight', 'module.last_layer.bias']")
         # if args.zero_last_layer:
@@ -373,15 +388,15 @@ elif args.model_architecture == 'enformer_rewrite':
         #             torch.nn.init.zeros_(param)
         # update initial with loaded model dict
         pretrained_dict = {k: v for k, v in loaded_model_dict.items() if (k not in unselected_layers)}
-        print("model_dict", model_dict.keys())
+        # print("model_dict", model_dict.keys())
         model_dict.update(pretrained_dict)
         
         print("hello")
-        print("hello")
-        print("hello")
-        print("hello")
-        print("hello")
-        print("hello")
+        # print("hello")
+        # print("hello")
+        # print("hello")
+        # print("hello")
+        # print("hello")
 
         print("pretrained_dict", pretrained_dict.keys())
         # load the updated initial to model
@@ -425,11 +440,12 @@ if not args.no_wandb:
 
     # send all the arguments as wandb config so they are easily accessible from the web ui.
     args.model_path=model_path
+    
     wandb.config.update(args)
 
 
 
-if args.freeze_pretrained_layers_test and args.task_type=='pretraining':
+if args.freeze_pretrained_layers_test: #and args.task_type=='pretraining':
             
     for name, param in model.named_parameters():
         if param.requires_grad and 'last_layer' not in name:
@@ -462,7 +478,9 @@ tconf = TrainerConfig(epochs=epochs, batch_size=batch_size,
                     conv_type=args.ro_conv_type,
                     both_middle_100k=args.both_middle_100k,
                     no_wandb=args.no_wandb,
-                    no_cut=args.ro_no_cut
+                    no_cut=args.ro_no_cut,
+                    pretrain_middle_896=args.ro_pretrain_middle_896,
+                    pretrain_middle_1536=args.ro_pretrain_middle_1536
                     )
 
 if args.task_type=='basenji':

@@ -20,7 +20,7 @@
 
 # Set maximum time to 20 days
 # -l h_rt=100:00:00
-# -l h_rt=600:00:00
+#$ -l h_rt=600:00:00
 
 # -l gpu_memory=32
 
@@ -47,7 +47,7 @@ validation_numlines=2213
 #validation_numlines=4
 lr_type='cosine' # 'cosine' 'enformer'
 weight_decay=0 #0.01 #0.01 #
-grad_norm_clip=0.05
+grad_norm_clip=0.2 #0.05
 
 
 # training values 
@@ -58,20 +58,23 @@ organism_tag='human'
 loss_type='manual_poisson' # 'MSE' #options: MSE, manual_poisson, torch_poisson, cross_entropy
 to_train='true' # 'true' 'false'
 include_mouse='true'
-task_type='basenji' # 'basenji', 'pretraining'
+task_type='rhesus_caudate_nucleus' # 'basenji', 'pretraining' 'rhesus_caudate_nucleus'
 optim_type='adamw' # 'adafactor' 'adamw' 'adamw_norm'
 
 
 # general info
-wandb_project='change_enformer_train' #'change_enformer_train' 'test_fangrui' 'array_tuning' 'compare' 'pretraining'
+#wandb_project='pretraining' #'change_enformer_train' 'test_fangrui' 'array_tuning' 'compare' 'pretraining'
+wandb_project='pretraining'
+#wandb_project='change_enformer_train'
 model_architecture='enformer_rewrite' # Options: 'enformer_rewrite' 'pretrained_enformer''enformer_pytorch' 'bert'  #
-notes="pretrained_middle100k_enformer"
 wandb_offline='false'
 no_wandb='false'
+notes="196k_pretraining_again"
 
 # pretraining
 pretrain_length=196 # 100 196
-both_middle_100k='true'
+both_middle_100k='false'
+mlm_dataset_size=500
 freeze_pretrained_layers_test='false'
 
 # bert
@@ -105,18 +108,28 @@ ro_n_encod=5
 ro_token_embd='false' #'true' 'false' 
 ro_enformer_n_cnn_layer_coefficient=1
 
+# shared 
+ro_attention_type='enformer' # 'enformer', 'enformer_no_out', 'bert', 'performer','enformer_performer_attention''enformer_no_out_less_linear1''enformer_no_out_less_linear2' 
+ro_conv_type='enformer' # options: 'enformer_residual_resnet_kernel_pointwise', 'enformer_residual_resnet_kernel', 'enformer', 'enformer_max_pool', 'enformer_residual_for_pointwise_kernel', 'enformer_residual_for_kernel',  'enformer_residual_for_pointwise', 'bert_embd', 'bert_residual_pointwise', 'bert_max_pool', 'bert_atten_pool'
+ro_no_cut='false'
+ro_pretrained_pretraining='false'
+ro_pretrained_path='/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/offline-run-20220819_153046-2ge9740z/files/model'
+no_pretrain_last_layer='true' 
+
+# only pretraining 
+ro_pretrain_middle_896='false'
+ro_pretrain_middle_1536='false'
+
+# only basenji 
+ro_softplus='true'
+
+# bert
 ro_posi_embd='false' #'true' 'false' 
 ro_mid_norm='false' #'true' 'false' 
 
+# enformer 
 ro_final_pointwise='false'
-ro_attention_type='enformer' # 'enformer', 'enformer_no_out', 'bert', 'performer','enformer_performer_attention''enformer_no_out_less_linear1''enformer_no_out_less_linear2' 
-ro_conv_type='enformer' # options: 'enformer_residual_resnet_kernel_pointwise', 'enformer_residual_resnet_kernel', 'enformer', 'enformer_max_pool', 'enformer_residual_for_pointwise_kernel', 'enformer_residual_for_kernel',  'enformer_residual_for_pointwise', 'bert_embd', 'bert_residual_pointwise', 'bert_max_pool', 'bert_atten_pool'
-ro_softplus='true'
 ro_use_checkpointing='false'
-ro_no_cut='false'
-ro_pretrained_pretraining='true'
-ro_pretrained_path='/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/offline-run-20220819_153046-2ge9740z/files/model'
-ro_middle_896_pretrain='true'
 
 ro_enformer_dim=1536
 ro_enformer_depth=5
@@ -204,7 +217,9 @@ python submit_basenji_combined.py \
 --logdir $logging_path \
 --pretrain_length $pretrain_length \
 --no_wandb $no_wandb \
+--no_pretrain_last_layer $no_pretrain_last_layer \
 --freeze_pretrained_layers_test $freeze_pretrained_layers_test \
+--mlm_dataset_size $mlm_dataset_size \
 --br_n_attention_layer $br_n_attention_layer \
 --br_n_head $br_n_head \
 --br_n_embd $br_n_embd \
@@ -254,6 +269,8 @@ python submit_basenji_combined.py \
 --ro_no_cut $ro_no_cut \
 --ro_pretrained_pretraining $ro_pretrained_pretraining \
 --ro_pretrained_path $ro_pretrained_path \
+--ro_pretrain_middle_896 $ro_pretrain_middle_896 \
+--ro_pretrain_middle_1536 $ro_pretrain_middle_1536 \
 --efa_enformer_n_layer $efa_enformer_n_layer \
 --efa_no_batch_norm $efa_no_batch_norm \
 --efa_no_residual $efa_no_residual \
