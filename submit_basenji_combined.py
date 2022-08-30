@@ -9,8 +9,10 @@ import model.model_basenji as bert_model
 import model.ss_model as ss_model
 import model.training_loop_reg as trainer_regression
 import model.training_loop_reg_human_mouse as trainer_regression_human_mouse
+import model.training_loop_reg_rhesus_nucleus as trainer_regression_rhesus_nucleus
 import model.training_loop as trainer_classification
-import loader.pickledataset as dataset
+import loader.pickledataset as pickle_dataset
+import loader.beddataset_rhesus as bed_dataset
 import wandb
 
 from loader.expanded_basenji import BasenjiDataset
@@ -46,7 +48,7 @@ parser.add_argument('--no_wandb', type=str, default='false', choices=['true', 'f
 parser.add_argument('--include_mouse', type=str, default='false', choices=['true', 'false'])
 parser.add_argument('--notes', default=None,type=str, help='any special thing that this trial has')
 parser.add_argument('--loss_type', default=None,type=str, help='type of loss function',choices=['manual_poisson', 'torch_poisson', 'MSE','cross_entropy'])
-parser.add_argument('--task_type', default='basenji',type=str, choices=['basenji', 'pretraining'])
+parser.add_argument('--task_type', default='basenji',type=str, choices=['basenji', 'pretraining','rhesus_caudate_nucleus'])
 parser.add_argument('--optim_type', default='adamw',type=str, choices=['adamw', 'adafactor','adamw_norm'])
 parser.add_argument('--weight_decay', type=float, default=0.01)
 parser.add_argument('--grad_norm_clip', type=float, default=0.2)
@@ -250,14 +252,24 @@ elif args.task_type=='pretraining':
         # pickle_path= '100k_line_100k_len_Mar_25.pickle'
 
         
-        train_dataset = dataset.SeqDataset(pickle_path,numlines=numlines,skip_numlines=validation_numlines, )
-        validation_dataset = dataset.SeqDataset(pickle_path,numlines=validation_numlines,skip_numlines=0, )
+        train_dataset = pickle_dataset.SeqDataset(pickle_path,numlines=numlines,skip_numlines=validation_numlines, )
+        validation_dataset = pickle_dataset.SeqDataset(pickle_path,numlines=validation_numlines,skip_numlines=0, )
     elif args.pretrain_length==100:
         pickle_path= '100k_line_100k_len_Mar_25.pickle'
         
-        train_dataset = dataset.SeqDataset(pickle_path,numlines=numlines,skip_numlines=validation_numlines,)
-        validation_dataset = dataset.SeqDataset(pickle_path,numlines=validation_numlines,skip_numlines=0,)
+        train_dataset = pickle_dataset.SeqDataset(pickle_path,numlines=numlines,skip_numlines=validation_numlines,)
+        validation_dataset = pickle_dataset.SeqDataset(pickle_path,numlines=validation_numlines,skip_numlines=0,)
+elif args.task_type == 'rhesus_caudate_nucleus':
+    
+    #bed_path= '/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/monkey/list_w_target_sequence.bed'
+    #bed_path= '/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/monkey/shuffled_list_w_target_sequence.bed'
+    bed_path= '/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/monkey/shuffled_list_w_target_sequence_minus.bed'
 
+    
+    numlines = 13644
+    train_dataset = bed_dataset.SeqDataset(bed_path,numlines=numlines)
+    # validation_dataset = bed_dataset.SeqDataset(pickle_path,numlines=validation_numlines,skip_numlines=0, )
+    
 if organism_tag=='mouse':
     exp_num = 1643
     
@@ -426,6 +438,9 @@ if args.task_type=='basenji':
 elif args.task_type=='pretraining':
     Trainer = trainer_classification.Trainer
     TrainerConfig = trainer_classification.TrainerConfig
+elif args.task_type=='rhesus_caudate_nucleus':
+    Trainer = trainer_regression_rhesus_nucleus.Trainer
+    TrainerConfig = trainer_classification.TrainerConfig
 
 if args.wandb_offline:
     os.environ["WANDB_API_KEY"] = "edbae7642a4b9abb9956aa5e88151020caec0605"
@@ -489,6 +504,8 @@ if args.task_type=='basenji':
 elif args.task_type=='pretraining':
     trainer = Trainer(model=model, train_dataset=train_dataset, config=tconf)
 
+elif args.task_type=='rhesus_caudate_nucleus':
+    trainer = Trainer(model=model, train_dataset=train_dataset, config=tconf)
 # Train
 
 trainer.train()

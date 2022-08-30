@@ -1536,7 +1536,7 @@ class BERT_rewrite(nn.Module):
                         })
                     
 
-        if self.config.task_type=='pretraining':
+        elif self.config.task_type=='pretraining':
             if self.config.pretrain_length==100 or self.config.both_middle_100k:
                 if self.config.final_pointwise:
                     self.last_layer=nn.Linear(self.dim*2, 4*219)
@@ -1555,10 +1555,25 @@ class BERT_rewrite(nn.Module):
                     if self.config.conv_type=='bert' or self.config.conv_type=='bert_100k':
                         # self.last_layer=nn.Linear(self.config.n_embd, 4*219)
                         self.last_layer=nn.Linear(self.config.n_embd, 512)
+                        if self.config.pretrain_middle_896 and self.config.task_type=='pretraining':
+                            print("intended linear layer init")
+                            self.last_layer=nn.Linear(self.config.n_embd, 4)
+                        if self.config.pretrain_middle_1536 and self.config.task_type=='pretraining':
+                            print("intended linear layer init")
+                            self.last_layer=nn.Linear(self.config.n_embd, 4)
                     elif self.config.conv_type=='enformer' or self.config.conv_type=='enformer_no_out':
                         # self.last_layer=nn.Linear(self.dim, 4*219)
                         self.last_layer=nn.Linear(self.dim, 512)
-            
+                        if self.config.pretrain_middle_1536 and self.config.task_type=='pretraining':
+                            self.last_layer=nn.Linear(self.dim, 4)
+        
+        elif self.config.task_type=='rhesus_caudate_nucleus':
+            if self.config.conv_type=='bert' or self.config.conv_type=='bert_100k':
+                # self.last_layer=nn.Linear(self.config.n_embd, 4*219)
+                self.last_layer=nn.Linear(self.config.n_embd, 1)
+            elif self.config.conv_type=='enformer' or self.config.conv_type=='enformer_no_out':
+                self.last_layer=nn.Linear(self.dim, 1)
+
         ##########################
         # others
         ##########################
@@ -1679,7 +1694,7 @@ class BERT_rewrite(nn.Module):
         # print("before crop final", x.size())
         
 
-        if self.config.task_type=='basenji' and (not self.config.no_cut):
+        if (self.config.task_type=='basenji' or self.config.task_type=='rhesus_caudate_nucleus')and (not self.config.no_cut):
             x = self.crop_final(x)
         
         # print("after crop final", x.size())
@@ -1693,7 +1708,7 @@ class BERT_rewrite(nn.Module):
         return x
 
     def forward(self, x, organism):
-        
+        # print("pre get features", x.size())
         x = self.get_features(x)
         # print("after get features", x.size())
         if self.config.task_type=='basenji':
@@ -1707,18 +1722,35 @@ class BERT_rewrite(nn.Module):
                 x = self.last_layer(x)
                 # print("post last layer", x.size())
             
-        if self.config.softplus and self.config.task_type=='basenji': 
+        if self.config.softplus and (self.config.task_type=='basenji' or self.config.task_type=='rhesus_caudate_nucleus'): 
+            # print("softplus")
             x = self.softplus(x)
 
         if self.config.task_type=='pretraining':
             if self.config.pretrain_length==196 and not self.config.both_middle_100k:
                 # print("pre last layer", x.size())
-                x = self.last_layer(x)
-                # print("post last layer", x.size())
-                b, len, k = x.size()
-                # print("before view",x.size())
-                # x = x.view(b,196224,4)
-                x = x.view(b,196608,4)
+                
+                # print("before condition")
+                # print("before condition", self.config.pretrain_middle_896)
+                # print("before condition", self.config.task_type=='pretraining')
+                if self.config.pretrain_middle_896 and self.config.task_type=='pretraining':
+                    # print("before 896 extract ", x.size())
+                    x = utils.extract_center(x, 896)
+                    # print("before last layer", x.size())
+                    x = self.last_layer(x)
+                    # print("after last layer", x.size())
+                elif self.config.pretrain_middle_1536 and self.config.task_type=='pretraining':
+                    # print("before last layer", x.size())
+                    x = self.last_layer(x)
+                    # print("after last layer", x.size())
+                else: 
+                    x = self.last_layer(x)
+                    # print("post last layer", x.size())
+                    b, len, k = x.size()
+                    # print("before view",x.size())
+                    # x = x.view(b,196224,4)
+                    x = x.view(b,196608,4)
+
                 # print("after view",x.size())
             elif self.config.pretrain_length==100 or self.config.both_middle_100k:
                 # print("1641c pre last layer", x.size())
@@ -1727,12 +1759,17 @@ class BERT_rewrite(nn.Module):
                 b, len, k = x.size()
                 # print("before view",x.size())
                 if self.config.conv_type=='enformer':
-                    print("x", x.size())
+                    # print("x", x.size())
                     x=x.view(b,99840,4)
                 else:
                     x=x.view(b,100000,4)
                 # print("after view",x.size())
                 # x = x.view(b,99840,4)
+        if self.config.task_type=='rhesus_caudate_nucleus':
+            # print("pre last layer", x.size())
+            x = self.last_layer(x)
+            # print("post last layer", x.size())
+
         if self.config.task_type=='basenji' and self.config.conv_type=='bert_100k':
             b, _, _ = x.size()
             # print("pre-view", x.size())
@@ -1754,7 +1791,7 @@ class BERT_rewrite(nn.Module):
                 x= x.view(b,896,1643)
             # print("post-view", x.size())
 
-            
+        # print("final ", x.size())
         return x
 
 
