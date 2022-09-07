@@ -202,9 +202,11 @@ class Trainer:
                 x = x.to(self.device)
 
                 targets = one_seq[1]#.clone().detach()
+                # print("targets", targets)
                 targets = targets.to(self.device)
 
-                b,m,n = targets.size()
+                b, m, n = targets.size()
+                
                 # targets = targets.view(b,m,n)
                 
                 # forward the model
@@ -255,7 +257,7 @@ class Trainer:
                     
 
                     if targets is not None:
-                        # print("logits.size()", logits.size())
+                        # print("logits.size()", logits)
                         # print("targets.size()", targets.size())
                         loss = loss_function(logits,targets)
                         # print("loss",loss)
@@ -287,14 +289,15 @@ class Trainer:
 
                     #TensorBoard
                     #writer.add_scalar('Accuracy', accuracy, it_total)
-                    wandb.log({
-                        'train/loss': loss,
-                        'iterations': it_total,
-                        'learning rate': lr,
-                        'it per sec': 1.0/delta_time,
-                        'examples': ex_total,
-                        },
-                        step=it_total)
+                    if it_total %3 ==0:
+                        wandb.log({
+                            'train/loss': loss,
+                            'iterations': it_total,
+                            'learning rate': lr,
+                            'it per sec': 1.0/delta_time,
+                            'examples': ex_total,
+                            },
+                            step=it_total)
                     writer.add_scalar('Loss', loss, it_total)
                     writer.add_scalar('Learning rate',lr, it_total)
                     writer.add_scalar('Iteration/second', 1.0/delta_time, it_total)
@@ -456,7 +459,7 @@ class Trainer:
                         # writer.add_scalar('Loss', loss, it_total)
                         # writer.add_scalar('Learning rate',lr, it_total)
                         # writer.add_scalar('Iteration/second', 1.0/delta_time, it_total)
-                        # it_total = it_total+1
+                        it_total = it_total+1
                         # ex_total += b
 
 

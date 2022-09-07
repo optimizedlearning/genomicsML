@@ -1302,6 +1302,18 @@ class Attention_Embedding_enformer_no_out_less_linear2(nn.Module):
 
 
 ##########################
+# Tag modules 
+##########################
+
+# class tag(nn.Module):
+#     def __init__(self, config):
+#         super().__init__()
+#         self.description_embd = 
+        
+#     def forward(self, x):
+#         return x
+
+##########################
 # Resnet modules 
 ##########################
 
@@ -1496,11 +1508,18 @@ class BERT_rewrite(nn.Module):
                         self.last_layer=nn.Linear(self.dim*2, 3036)
                     print("basenji mouse false")
                 elif self.config.include_mouse==True:
-                    self.last_layer = nn.ModuleDict({
-                    'human': nn.Linear(self.dim*2, 5313),
-                    'mouse': nn.Linear(self.dim*2, 1643)
-                    })
-                    print("basenji mouse true")
+                    if self.config.crop_7:
+                        self.last_layer = nn.ModuleDict({
+                        'human': nn.Linear(self.dim*2, 680064),
+                        'mouse': nn.Linear(self.dim*2, 210304)
+                        })
+                        print("basenji mouse crop 7")
+                    else:
+                        self.last_layer = nn.ModuleDict({
+                        'human': nn.Linear(self.dim*2, 5313),
+                        'mouse': nn.Linear(self.dim*2, 1643)
+                        })
+                        print("basenji mouse true")
 
             else:
                 if self.config.include_mouse==False:
@@ -1521,6 +1540,7 @@ class BERT_rewrite(nn.Module):
                         })
                         print("basenji mouse true no final pointwise")
                     elif self.config.conv_type=='enformer_no_cut':
+                        
                         self.last_layer = nn.ModuleDict({
                         'human': nn.Linear(self.dim, 3036),
                         'mouse':  nn.Sequential(
@@ -1528,12 +1548,20 @@ class BERT_rewrite(nn.Module):
                             nn.Linear(self.dim, 992))
                         })
                     elif self.config.conv_type=='enformer':
-                        self.last_layer = nn.ModuleDict({
-                        'human': nn.Linear(self.dim, 5313),
-                        'mouse':  nn.Sequential(
-                            # TargetLengthCrop(1484),
-                            nn.Linear(self.dim, 1643))
-                        })
+
+                        if self.config.crop_7:
+                            self.last_layer = nn.ModuleDict({
+                            'human': nn.Linear(self.dim*2, 680064),
+                            'mouse': nn.Linear(self.dim*2, 210304)
+                            })
+                            print("basenji mouse crop 7")
+                        else: 
+                            self.last_layer = nn.ModuleDict({
+                            'human': nn.Linear(self.dim, 5313),
+                            'mouse':  nn.Sequential(
+                                # TargetLengthCrop(1484),
+                                nn.Linear(self.dim, 1643))
+                            })
                     
 
         elif self.config.task_type=='pretraining':
@@ -1561,11 +1589,15 @@ class BERT_rewrite(nn.Module):
                         if self.config.pretrain_middle_1536 and self.config.task_type=='pretraining':
                             print("intended linear layer init")
                             self.last_layer=nn.Linear(self.config.n_embd, 4)
+                        if self.crop_7:
+                            self.last_layer=nn.Linear(self.config.n_embd, 512)
                     elif self.config.conv_type=='enformer' or self.config.conv_type=='enformer_no_out':
                         # self.last_layer=nn.Linear(self.dim, 4*219)
                         self.last_layer=nn.Linear(self.dim, 512)
                         if self.config.pretrain_middle_1536 and self.config.task_type=='pretraining':
                             self.last_layer=nn.Linear(self.dim, 4)
+                        if self.config.crop_7:
+                            self.last_layer=nn.Linear(self.dim, 512)
         
         elif self.config.task_type=='rhesus_caudate_nucleus':
             if self.config.conv_type=='bert' or self.config.conv_type=='bert_100k':
@@ -1573,6 +1605,12 @@ class BERT_rewrite(nn.Module):
                 self.last_layer=nn.Linear(self.config.n_embd, 1)
             elif self.config.conv_type=='enformer' or self.config.conv_type=='enformer_no_out':
                 self.last_layer=nn.Linear(self.dim, 1)
+        elif self.config.task_type=='rhesus_12':
+            if self.config.conv_type=='bert' or self.config.conv_type=='bert_100k':
+                # self.last_layer=nn.Linear(self.config.n_embd, 4*219)
+                self.last_layer=nn.Linear(self.config.n_embd, 12)
+            elif self.config.conv_type=='enformer' or self.config.conv_type=='enformer_no_out':
+                self.last_layer=nn.Linear(self.dim, 12)
 
         ##########################
         # others
@@ -1694,8 +1732,10 @@ class BERT_rewrite(nn.Module):
         # print("before crop final", x.size())
         
 
-        if (self.config.task_type=='basenji' or self.config.task_type=='rhesus_caudate_nucleus')and (not self.config.no_cut):
+        if (self.config.task_type=='basenji' or self.config.task_type=='rhesus_caudate_nucleus'or self.config.task_type=='rhesus_12')and (not self.config.no_cut):
             x = self.crop_final(x)
+        
+        
         
         # print("after crop final", x.size())
         ##########################
@@ -1713,19 +1753,25 @@ class BERT_rewrite(nn.Module):
         # print("after get features", x.size())
         if self.config.task_type=='basenji':
             if self.config.include_mouse:
+                # print("pre crop layer", x.size())
+                if self.config.crop_7:
+                    x = utils.extract_center(x, 7)
                 # print("pre last layer", x.size())
                 x = self.last_layer[organism](x)
                 # print("post last layer", x.size())
-                
+                if self.config.crop_7:
+                    b,_,_ = x.size()
+                    if organism =='human':
+                        x = x.view(b, 896, 5313)
+                    elif organism =='mouse':
+                        x = x.view(b, 896, 1643)
+                    # print("post last layer", x.size())
             elif not self.config.include_mouse:
                 # print("pre last layer", x.size())
                 x = self.last_layer(x)
                 # print("post last layer", x.size())
             
-        if self.config.softplus and (self.config.task_type=='basenji' or self.config.task_type=='rhesus_caudate_nucleus'): 
-            # print("softplus")
-            x = self.softplus(x)
-
+        
         if self.config.task_type=='pretraining':
             if self.config.pretrain_length==196 and not self.config.both_middle_100k:
                 # print("pre last layer", x.size())
@@ -1735,10 +1781,18 @@ class BERT_rewrite(nn.Module):
                 # print("before condition", self.config.task_type=='pretraining')
                 if self.config.pretrain_middle_896 and self.config.task_type=='pretraining':
                     # print("before 896 extract ", x.size())
-                    x = utils.extract_center(x, 896)
+                    
+                    if self.config.crop_7:
+                        x = utils.extract_center(x, 7)
+                        
+                    else:
+                        x = utils.extract_center(x, 896)
                     # print("before last layer", x.size())
                     x = self.last_layer(x)
                     # print("after last layer", x.size())
+                    b, len, k = x.size()
+                    x = x.view(b,896,4)
+                    # print("after view", x.size())
                 elif self.config.pretrain_middle_1536 and self.config.task_type=='pretraining':
                     # print("before last layer", x.size())
                     x = self.last_layer(x)
@@ -1765,7 +1819,7 @@ class BERT_rewrite(nn.Module):
                     x=x.view(b,100000,4)
                 # print("after view",x.size())
                 # x = x.view(b,99840,4)
-        if self.config.task_type=='rhesus_caudate_nucleus':
+        if self.config.task_type=='rhesus_caudate_nucleus' or self.config.task_type=='rhesus_12':
             # print("pre last layer", x.size())
             x = self.last_layer(x)
             # print("post last layer", x.size())
@@ -1790,6 +1844,15 @@ class BERT_rewrite(nn.Module):
             elif organism =='mouse':
                 x= x.view(b,896,1643)
             # print("post-view", x.size())
+
+        if self.config.softplus and (self.config.task_type=='basenji' or self.config.task_type=='rhesus_caudate_nucleus' or self.config.task_type=='rhesus_12'): 
+            
+            # y = self.softplus(x)
+            # print("before softplus", x)
+            # print("equal",torch.equal(y, x))
+            x = self.softplus(x)
+            # print("after softplus", x)
+            
 
         # print("final ", x.size())
         return x

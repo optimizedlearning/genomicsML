@@ -37,7 +37,6 @@ class TrainerConfig:
     unfreeze_pretrained_layers=0
     freeze_pretrained_layers=False
     model_architecture='bert'
-
     model_name = 'trained_model/test_model_1000line.model'
 
 #For DATALOADER
@@ -117,6 +116,8 @@ class Trainer:
             def log(t, eps = 1e-20):
                 return torch.log(t.clamp(min = eps))
             def poisson_loss(pred, target):
+                # print("pred", pred.size())
+                # print("target", target.size())
                 return (pred - target * log(pred)).mean()
 
             loss_function = poisson_loss
@@ -155,9 +156,10 @@ class Trainer:
             last_time = time.monotonic()
 
             printed = False
-            train_metric = eval_enformer.MetricDict({'train_PearsonR_rhesus': eval_enformer.PearsonR(reduce_axis=(0,1),NaNdir=config.logdir)})
-
-            train_metric_rhesus_caudate_nucleus = eval_enformer.MetricDict({'train_PearsonR_rhesus_caudate_nucleus': eval_enformer.PearsonR(reduce_axis=(0,1),NaNdir=config.logdir)})
+            if config.task_type == "rhesus_12":
+                train_metric = eval_enformer.MetricDict({'train_PearsonR_rhesus': eval_enformer.PearsonR(reduce_axis=(0,1),NaNdir=config.logdir)})
+            elif config.task_type == "rhesus_caudate_nucleus":
+                train_metric_rhesus_caudate_nucleus = eval_enformer.MetricDict({'train_PearsonR_rhesus_caudate_nucleus': eval_enformer.PearsonR(reduce_axis=(0,1),NaNdir=config.logdir)})
                 
 
 
@@ -181,18 +183,19 @@ class Trainer:
                 return sequence
                     
 
-            for it , one_seq in pbar:
+            for it , (x,targets) in pbar:
                 
-                x = one_seq[0]
+                # x = one_seq[0]
                 
                 # x = convert45(x)#.long().clone().detach()
                 x = x.to(self.device)
 
-                targets = [one_seq[1]]#.clone().detach()
+                # targets = [one_seq[1]]#.clone().detach()
                 
                 
-                targets = torch.FloatTensor(targets)
+                # targets = torch.FloatTensor(targets)
                 # print("type(targets)", type(targets))
+                targets = utils.extract_center(targets, 896)
                 targets = targets.to(self.device)
                 # print("targets", targets)
                 b,k,m = targets.size()
@@ -251,6 +254,7 @@ class Trainer:
                     if targets is not None:
                         # print("target", targets.size())
                         # print("logits", logits.size())
+                        # print("logits", logits)
                         loss = loss_function(logits,targets)
                         # print("loss",loss)
                     
@@ -321,12 +325,19 @@ class Trainer:
                 
                 
                 if it_total >2:
-                    train_metric.update_state(targets, logits)
-                    train_metric_rhesus_caudate_nucleus.update_state(targets, logits)
+                    if config.task_type == "rhesus_12":
+                        train_metric.update_state(targets, logits)
+                    elif config.task_type == "rhesus_caudate_nucleus":
+                        train_metric_rhesus_caudate_nucleus.update_state(targets, logits)
                     
-
-                    train_metrics = [
+                    if config.task_type == "rhesus_12":
+                        train_metrics = [
                             train_metric,
+                            #train_metric_rhesus_caudate_nucleus
+                            ]
+                    elif config.task_type == "rhesus_caudate_nucleus":
+                        train_metrics = [
+                            #train_metric,
                             train_metric_rhesus_caudate_nucleus
                             ]
                     log_metrics(train_metrics, prefix='train')
@@ -341,49 +352,21 @@ class Trainer:
             ##########################################################################
 
             
-            # validation_data = self.validation_dataset
+            validation_data = self.validation_dataset
 
-            # validation_loader = DataLoader(validation_data, batch_size=config.batch_size, num_workers=config.num_workers)
+            validation_loader = DataLoader(validation_data, batch_size=config.batch_size, num_workers=config.num_workers)
 
-            #     #Assuming progress bar is always TRUE
-            # validation_pbar = tqdm(enumerate(validation_loader), total=len(validation_loader))
-            # validation_running_loss = 0.0
-            # last_time = time.monotonic()
+                #Assuming progress bar is always TRUE
+            validation_pbar = tqdm(enumerate(validation_loader), total=len(validation_loader))
+            validation_running_loss = 0.0
+            last_time = time.monotonic()
 
 
             def validate():
 
-                validation_metric = eval_enformer.MetricDict({'validation_PearsonR': eval_enformer.PearsonR(reduce_axis=(0,1),NaNdir=config.logdir)})
+                validation_metric = eval_enformer.MetricDict({'validation_PearsonR_rhesus': eval_enformer.PearsonR(reduce_axis=(0,1),NaNdir=config.logdir)})
 
-                if self.organism =='human':
-                    validation_metric_DNASE = eval_enformer.MetricDict({'validation_PearsonR_human_DNASE': eval_enformer.PearsonR(reduce_axis=(0,1),NaNdir=config.logdir)})
-                    validation_metric_ATAC = eval_enformer.MetricDict({'validation_PearsonR_human_ATAC': eval_enformer.PearsonR(reduce_axis=(0,1),NaNdir=config.logdir)})
-                    validation_metric_CHIP = eval_enformer.MetricDict({'validation_PearsonR_human_CHIP': eval_enformer.PearsonR(reduce_axis=(0,1),NaNdir=config.logdir)})
-                    validation_metric_CAGE = eval_enformer.MetricDict({'validation_PearsonR_human_CAGE': eval_enformer.PearsonR(reduce_axis=(0,1),NaNdir=config.logdir)})
-                    DNASE_index_1 = 0
-                    DNASE_index_2 = 674
-                    ATAC_index_1 = 674
-                    ATAC_index_2 = 684
-                    CHIP_index_1 = 684
-                    CHIP_index_2 = 4675
-                    CAGE_index_1 = 4675
-                    CAGE_index_2 = 5313
-
-                elif self.organism == 'mouse':
-
-                    validation_metric_DNASE = eval_enformer.MetricDict({'validation_PearsonR_mouse_DNASE': eval_enformer.PearsonR(reduce_axis=(0,1),NaNdir=config.logdir)})
-                    validation_metric_ATAC = eval_enformer.MetricDict({'validation_PearsonR_mouse_ATAC': eval_enformer.PearsonR(reduce_axis=(0,1),NaNdir=config.logdir)})
-                    validation_metric_CHIP = eval_enformer.MetricDict({'validation_PearsonR_mouse_CHIP': eval_enformer.PearsonR(reduce_axis=(0,1),NaNdir=config.logdir)})
-                    validation_metric_DNASE = eval_enformer.MetricDict({'validation_PearsonR_mouse_CAGE': eval_enformer.PearsonR(reduce_axis=(0,1),NaNdir=config.logdir)})
-                    DNASE_index_1 = 0
-                    DNASE_index_2 = 101
-                    ATAC_index_1 = 101
-                    ATAC_index_2 = 228
-                    CHIP_index_1 = 228
-                    CHIP_index_2 = 1286
-                    CAGE_index_1 = 1286
-                    CAGE_index_2 = 1643
-
+                
 
                 validation_loss_sum=0
                 validation_it_total=0
@@ -396,6 +379,7 @@ class Trainer:
 
                     targets = one_seq[1].clone().detach()
                     targets = targets.to(self.device)
+                    targets = utils.extract_center(targets, 896)
 
                     b, m, n = targets.size()
                     
@@ -415,11 +399,7 @@ class Trainer:
 
                         validation_metric.update_state(targets.cpu(), logits.cpu())
                         
-                        validation_metric_DNASE.update_state(targets[:,:,DNASE_index_1:DNASE_index_2].cpu(), logits[:,:,DNASE_index_1:DNASE_index_2].cpu())
-                        validation_metric_ATAC.update_state(targets[:,:,ATAC_index_1:ATAC_index_2].cpu(), logits[:,:,ATAC_index_1:ATAC_index_2].cpu())
-                        validation_metric_CHIP.update_state(targets[:,:,CHIP_index_1:CHIP_index_2].cpu(), logits[:,:,CHIP_index_1:CHIP_index_2].cpu())
-                        validation_metric_CAGE.update_state(targets[:,:,CAGE_index_1:CAGE_index_2].cpu(), logits[:,:,CAGE_index_1:CAGE_index_2].cpu())
-
+                        
                 validation_loss = validation_loss_sum/validation_it_total
                 writer.add_scalar('Validation_Loss', validation_loss, it_total)
                 wandb.log({
@@ -431,17 +411,14 @@ class Trainer:
                 # metric.update_state(targets.cpu(), logits.cpu())
 
                 validation_metrics = [
-                        validation_metric,
-                        validation_metric_CAGE,
-                        validation_metric_DNASE,
-                        validation_metric_ATAC,
-                        validation_metric_CHIP,
+                        validation_metric
+                        
                         ]
                 log_metrics(validation_metrics, prefix='validation')
 
                 ##########################################################################
-            # if config.validate:
-            #     validate()
+            if config.validate:
+                validate()
             
 
             return it_total, ex_total
@@ -451,6 +428,7 @@ class Trainer:
         for epoch in range(config.epochs):
 
             it_total, ex_total = run_epoch(it_total, ex_total, config.max_train_examples)
+            torch.save(model, config.model_name+"_"+str(epoch))
 
 
         # Eventually, final model

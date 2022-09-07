@@ -46,9 +46,10 @@ parser.add_argument('--wandb_offline', type=str, default='false', choices=['true
 parser.add_argument('--no_wandb', type=str, default='false', choices=['true', 'false'])
 
 parser.add_argument('--include_mouse', type=str, default='false', choices=['true', 'false'])
+parser.add_argument('--only_mouse', type=str, default='false', choices=['true', 'false'])
 parser.add_argument('--notes', default=None,type=str, help='any special thing that this trial has')
 parser.add_argument('--loss_type', default=None,type=str, help='type of loss function',choices=['manual_poisson', 'torch_poisson', 'MSE','cross_entropy'])
-parser.add_argument('--task_type', default='basenji',type=str, choices=['basenji', 'pretraining','rhesus_caudate_nucleus'])
+parser.add_argument('--task_type', default='basenji',type=str, choices=['basenji', 'pretraining','rhesus_caudate_nucleus','rhesus_12'])
 parser.add_argument('--optim_type', default='adamw',type=str, choices=['adamw', 'adafactor','adamw_norm'])
 parser.add_argument('--weight_decay', type=float, default=0.01)
 parser.add_argument('--grad_norm_clip', type=float, default=0.2)
@@ -70,7 +71,7 @@ parser.add_argument('--br_loaddir', default=None, help='Pretrained model loaddir
 parser.add_argument('--br_pretrain_tag',type=str, default='no_pretrain',choices=['no_pretrain', '6000', '7000', '3500'])
 parser.add_argument('--br_seq_len', type=int, default=100000, help='number of base pairs in one training sequences.')
 parser.add_argument('--br_freeze_pretrained_layers', default='false',type=str, choices=['true', 'false'])
-parser.add_argument('--br_zero_last_layer', default='true',type=str, choices=['true', 'false'])
+parser.add_argument('--zero_last_layer', default='true',type=str, choices=['true', 'false'])
 parser.add_argument('--br_unfreeze_pretrained_layers', type=int, default=0)
 
 
@@ -97,7 +98,7 @@ parser.add_argument('--ro_pretrained_pretraining', default='false',type=str, cho
 parser.add_argument('--ro_pretrained_path', type=str)
 parser.add_argument('--ro_pretrain_middle_896', default='false',type=str, choices=['true', 'false'])
 parser.add_argument('--ro_pretrain_middle_1536', default='false',type=str, choices=['true', 'false'])
-
+parser.add_argument('--ro_crop_7', default='false',type=str, choices=['true', 'false'])
 
 parser.add_argument('--ro_enformer_dim', type=int, default=1280)
 parser.add_argument('--ro_enformer_depth', type=int, default=5)
@@ -161,6 +162,7 @@ args.freeze_pretrained_layers_test= args.freeze_pretrained_layers_test == 'true'
 args.lr_decay = args.lr_decay == 'true'
 args.to_train = args.to_train == 'true'
 args.include_mouse = args.include_mouse == 'true'
+args.only_mouse = args.only_mouse == 'true'
 args.both_middle_100k = args.both_middle_100k == 'true'
 args.wandb_offline = args.wandb_offline == 'true'
 args.no_wandb = args.no_wandb == 'true'
@@ -179,7 +181,8 @@ args.ro_pretrained_pretraining = args.ro_pretrained_pretraining == 'true'
 args.ro_pretrain_middle_896 = args.ro_pretrain_middle_896 == 'true'
 args.ro_pretrain_middle_1536 = args.ro_pretrain_middle_1536 == 'true'
 args.no_pretrain_last_layer = args.no_pretrain_last_layer == 'true'
-
+args.ro_crop_7 = args.ro_crop_7 == 'true'
+args.zero_last_layer = args.zero_last_layer == 'true'
 ################################################################
 
 
@@ -238,6 +241,10 @@ if args.task_type=='basenji':
 
     mouse_train_dataset = BasenjiDataset('mouse', 'train')  # -> returns a IterableDataset object
     mouse_validation_dataset = BasenjiDataset('mouse', 'valid')
+    if args.only_mouse:
+        train_dataset = BasenjiDataset('mouse', 'train')  # -> returns a IterableDataset object
+        validation_dataset = BasenjiDataset('mouse', 'valid')
+
 
 elif args.task_type=='pretraining':
     if args.pretrain_length==196 or args.both_middle_100k:
@@ -267,9 +274,24 @@ elif args.task_type == 'rhesus_caudate_nucleus':
 
     
     numlines = 13644
-    train_dataset = bed_dataset.SeqDataset(bed_path,numlines=numlines)
+    train_dataset = bed_dataset.SeqDataset(bed_path,numlines=numlines, task_type=args.task_type)
     # validation_dataset = bed_dataset.SeqDataset(pickle_path,numlines=validation_numlines,skip_numlines=0, )
+elif args.task_type == 'rhesus_12':
     
+    '''
+    train_bed_path= '/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/monkey_norm_bin/rhesus_all_experiments_norm_bin_sequence_train_shuffle.txt'
+    validation_bed_path= '/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/monkey_norm_bin/rhesus_all_experiments_norm_bin_sequence_validation_shuffle.txt'
+    
+    numlines = 12000  #13644
+    validation_numlines= 1644
+    train_dataset = bed_dataset.SeqDataset(train_bed_path,numlines=numlines, task_type=args.task_type)
+    # validation_dataset = bed_dataset.SeqDataset(pickle_path,numlines=validation_numlines,skip_numlines=0, )
+    '''
+    train_dataset = BasenjiDataset('rhesus', 'train', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")  # -> returns a IterableDataset object
+    validation_dataset = BasenjiDataset('rhesus', 'valid', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")
+
+
+
 if organism_tag=='mouse':
     exp_num = 1643
     
@@ -318,7 +340,7 @@ if args.model_architecture == 'bert':
         loaded_model_dict = torch.load(load_path, map_location=torch.device('cpu')).state_dict()
         # initial model state
         model_dict = model.state_dict()
-        unselected_layers = ['module.expand_layer.weight', 'module.expand_layer.bias','module.ablock.ln1.weight', 'module.ablock.ln1.bias', 'module.ablock.ln2.weight', 'module.ablock.ln2.bias', 'module.ablock.attn.key.weight', 'module.ablock.attn.key.bias', 'module.ablock.attn.query.weight', 'module.ablock.attn.query.bias', 'module.ablock.attn.value.weight', 'module.ablock.attn.value.bias', 'module.ablock.attn.proj.weight', 'module.ablock.attn.proj.bias']
+        unselected_layers = ['module.expand_layer.weight', 'module.expand_layer.bias','module.ablock.ln1.weight', 'module.ablock.ln1.bias', 'module.ablock.ln2.weight', 'module.ablock.ln2.bias', 'module.ablock.attn.key.weight', 'module.ablock.attn.key.bias', 'module.ablock.attn.query.weight', 'module.ablock.attn.query.bias', 'module.ablock.attn.value.weight', 'module.ablock.attn.value.bias', 'module.ablock.attn.proj.weight', 'module.ablock.attn.proj.bias','module.last_layer.human.weight', 'module.last_layer.human.bias", "module.last_layer.mouse.weight', 'module.last_layer.mouse.bias']
         # update initial with loaded model dict
         pretrained_dict = {k: v for k, v in loaded_model_dict.items() if (k not in unselected_layers)}
         model_dict.update(pretrained_dict)
@@ -336,11 +358,7 @@ if args.model_architecture == 'bert':
         mconf = BERTConfig(n_input_val,n_output_val,seq_len=br_seq_len,n_attention_layer=br_n_attention_layer,n_head=br_n_head,n_embd=br_n_embd, attn_pdrop=br_attn_pdrop,resid_pdrop=br_resid_pdrop, embd_pdrop=br_embd_pdrop,exp_num=exp_num, freeze_pretrained_layer=args.freeze_pretrained_layers,pretrain_length=args.pretrain_length)
         model = BERT(mconf)    
         
-    if args.zero_last_layer:
-        
-        for name, param in model.named_parameters():
-            if 'basenji_last_layer' in name:
-                torch.nn.init.zeros_(param)
+    
             
 
 elif args.model_architecture == 'statespace':
@@ -393,6 +411,9 @@ elif args.model_architecture == 'enformer_rewrite':
         if  args.task_type=='basenji' or args.no_pretrain_last_layer:
             unselected_layers = ['module.last_layer.weight', 'module.last_layer.bias']
             print("['module.last_layer.weight', 'module.last_layer.bias']")
+        if  args.task_type=='rhesus_12': # or args.no_pretrain_last_layer:
+            unselected_layers = ["module.last_layer.human.weight", "module.last_layer.human.bias", "module.last_layer.mouse.weight", "module.last_layer.mouse.bias"]
+            # print("['module.last_layer.weight', 'module.last_layer.bias']")
         # if args.zero_last_layer:
         
         #     for name, param in model.named_parameters():
@@ -404,16 +425,19 @@ elif args.model_architecture == 'enformer_rewrite':
         model_dict.update(pretrained_dict)
         
         print("hello")
-        # print("hello")
-        # print("hello")
-        # print("hello")
-        # print("hello")
-        # print("hello")
+        
 
         print("pretrained_dict", pretrained_dict.keys())
         # load the updated initial to model
         
         model.load_state_dict(model_dict)
+    
+    if args.zero_last_layer:
+        
+        for name, param in model.named_parameters():
+            if 'last_layer' in name:
+                torch.nn.init.zeros_(param)
+                print("param",param)
         
 
 
@@ -435,10 +459,13 @@ if args.task_type=='basenji':
         print("include mouse")
         Trainer = trainer_regression_human_mouse.Trainer
         TrainerConfig = trainer_regression_human_mouse.TrainerConfig
+    if args.only_mouse == True:
+        Trainer = trainer_regression.Trainer
+        TrainerConfig = trainer_regression.TrainerConfig
 elif args.task_type=='pretraining':
     Trainer = trainer_classification.Trainer
     TrainerConfig = trainer_classification.TrainerConfig
-elif args.task_type=='rhesus_caudate_nucleus':
+elif args.task_type=='rhesus_caudate_nucleus' or args.task_type=='rhesus_12':
     Trainer = trainer_regression_rhesus_nucleus.Trainer
     TrainerConfig = trainer_classification.TrainerConfig
 
@@ -495,7 +522,8 @@ tconf = TrainerConfig(epochs=epochs, batch_size=batch_size,
                     no_wandb=args.no_wandb,
                     no_cut=args.ro_no_cut,
                     pretrain_middle_896=args.ro_pretrain_middle_896,
-                    pretrain_middle_1536=args.ro_pretrain_middle_1536
+                    pretrain_middle_1536=args.ro_pretrain_middle_1536,
+                    task_type=args.task_type
                     )
 
 if args.task_type=='basenji':
@@ -504,8 +532,8 @@ if args.task_type=='basenji':
 elif args.task_type=='pretraining':
     trainer = Trainer(model=model, train_dataset=train_dataset, config=tconf)
 
-elif args.task_type=='rhesus_caudate_nucleus':
-    trainer = Trainer(model=model, train_dataset=train_dataset, config=tconf)
+elif args.task_type=='rhesus_caudate_nucleus' or args.task_type=='rhesus_12':
+    trainer = Trainer(model=model, train_dataset=train_dataset, validation_dataset=validation_dataset, config=tconf)
 # Train
 
 trainer.train()

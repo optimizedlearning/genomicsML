@@ -20,7 +20,7 @@
 
 # Set maximum time to 20 days
 # -l h_rt=100:00:00
-#$ -l h_rt=600:00:00
+# -l h_rt=600:00:00
 
 # -l gpu_memory=32
 
@@ -35,13 +35,17 @@
 module load python3
 module load pytorch
 module load tensorflow
+
+# module load python3
+# module load tensorflow/2.3.1
+# module load pytorch/1.7.0
 [ ! -d "env" ] && virtualenv --system-site-packages env
 source env/bin/activate
 
 # Share variables
-lr=1e-4
+lr=3e-5
 batch_size=1 #1 #5
-numlines=29295
+numlines=10
 #numlines=8
 validation_numlines=2213
 #validation_numlines=4
@@ -57,19 +61,20 @@ organism_tag='human'
 #script_name=$FOO
 loss_type='manual_poisson' # 'MSE' #options: MSE, manual_poisson, torch_poisson, cross_entropy
 to_train='true' # 'true' 'false'
-include_mouse='true'
-task_type='rhesus_caudate_nucleus' # 'basenji', 'pretraining' 'rhesus_caudate_nucleus'
+include_mouse='false'
+only_mouse='true'
 optim_type='adamw' # 'adafactor' 'adamw' 'adamw_norm'
 
 
 # general info
-#wandb_project='pretraining' #'change_enformer_train' 'test_fangrui' 'array_tuning' 'compare' 'pretraining'
-wandb_project='pretraining'
-#wandb_project='change_enformer_train'
+#wandb_project='pretraining' #'change_enformer_train' 'test_fangrui' 'array_tuning' 'rhesus' 'pretraining'
+# wandb_project='rhesus'
+wandb_project='test_fangrui'
+task_type='basenji' # 'basenji', 'pretraining' 'rhesus_caudate_nucleus' 'rhesus_12'
 model_architecture='enformer_rewrite' # Options: 'enformer_rewrite' 'pretrained_enformer''enformer_pytorch' 'bert'  #
 wandb_offline='false'
 no_wandb='false'
-notes="196k_pretraining_again"
+notes="pretrain_freeze"
 
 # pretraining
 pretrain_length=196 # 100 196
@@ -85,7 +90,7 @@ br_pretrain_tag='no_pretrain' # this variable can be 'no_pretrain', '3500', '600
 br_seq_len=196608
 br_freeze_pretrained_layers='false' #'True'# haven't figured uot how to use boolean so string for now 
 br_unfreeze_pretrained_layers=0 # if this number more than 0 then unfreeze the pretrained layers after # iteration
-br_zero_last_layer='false' 
+zero_last_layer='false' 
 
 
 # enformer
@@ -112,9 +117,20 @@ ro_enformer_n_cnn_layer_coefficient=1
 ro_attention_type='enformer' # 'enformer', 'enformer_no_out', 'bert', 'performer','enformer_performer_attention''enformer_no_out_less_linear1''enformer_no_out_less_linear2' 
 ro_conv_type='enformer' # options: 'enformer_residual_resnet_kernel_pointwise', 'enformer_residual_resnet_kernel', 'enformer', 'enformer_max_pool', 'enformer_residual_for_pointwise_kernel', 'enformer_residual_for_kernel',  'enformer_residual_for_pointwise', 'bert_embd', 'bert_residual_pointwise', 'bert_max_pool', 'bert_atten_pool'
 ro_no_cut='false'
-ro_pretrained_pretraining='false'
-ro_pretrained_path='/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/offline-run-20220819_153046-2ge9740z/files/model'
-no_pretrain_last_layer='true' 
+ro_pretrained_pretraining='true'
+# This one is middle 100k 
+#ro_pretrained_path='/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/offline-run-20220819_153046-2ge9740z/files/model'
+# This one is middle 896
+#ro_pretrained_path='/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/run-20220823_224104-33t2kvrn/files/model'
+# This one is very enformer
+# ro_pretrained_path='/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/run-20220827_174303-117xmx36/files/model'
+# This is from enformer basenji model on human and mouse 
+# ro_pretrained_path='/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/run-20220821_160009-3pym2dwj/files/model'
+# This is from enformer basenji model on human 
+ro_pretrained_path='/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/run-20220715_135529-2n55ck28/files/model'
+no_pretrain_last_layer='false' 
+ro_crop_7='false'
+
 
 # only pretraining 
 ro_pretrain_middle_896='false'
@@ -186,7 +202,28 @@ else
     echo "enter none"
 fi
 
+if [ $task_type == 'pretraining' ]; then 
+    if [ $mlm_dataset_size -eq 500 ]; then 
+    
+        numlines=500000 
+    elif [ $mlm_dataset_size == 100 ]; then 
+        numlines=100000
+    fi
 
+elif [ $task_type == "basenji" ]; then 
+    numlines=29295
+
+elif [ $task_type == "rhesus_caudate_nucleus" ]; then 
+    numlines=13644
+elif [ $task_type == "rhesus_12" ]; then 
+    numlines=12000
+fi 
+
+if [ $ro_crop_7 == 'true' ]; then 
+    ro_pretrain_middle_896='true'
+fi
+
+echo "numlines $numlines"
 #logging_path="./runs_test/"
 mkdir -p $logging_path
 
@@ -213,6 +250,7 @@ python submit_basenji_combined.py \
 --optim_type $optim_type \
 --grad_norm_clip $grad_norm_clip \
 --include_mouse $include_mouse \
+--only_mouse $only_mouse \
 --wandb_project $wandb_project \
 --logdir $logging_path \
 --pretrain_length $pretrain_length \
@@ -229,7 +267,7 @@ python submit_basenji_combined.py \
 --br_attn_pdrop $br_attn_pdrop \
 --br_freeze_pretrained_layers $br_freeze_pretrained_layers \
 --br_unfreeze_pretrained_layers $br_unfreeze_pretrained_layers \
---br_zero_last_layer $br_zero_last_layer \
+--zero_last_layer $zero_last_layer \
 --ro_n_attention_layer $ro_n_attention_layer \
 --ro_n_head $ro_n_head \
 --ro_n_embd $ro_n_embd \
@@ -246,6 +284,7 @@ python submit_basenji_combined.py \
 --ro_conv_type $ro_conv_type \
 --ro_softplus $ro_softplus \
 --ro_use_checkpointing $ro_use_checkpointing \
+--ro_crop_7 $ro_crop_7 \
 --both_middle_100k $both_middle_100k \
 --ro_enformer_dim $ro_enformer_dim \
 --ro_enformer_depth $ro_enformer_depth \

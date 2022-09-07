@@ -25,6 +25,7 @@ import math
 
 _BASENJI_INPUT = "basenji/data"
 _BASNEJI_OUTPUT = "/projectnb/aclab/datasets/basenji/expanded"
+# _BASNEJI_OUTPUT = "/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/"
 _GENOME_DIRECTORY = "/projectnb2/aclab/genome_ref"
 _DEFAULT_SEQ_LENGTH = 196_608
 # vocab
@@ -175,6 +176,9 @@ def get_genome(organism):
         genome_path = os.path.join(_GENOME_DIRECTORY, 'human', 'hg38.fa')
     elif organism == 'mouse':
         genome_path = os.path.join(_GENOME_DIRECTORY, 'mouse', 'mm10.fa')
+    elif organism == 'rhesus':
+        genome_path = '/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji_data_generation/basenji/data/rheMac3.fa'
+    
     else:
         raise TypeError('unknown organism: f{organism}')
 
@@ -383,7 +387,7 @@ class BasenjiDataset(IterableDataset):
         self.shard_names = glob.glob(self.shard_pattern)
 
         self.full_shard_paths = [os.path.join(self.shard_dir, filename) for filename in self.shard_names]
-
+        self.size=10
 
     def __len__(self):
         return examples_in_shards(self.full_shard_paths)
