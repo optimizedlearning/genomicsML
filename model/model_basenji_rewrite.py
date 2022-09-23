@@ -1502,11 +1502,16 @@ class BERT_rewrite(nn.Module):
             print("basenji")
             if self.config.final_pointwise:
                 if self.config.include_mouse==False:
-                    if self.config.conv_type=='bert_100k':
-                        self.last_layer=nn.Linear(self.dim*2, 2688)
-                    elif self.config.conv_type=='enformer_no_cut' or self.config.conv_type=='enformer':
-                        self.last_layer=nn.Linear(self.dim*2, 3036)
-                    print("basenji mouse false")
+                    if self.config.only_human:
+                        if self.config.conv_type=='bert_100k':
+                            self.last_layer=nn.Linear(self.dim*2, 2688)
+                        elif self.config.conv_type=='enformer_no_cut' or self.config.conv_type=='enformer':
+                            self.last_layer=nn.Linear(self.dim*2, 3036)
+                        print("basenji mouse false")
+                    elif self.config.only_mouse:
+                        self.last_layer=nn.Linear(self.dim*2, 1643)
+                    elif self.config.only_rhesus:
+                        self.last_layer=nn.Linear(self.dim*2, 1643)
                 elif self.config.include_mouse==True:
                     if self.config.crop_7:
                         self.last_layer = nn.ModuleDict({
@@ -1523,15 +1528,34 @@ class BERT_rewrite(nn.Module):
 
             else:
                 if self.config.include_mouse==False:
-                    if self.config.conv_type=='bert_100k':
-                        self.last_layer=nn.Linear(self.config.n_embd, 2688)
-                    elif self.config.conv_type=='enformer_no_cut' :
-                        self.last_layer=nn.Linear(self.dim, 3036)
-                    elif self.config.conv_type=='enformer' :
-                        self.last_layer=nn.Linear(self.dim, 5313)
-                    # print("basenji mouse false")
-                    # self.last_layer=nn.Linear(self.dim, self.exp_num)
-                    # print("basenji mouse false")
+                    if self.config.only_human:
+                        if self.config.conv_type=='bert_100k':
+                            self.last_layer=nn.Linear(self.config.n_embd, 2688)
+                        elif self.config.conv_type=='enformer_no_cut' :
+                            self.last_layer=nn.Linear(self.dim, 3036)
+                        elif self.config.conv_type=='enformer' :
+                            self.last_layer=nn.Linear(self.dim, 5313)
+                        # print("basenji mouse false")
+                        # self.last_layer=nn.Linear(self.dim, self.exp_num)
+                        # print("basenji mouse false")
+                    elif self.config.only_mouse:
+                        if self.config.conv_type=='enformer':
+                            self.last_layer=nn.Linear(self.dim, 1643)
+                    elif self.config.only_rhesus:
+                        if self.config.conv_type=='enformer':
+                            self.last_layer=nn.Linear(self.dim, 12)
+                    elif self.config.only_mole_rat:
+                        if self.config.conv_type=='enformer':
+                            self.last_layer=nn.Linear(self.dim, 1)
+                    elif self.config.only_cattle:
+                        if self.config.conv_type=='enformer':
+                            self.last_layer=nn.Linear(self.dim, 1)
+                    elif self.config.only_pig:
+                        if self.config.conv_type=='enformer':
+                            self.last_layer=nn.Linear(self.dim, 1)
+                    elif self.config.only_chicken:
+                        if self.config.conv_type=='enformer':
+                            self.last_layer=nn.Linear(self.dim, 1)
                 elif self.config.include_mouse==True:
                     if self.config.conv_type=='bert_100k':
                         self.last_layer = nn.ModuleDict({
@@ -1556,6 +1580,7 @@ class BERT_rewrite(nn.Module):
                             })
                             print("basenji mouse crop 7")
                         else: 
+                            print("enter two module ")
                             self.last_layer = nn.ModuleDict({
                             'human': nn.Linear(self.dim, 5313),
                             'mouse':  nn.Sequential(

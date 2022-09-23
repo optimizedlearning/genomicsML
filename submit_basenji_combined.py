@@ -44,9 +44,16 @@ parser.add_argument('--validate', type=str, default='true', choices=['true', 'fa
 parser.add_argument('--to_train', type=str, default='true', choices=['true', 'false'])
 parser.add_argument('--wandb_offline', type=str, default='false', choices=['true', 'false'])
 parser.add_argument('--no_wandb', type=str, default='false', choices=['true', 'false'])
+parser.add_argument('--fine_tune_human', type=str, default='false', choices=['true', 'false'])
 
 parser.add_argument('--include_mouse', type=str, default='false', choices=['true', 'false'])
-parser.add_argument('--only_mouse', type=str, default='false', choices=['true', 'false'])
+parser.add_argument('--ro_only_human', type=str, default='false', choices=['true', 'false'])
+parser.add_argument('--ro_only_mouse', type=str, default='false', choices=['true', 'false'])
+parser.add_argument('--ro_only_rhesus', type=str, default='false', choices=['true', 'false'])
+parser.add_argument('--ro_only_cattle', type=str, default='false', choices=['true', 'false'])
+parser.add_argument('--ro_only_pig', type=str, default='false', choices=['true', 'false'])
+parser.add_argument('--ro_only_chicken', type=str, default='false', choices=['true', 'false'])
+parser.add_argument('--ro_only_mole_rat', type=str, default='false', choices=['true', 'false'])
 parser.add_argument('--notes', default=None,type=str, help='any special thing that this trial has')
 parser.add_argument('--loss_type', default=None,type=str, help='type of loss function',choices=['manual_poisson', 'torch_poisson', 'MSE','cross_entropy'])
 parser.add_argument('--task_type', default='basenji',type=str, choices=['basenji', 'pretraining','rhesus_caudate_nucleus','rhesus_12'])
@@ -162,11 +169,18 @@ args.freeze_pretrained_layers_test= args.freeze_pretrained_layers_test == 'true'
 args.lr_decay = args.lr_decay == 'true'
 args.to_train = args.to_train == 'true'
 args.include_mouse = args.include_mouse == 'true'
-args.only_mouse = args.only_mouse == 'true'
 args.both_middle_100k = args.both_middle_100k == 'true'
 args.wandb_offline = args.wandb_offline == 'true'
 args.no_wandb = args.no_wandb == 'true'
+args.fine_tune_human = args.fine_tune_human == 'true'
 
+args.ro_only_human = args.ro_only_human == 'true'
+args.ro_only_mouse = args.ro_only_mouse == 'true'
+args.ro_only_rhesus = args.ro_only_rhesus == 'true'
+args.ro_only_mole_rat = args.ro_only_mole_rat == 'true'
+args.ro_only_chicken = args.ro_only_chicken == 'true'
+args.ro_only_pig = args.ro_only_pig == 'true'
+args.ro_only_cattle = args.ro_only_cattle == 'true'
 args.ro_token_embd = args.ro_token_embd == 'true'
 args.ro_posi_embd = args.ro_posi_embd == 'true'
 args.ro_mid_norm = args.ro_mid_norm == 'true'
@@ -241,9 +255,13 @@ if args.task_type=='basenji':
 
     mouse_train_dataset = BasenjiDataset('mouse', 'train')  # -> returns a IterableDataset object
     mouse_validation_dataset = BasenjiDataset('mouse', 'valid')
-    if args.only_mouse:
+    if args.ro_only_mouse:
         train_dataset = BasenjiDataset('mouse', 'train')  # -> returns a IterableDataset object
         validation_dataset = BasenjiDataset('mouse', 'valid')
+    if args.ro_only_rhesus:
+        train_dataset = BasenjiDataset('rhesus', 'train', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")  # -> returns a IterableDataset object
+        validation_dataset = BasenjiDataset('rhesus', 'valid', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")
+    
 
 
 elif args.task_type=='pretraining':
@@ -414,6 +432,8 @@ elif args.model_architecture == 'enformer_rewrite':
         if  args.task_type=='rhesus_12': # or args.no_pretrain_last_layer:
             unselected_layers = ["module.last_layer.human.weight", "module.last_layer.human.bias", "module.last_layer.mouse.weight", "module.last_layer.mouse.bias"]
             # print("['module.last_layer.weight', 'module.last_layer.bias']")
+        if args.fine_tune_human:
+            unselected_layers = ["module.last_layer.mouse.weight", "module.last_layer.mouse.bias"]
         # if args.zero_last_layer:
         
         #     for name, param in model.named_parameters():
@@ -422,11 +442,12 @@ elif args.model_architecture == 'enformer_rewrite':
         # update initial with loaded model dict
         pretrained_dict = {k: v for k, v in loaded_model_dict.items() if (k not in unselected_layers)}
         # print("model_dict", model_dict.keys())
+        print("model_dict", model_dict.keys())
         model_dict.update(pretrained_dict)
         
         print("hello")
         
-
+        
         print("pretrained_dict", pretrained_dict.keys())
         # load the updated initial to model
         
@@ -452,16 +473,19 @@ else:
 # Trainer part
 # Extract class
 if args.task_type=='basenji':
-    if args.include_mouse ==False:
+    if args.include_mouse == False or args.fine_tune_human :
         Trainer = trainer_regression.Trainer
         TrainerConfig = trainer_regression.TrainerConfig
     elif args.include_mouse ==True:
         print("include mouse")
         Trainer = trainer_regression_human_mouse.Trainer
         TrainerConfig = trainer_regression_human_mouse.TrainerConfig
-    if args.only_mouse == True:
+    if args.ro_only_mouse or args.ro_only_cattle or args.ro_only_chicken or args.ro_only_mole_rat or args.ro_only_pig or args.ro_only_rhesus:
         Trainer = trainer_regression.Trainer
         TrainerConfig = trainer_regression.TrainerConfig
+    # elif args.ro_only_rhesus:
+    #     Trainer = trainer_regression_rhesus_nucleus.Trainer
+    #     TrainerConfig = trainer_regression.TrainerConfig
 elif args.task_type=='pretraining':
     Trainer = trainer_classification.Trainer
     TrainerConfig = trainer_classification.TrainerConfig
@@ -523,7 +547,13 @@ tconf = TrainerConfig(epochs=epochs, batch_size=batch_size,
                     no_cut=args.ro_no_cut,
                     pretrain_middle_896=args.ro_pretrain_middle_896,
                     pretrain_middle_1536=args.ro_pretrain_middle_1536,
-                    task_type=args.task_type
+                    task_type=args.task_type,
+                    only_human=args.ro_only_human,
+                    only_mouse=args.ro_only_mouse,
+                    only_rhesus=args.ro_only_rhesus,
+                    only_pig=args.ro_only_pig,
+                    only_cattle=args.ro_only_cattle,
+                    only_chicken=args.ro_only_chicken,
                     )
 
 if args.task_type=='basenji':

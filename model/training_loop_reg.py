@@ -117,7 +117,9 @@ class Trainer:
             def log(t, eps = 1e-20):
                 return torch.log(t.clamp(min = eps))
             def poisson_loss(pred, target):
+                
                 return (pred - target * log(pred)).mean()
+
 
             loss_function = poisson_loss
             
@@ -213,6 +215,8 @@ class Trainer:
                 x = x.to(self.device)
 
                 targets = one_seq[1]#.clone().detach()
+                if config.only_rhesus: 
+                    targets = utils.extract_center(targets, 896)
                 targets = targets.to(self.device)
 
                 b,m,n = targets.size()
@@ -223,7 +227,7 @@ class Trainer:
                     if config.lr_type=='cosine':
                         # print("enter cosine")
                         if config.lr_decay:
-                            self.tokens += 500000#(targets >= 0).sum() # number of tokens processed this step (i.e. label is not -100)
+                            self.tokens += 400000#(targets >= 0).sum() # number of tokens processed this step (i.e. label is not -100)
                             if self.tokens < config.warmup_tokens:
                                 # linear warmup
                                 lr_mult = float(self.tokens) / float(max(1, config.warmup_tokens))
@@ -421,6 +425,8 @@ class Trainer:
                     x = x.to(self.device)
 
                     targets = one_seq[1].clone().detach()
+                    if config.only_rhesus: 
+                        targets = utils.extract_center(targets, 896)
                     targets = targets.to(self.device)
 
                     b, m, n = targets.size()

@@ -20,7 +20,7 @@
 
 # Set maximum time to 20 days
 # -l h_rt=100:00:00
-# -l h_rt=600:00:00
+#$ -l h_rt=600:00:00
 
 # -l gpu_memory=32
 
@@ -43,7 +43,7 @@ module load tensorflow
 source env/bin/activate
 
 # Share variables
-lr=3e-5
+lr=1e-4
 batch_size=1 #1 #5
 numlines=10
 #numlines=8
@@ -62,14 +62,22 @@ organism_tag='human'
 loss_type='manual_poisson' # 'MSE' #options: MSE, manual_poisson, torch_poisson, cross_entropy
 to_train='true' # 'true' 'false'
 include_mouse='false'
-only_mouse='true'
+fine_tune_human='false'
+ro_only_human='false'
+ro_only_mouse='false'
+ro_only_rhesus='true'
+ro_only_mole_rat='false'
+ro_only_cattle='false'
+ro_only_pig='false'
+ro_only_chicken='false'
 optim_type='adamw' # 'adafactor' 'adamw' 'adamw_norm'
 
 
 # general info
 #wandb_project='pretraining' #'change_enformer_train' 'test_fangrui' 'array_tuning' 'rhesus' 'pretraining'
-# wandb_project='rhesus'
-wandb_project='test_fangrui'
+# wandb_project='change_enformer_train'
+# wandb_project='test_fangrui'
+wandb_project='compare_species'
 task_type='basenji' # 'basenji', 'pretraining' 'rhesus_caudate_nucleus' 'rhesus_12'
 model_architecture='enformer_rewrite' # Options: 'enformer_rewrite' 'pretrained_enformer''enformer_pytorch' 'bert'  #
 wandb_offline='false'
@@ -127,7 +135,11 @@ ro_pretrained_pretraining='true'
 # This is from enformer basenji model on human and mouse 
 # ro_pretrained_path='/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/run-20220821_160009-3pym2dwj/files/model'
 # This is from enformer basenji model on human 
-ro_pretrained_path='/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/run-20220715_135529-2n55ck28/files/model'
+# ro_pretrained_path='/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/run-20220715_135529-2n55ck28/files/model'
+# This is from enformer basenji model on human - no final pointwise
+# ro_pretrained_path='/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/run-20220715_140747-rnp2e0pe/files/model'
+# This is from enformer basenji model on human new
+ro_pretrained_path='/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/run-20220907_221648-2xxlvw2x/files/model'
 no_pretrain_last_layer='false' 
 ro_crop_7='false'
 
@@ -250,7 +262,13 @@ python submit_basenji_combined.py \
 --optim_type $optim_type \
 --grad_norm_clip $grad_norm_clip \
 --include_mouse $include_mouse \
---only_mouse $only_mouse \
+--ro_only_mouse $ro_only_mouse \
+--ro_only_rhesus $ro_only_rhesus \
+--ro_only_cattle $ro_only_cattle \
+--ro_only_pig $ro_only_pig \
+--ro_only_chicken $ro_only_chicken \
+--ro_only_mole_rat $ro_only_mole_rat \
+--ro_only_human $ro_only_human \
 --wandb_project $wandb_project \
 --logdir $logging_path \
 --pretrain_length $pretrain_length \
@@ -258,6 +276,7 @@ python submit_basenji_combined.py \
 --no_pretrain_last_layer $no_pretrain_last_layer \
 --freeze_pretrained_layers_test $freeze_pretrained_layers_test \
 --mlm_dataset_size $mlm_dataset_size \
+--fine_tune_human $fine_tune_human \
 --br_n_attention_layer $br_n_attention_layer \
 --br_n_head $br_n_head \
 --br_n_embd $br_n_embd \
