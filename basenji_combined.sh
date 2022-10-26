@@ -43,14 +43,14 @@ module load tensorflow
 source env/bin/activate
 
 # Share variables
-lr=1e-4
+lr=1e-5
 batch_size=1 #1 #5
 numlines=10
 #numlines=8
 validation_numlines=2213
 #validation_numlines=4
 lr_type='cosine' # 'cosine' 'enformer'
-weight_decay=0 #0.01 #0.01 #
+weight_decay=0.001 #0 #0.001 #0.01 #0.01 #
 grad_norm_clip=0.2 #0.05
 
 
@@ -65,24 +65,41 @@ include_mouse='false'
 fine_tune_human='false'
 ro_only_human='false'
 ro_only_mouse='false'
-ro_only_rhesus='true'
-ro_only_mole_rat='false'
+ro_only_mouse_new='false'
+ro_only_rhesus='false'
+
+ro_only_mouse_12='false'
 ro_only_cattle='false'
 ro_only_pig='false'
+
+
 ro_only_chicken='false'
+ro_only_mole_rat='false'
+ro_only_dog='false'
+
+ro_only_mouse_h3k27ac='false'
+ro_only_mouse_h3k27me3='false'
+ro_only_rhesus_h3k27ac='false'
+ro_only_rhesus_h3k27me3='true'
+ro_only_chicken_h3k27ac='false'
+ro_only_chicken_h3k27me3='false'
+
+
+max_train_examples=0 #1000000000 #8936  #4164 #  #4160 #10000
+
 optim_type='adamw' # 'adafactor' 'adamw' 'adamw_norm'
 
 
 # general info
-#wandb_project='pretraining' #'change_enformer_train' 'test_fangrui' 'array_tuning' 'rhesus' 'pretraining'
+# wandb_project='pretraining' #'change_enformer_train' 'test_fangrui' 'array_tuning' 'rhesus' 'pretraining'
 # wandb_project='change_enformer_train'
 # wandb_project='test_fangrui'
-wandb_project='compare_species'
+wandb_project='compare_species_finetune'
 task_type='basenji' # 'basenji', 'pretraining' 'rhesus_caudate_nucleus' 'rhesus_12'
-model_architecture='enformer_rewrite' # Options: 'enformer_rewrite' 'pretrained_enformer''enformer_pytorch' 'bert'  #
+model_architecture='enformer_rewrite' #'enformer_rewrite' # Options: 'enformer_rewrite' 'pretrained_enformer''enformer_pytorch' 'bert'  #
 wandb_offline='false'
 no_wandb='false'
-notes="pretrain_freeze"
+notes="change_lr"
 
 # pretraining
 pretrain_length=196 # 100 196
@@ -96,13 +113,13 @@ br_resid_pdrop=0
 br_attn_pdrop=0
 br_pretrain_tag='no_pretrain' # this variable can be 'no_pretrain', '3500', '6000', '7000'
 br_seq_len=196608
-br_freeze_pretrained_layers='false' #'True'# haven't figured uot how to use boolean so string for now 
+br_freeze_pretrained_layers='true' #'True'# haven't figured uot how to use boolean so string for now 
 br_unfreeze_pretrained_layers=0 # if this number more than 0 then unfreeze the pretrained layers after # iteration
 zero_last_layer='false' 
 
 
 # enformer
-efa_enformer_n_layer=10
+efa_enformer_n_layer=5
 efa_no_batch_norm='false'
 efa_no_residual='false'
 efa_change_attention_pool_to_max_pool='false'
@@ -122,10 +139,10 @@ ro_token_embd='false' #'true' 'false'
 ro_enformer_n_cnn_layer_coefficient=1
 
 # shared 
-ro_attention_type='enformer' # 'enformer', 'enformer_no_out', 'bert', 'performer','enformer_performer_attention''enformer_no_out_less_linear1''enformer_no_out_less_linear2' 
+ro_attention_type='enformer_no_out' # 'enformer', 'enformer_no_out', 'bert', 'performer','enformer_performer_attention''enformer_no_out_less_linear1''enformer_no_out_less_linear2' 
 ro_conv_type='enformer' # options: 'enformer_residual_resnet_kernel_pointwise', 'enformer_residual_resnet_kernel', 'enformer', 'enformer_max_pool', 'enformer_residual_for_pointwise_kernel', 'enformer_residual_for_kernel',  'enformer_residual_for_pointwise', 'bert_embd', 'bert_residual_pointwise', 'bert_max_pool', 'bert_atten_pool'
 ro_no_cut='false'
-ro_pretrained_pretraining='true'
+ro_pretrained_pretraining='false'
 # This one is middle 100k 
 #ro_pretrained_path='/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/offline-run-20220819_153046-2ge9740z/files/model'
 # This one is middle 896
@@ -167,7 +184,7 @@ ro_enformer_attn_dim_key=64
 ro_enformer_dropout_rate=0.4 #0.4
 ro_enformer_attn_dropout=0.05
 ro_enformer_pos_dropout=0.01
-ro_enformer_use_checkpointing='false'
+ro_enformer_use_checkpointing='true'
 ro_enformer_use_convnext='false'
 ro_enformer_num_downsamples=7    # genetic sequence is downsampled 2 ** 7 == 128x in default Enformer - can be changed for higher resolution
 ro_enformer_dim_divisible_by=128
@@ -261,14 +278,24 @@ python submit_basenji_combined.py \
 --task_type $task_type \
 --optim_type $optim_type \
 --grad_norm_clip $grad_norm_clip \
+--max_train_examples $max_train_examples \
 --include_mouse $include_mouse \
 --ro_only_mouse $ro_only_mouse \
+--ro_only_mouse_new $ro_only_mouse_new \
 --ro_only_rhesus $ro_only_rhesus \
+--ro_only_mouse_12 $ro_only_mouse_12 \
 --ro_only_cattle $ro_only_cattle \
 --ro_only_pig $ro_only_pig \
 --ro_only_chicken $ro_only_chicken \
 --ro_only_mole_rat $ro_only_mole_rat \
 --ro_only_human $ro_only_human \
+--ro_only_dog $ro_only_dog \
+--ro_only_mouse_h3k27ac $ro_only_mouse_h3k27ac \
+--ro_only_mouse_h3k27me3 $ro_only_mouse_h3k27me3 \
+--ro_only_rhesus_h3k27ac $ro_only_rhesus_h3k27ac \
+--ro_only_rhesus_h3k27me3 $ro_only_rhesus_h3k27me3 \
+--ro_only_chicken_h3k27ac $ro_only_chicken_h3k27ac \
+--ro_only_chicken_h3k27me3 $ro_only_chicken_h3k27me3 \
 --wandb_project $wandb_project \
 --logdir $logging_path \
 --pretrain_length $pretrain_length \

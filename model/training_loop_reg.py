@@ -135,7 +135,7 @@ class Trainer:
         wandb.init()
         
         def run_epoch(it_total=0, ex_total=0, max_examples=0):
-
+            
             ##########################################################################
             ex_initial = ex_total
             model.train
@@ -149,9 +149,12 @@ class Trainer:
 
             #Assuming progress bar is always TRUE
             if max_examples > 0:
-                length = max(len(loader), max_examples)
+                
+                length = min(len(loader), max_examples//config.batch_size)
+                
             else:
                 length = len(loader)
+            
             pbar = tqdm(enumerate(loader), total=length)
             running_loss = 0.0
             last_time = time.monotonic()
@@ -210,20 +213,53 @@ class Trainer:
 
             for it , one_seq in pbar:
                 
+                # if it == 10584:
+                #     # print("reach 10584")
+                #     break
+
                 x = one_seq[0]
                 x = convert45(x)#.long().clone().detach()
                 x = x.to(self.device)
 
                 targets = one_seq[1]#.clone().detach()
-                if config.only_rhesus: 
+                if config.only_rhesus or config.only_mouse_new or config.only_mouse_12 or config.only_cattle or config.only_dog or config.only_pig or config.only_chicken or config.only_mole_rat or config.only_chicken or config.only_mouse_h3k27ac or config.only_mouse_h3k27me3 or config.only_rhesus_h3k27ac or config.only_rhesus_h3k27me3 or config.only_chicken_h3k27ac or config.only_chicken_h3k27me3: 
                     targets = utils.extract_center(targets, 896)
-                targets = targets.to(self.device)
-
-                b,m,n = targets.size()
-                # targets = targets.view(b,m,n)
+                    # print("target", targets.size())
                 
+                # if config.only_mouse_h3k27ac:
+                #     targets = targets[:, 322, :]
+                #     print("target", targets.size())
+                
+                if config.only_rhesus_h3k27ac:
+                    targets = targets[:, :, 6]
+                if config.only_rhesus_h3k27me3:
+                    targets = targets[:, :, 11]
+                
+                if config.only_mouse_h3k27ac:
+                    targets = targets[:, :, 320]
+                if config.only_mouse_h3k27me3:
+                    # targets = targets[:, :, 368]
+                    targets = targets[:, :, 280]
+                # print("targets.size()",targets.size())
+
+
+                if config.only_chicken_h3k27ac:
+                    targets = targets[:, :, 0]
+                if config.only_chicken_h3k27me3:
+                    targets = targets[:, :, 1]
+                targets = targets.to(self.device)
+                # print("targets", targets.size())
+                
+                if config.only_rhesus_h3k27ac or config.only_rhesus_h3k27me3 or config.only_chicken_h3k27ac or config.only_chicken_h3k27me3 or config.only_mouse_h3k27ac or config.only_mouse_h3k27me3:
+                    b,m = targets.size()
+                    targets = targets.view(b,m,1)
+                else:
+                    b,m,n = targets.size()
+                
+                # logits=None
                 # forward the model
                 with torch.set_grad_enabled(True):
+                    '''
                     if config.lr_type=='cosine':
                         # print("enter cosine")
                         if config.lr_decay:
@@ -256,15 +292,34 @@ class Trainer:
                                 1.0, it_total / max(1.0, num_warmup_steps))
                             # learning_rate.assign(target_learning_rate * learning_rate_frac)
                             lr=(target_learning_rate * learning_rate_frac)
-                    # print("lr", lr) 
-
-                    if config.model_architecture=='enformer_pytorch' or config.model_architecture=='enformer_pytorch_adjust' or config.model_architecture=='pretrained_enformer': #or config.model_architecture=='enformer_rewrite':
+                    '''
+                    if max_examples==0 or max_examples>len(loader):
+                        # print("change to lan(loader)")
+                        max_examples=len(loader)* config.batch_size
+                    # print("max example ", max_examples)
+                    if ex_total < max_examples: #epoch < 1:
+                        lr = config.learning_rate*((ex_total+b)/max_examples)
+                        # print("lr", lr)
+                        # print("it_total/max_examples", it_total/max_examples)
+                    else :
+                        lr = config.learning_rate*(1- ((ex_total+b-max_examples)/(max_examples*(config.epochs-1))))
+                        # print("lr", lr)
+                        # print("ex_total", ex_total)
+                        # print("max_examples", max_examples)
+                        # print("(ex_total-max_examples)/(max_examples*(config.epochs-1))", (ex_total-max_examples)/(max_examples*(config.epochs-1)))
+                        # print("(it_total-1)/(max_examples*(config.epochs-1))", (it_total)/(max_examples*(config.epochs-1)))
+                    
+                    
+                    
+                    if config.to_train:
                         
-                        logits = model(x)['human']
-                        # print("logits", logits.size())
-                        # print("target", targets.size())
-                    else:
-                        logits = model(x,'human')
+                        if config.model_architecture=='enformer_pytorch' or config.model_architecture=='enformer_pytorch_adjust' or config.model_architecture=='pretrained_enformer': #or config.model_architecture=='enformer_rewrite':
+                            
+                            logits = model(x)['human']
+                            # print("logits", logits.size())
+                            # print("target", targets.size())
+                        else:
+                            logits = model(x,'human')
                         
                     
                     #If we are given some desired targets also calculate the loss
@@ -283,22 +338,18 @@ class Trainer:
                         
                         optimizer.zero_grad() #Should this be like this or model.zero_grad()
 
-                        # a = torch.cuda.memory_allocated(0)
-                        # r = torch.cuda.memory_reserved(0)
-                        # print("before backward input")
-                        # print("allocated:", a)
-                        # print("reserved:", r)
+                        
                         gc.collect()
                         #BackwardPass: compute gradient of the loss with respect to model
                         loss.backward()
                         #gradient clipping
                         norm=utils.calculate_norm(model.parameters())
-                        # print("config.grad_norm_clip", config.grad_norm_clip)
+                        
                         torch.nn.utils.clip_grad_norm_(model.parameters(), config.grad_norm_clip)
 
                         norm=utils.calculate_norm(model.parameters())
-                        # print("after clip norm", norm)
-                        optimizer.step()  #update the parameters
+                        
+                        optimizer.step()  
                     
                     #Speed
                     current_time = time.monotonic()
@@ -317,11 +368,12 @@ class Trainer:
                         },
                         step=it_total)
                     writer.add_scalar('Loss', loss, it_total)
-                    writer.add_scalar('Learning rate',lr, it_total)
+                    
                     writer.add_scalar('Iteration/second', 1.0/delta_time, it_total)
                     it_total = it_total+1
                     ex_total += b
 
+                    
 
                     if config.freeze_pretrained_layers and it_total>config.unfreeze_pretrained_layers:
                         for name, param in model.named_parameters():
@@ -332,10 +384,19 @@ class Trainer:
                     #Returns the loses
                     running_loss += (loss.item() - running_loss)/min(it+1.0, 1000.0)
                     #pbar.set_description(f"epoch {epoch+1} iter {it}: train loss {loss.item():.5f}. , running loss {running_loss:0.5f}, Iteration/second {1.0/delta_time}")
+                    
+                    # print(" ex_total - ex_initial", ex_total - ex_initial )
+                    # print(" ex_total ", ex_total )
+                    # print(" ex_initial ", ex_initial )
                     pbar.set_description(f"epoch {epoch+1} iter {it}")
-                    if max_examples > 0 and ex_total - ex_initial > max_examples:
+                    # print(" ex_total - ex_initial", ex_total - ex_initial )
+                    # if max_examples > 0 and ex_total - ex_initial >= max_examples:
+                    #     print(" ex_total - ex_initial", ex_total - ex_initial )
+                    #     break
+                    if max_examples > 0 and ex_total - ex_initial == max_examples:
+                        # print(" ex_total - ex_initial", ex_total - ex_initial )
                         break
-
+                    
                 # torch.save(model, config.model_name)
                 
                 targets= targets.detach().cpu()
@@ -343,7 +404,7 @@ class Trainer:
                 
                 
                 
-                if it_total >2:
+                if it_total >2 and not logits ==None:
                     train_metric.update_state(targets, logits)
                     
                     train_metric_DNASE.update_state(targets[:,:,DNASE_index_1:DNASE_index_2], logits[:,:,DNASE_index_1:DNASE_index_2])
@@ -425,9 +486,34 @@ class Trainer:
                     x = x.to(self.device)
 
                     targets = one_seq[1].clone().detach()
-                    if config.only_rhesus: 
+                    if config.only_rhesus or config.only_mouse_new or config.only_mouse_12 or config.only_cattle or config.only_dog or config.only_pig or config.only_chicken or config.only_mole_rat or config.only_chicken or config.only_mouse_h3k27ac or config.only_mouse_h3k27me3 or config.only_rhesus_h3k27ac or config.only_rhesus_h3k27me3 or config.only_chicken_h3k27ac or config.only_chicken_h3k27me3: 
                         targets = utils.extract_center(targets, 896)
+                    
+                    if config.only_rhesus_h3k27ac:
+                        targets = targets[:, :, 6]
+                    if config.only_rhesus_h3k27me3:
+                        targets = targets[:, :, 11]
+                    
+                    if config.only_mouse_h3k27ac:
+                        targets = targets[:, :, 320]
+                    if config.only_mouse_h3k27me3:
+                        targets = targets[:, :, 280]
+                        # targets = targets[:, :, 368]
+
+
+                    if config.only_chicken_h3k27ac:
+                        targets = targets[:, :, 0]
+                    if config.only_chicken_h3k27me3:
+                        targets = targets[:, :, 1]
+                    # print("targets.size()",targets.size())
                     targets = targets.to(self.device)
+
+                    if config.only_rhesus_h3k27ac or config.only_rhesus_h3k27me3 or config.only_chicken_h3k27ac or config.only_chicken_h3k27me3 or config.only_mouse_h3k27ac or config.only_mouse_h3k27me3:
+                        b,m = targets.size()
+                        targets = targets.view(b,m,1)
+                    else:
+                        b,m,n = targets.size()
+
 
                     b, m, n = targets.size()
                     
@@ -481,7 +567,7 @@ class Trainer:
         it_total = 0
         ex_total = 0
         for epoch in range(config.epochs):
-
+            # print("extotal in epoch loop ", ex_total)
             it_total, ex_total = run_epoch(it_total, ex_total, config.max_train_examples)
 
 

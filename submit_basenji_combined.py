@@ -49,9 +49,22 @@ parser.add_argument('--fine_tune_human', type=str, default='false', choices=['tr
 parser.add_argument('--include_mouse', type=str, default='false', choices=['true', 'false'])
 parser.add_argument('--ro_only_human', type=str, default='false', choices=['true', 'false'])
 parser.add_argument('--ro_only_mouse', type=str, default='false', choices=['true', 'false'])
+parser.add_argument('--ro_only_mouse_new', type=str, default='false', choices=['true', 'false'])
 parser.add_argument('--ro_only_rhesus', type=str, default='false', choices=['true', 'false'])
+parser.add_argument('--ro_only_mouse_12', type=str, default='false', choices=['true', 'false'])
+
+parser.add_argument('--ro_only_mouse_h3k27ac', type=str, default='false', choices=['true', 'false'])
+parser.add_argument('--ro_only_mouse_h3k27me3', type=str, default='false', choices=['true', 'false'])
+parser.add_argument('--ro_only_rhesus_h3k27ac', type=str, default='false', choices=['true', 'false'])
+parser.add_argument('--ro_only_rhesus_h3k27me3', type=str, default='false', choices=['true', 'false'])
+parser.add_argument('--ro_only_chicken_h3k27ac', type=str, default='false', choices=['true', 'false'])
+parser.add_argument('--ro_only_chicken_h3k27me3', type=str, default='false', choices=['true', 'false'])
+
+
+
 parser.add_argument('--ro_only_cattle', type=str, default='false', choices=['true', 'false'])
 parser.add_argument('--ro_only_pig', type=str, default='false', choices=['true', 'false'])
+parser.add_argument('--ro_only_dog', type=str, default='false', choices=['true', 'false'])
 parser.add_argument('--ro_only_chicken', type=str, default='false', choices=['true', 'false'])
 parser.add_argument('--ro_only_mole_rat', type=str, default='false', choices=['true', 'false'])
 parser.add_argument('--notes', default=None,type=str, help='any special thing that this trial has')
@@ -176,10 +189,21 @@ args.fine_tune_human = args.fine_tune_human == 'true'
 
 args.ro_only_human = args.ro_only_human == 'true'
 args.ro_only_mouse = args.ro_only_mouse == 'true'
+args.ro_only_mouse_new = args.ro_only_mouse_new == 'true'
 args.ro_only_rhesus = args.ro_only_rhesus == 'true'
+args.ro_only_mouse_12 = args.ro_only_mouse_12 == 'true'
+
+args.ro_only_mouse_h3k27ac= args.ro_only_mouse_h3k27ac=='true'
+args.ro_only_mouse_h3k27me3 = args.ro_only_mouse_h3k27me3 == 'true'
+args.ro_only_rhesus_h3k27ac = args.ro_only_rhesus_h3k27ac == 'true'
+args.ro_only_rhesus_h3k27me3 = args.ro_only_rhesus_h3k27me3 == 'true'
+args.ro_only_chicken_h3k27ac = args.ro_only_chicken_h3k27ac == 'true'
+args.ro_only_chicken_h3k27me3 = args.ro_only_chicken_h3k27me3 == 'true'
+
 args.ro_only_mole_rat = args.ro_only_mole_rat == 'true'
 args.ro_only_chicken = args.ro_only_chicken == 'true'
 args.ro_only_pig = args.ro_only_pig == 'true'
+args.ro_only_dog = args.ro_only_dog == 'true'
 args.ro_only_cattle = args.ro_only_cattle == 'true'
 args.ro_token_embd = args.ro_token_embd == 'true'
 args.ro_posi_embd = args.ro_posi_embd == 'true'
@@ -250,6 +274,7 @@ efa_change_relative_positional_encod_to_normal = args.efa_change_relative_positi
 
 
 if args.task_type=='basenji':
+    # if args.ro_only_human:
     train_dataset = BasenjiDataset('human', 'train')  # -> returns a IterableDataset object
     validation_dataset = BasenjiDataset('human', 'valid')
 
@@ -258,10 +283,52 @@ if args.task_type=='basenji':
     if args.ro_only_mouse:
         train_dataset = BasenjiDataset('mouse', 'train')  # -> returns a IterableDataset object
         validation_dataset = BasenjiDataset('mouse', 'valid')
+    if args.ro_only_mouse_new:
+        train_dataset = BasenjiDataset('mouse_new', 'train', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")  # -> returns a IterableDataset object
+        validation_dataset = BasenjiDataset('mouse_new', 'valid', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")
     if args.ro_only_rhesus:
         train_dataset = BasenjiDataset('rhesus', 'train', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")  # -> returns a IterableDataset object
         validation_dataset = BasenjiDataset('rhesus', 'valid', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")
+
+    if args.ro_only_rhesus_h3k27ac or args.ro_only_rhesus_h3k27me3:
+        train_dataset = BasenjiDataset('rhesus', 'train', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")  # -> returns a IterableDataset object
+        validation_dataset = BasenjiDataset('rhesus', 'valid', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")
+        args.max_train_examples = 4164
+    if args.ro_only_chicken_h3k27ac or args.ro_only_chicken_h3k27me3:
+        train_dataset = BasenjiDataset('chicken_2', 'train', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")  # -> returns a IterableDataset object
+        validation_dataset = BasenjiDataset('chicken_2', 'valid', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")
+        args.max_train_examples = 4164
+    if args.ro_only_mouse_h3k27ac or args.ro_only_mouse_h3k27me3:
+        train_dataset = BasenjiDataset('mouse', 'train')  # -> returns a IterableDataset object
+        validation_dataset = BasenjiDataset('mouse', 'valid')
+        args.max_train_examples = 4164
+    # if args.ro_only_mouse_12:
+    #     train_dataset = BasenjiDataset('mouse', 'train')  # -> returns a IterableDataset object
+    #     validation_dataset = BasenjiDataset('mouse', 'valid')
+    #     args.max_train_examples = 8936
+    if args.ro_only_cattle:
+        train_dataset = BasenjiDataset('cattle_new', 'train', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")  # -> returns a IterableDataset object
+        validation_dataset = BasenjiDataset('cattle_new', 'valid', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")
+        args.max_train_examples = 8936
+    if args.ro_only_chicken:
+        train_dataset = BasenjiDataset('chicken', 'train', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")  # -> returns a IterableDataset object
+        validation_dataset = BasenjiDataset('chicken', 'valid', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")
     
+    if args.ro_only_pig:
+        train_dataset = BasenjiDataset('pig_new', 'train', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")  # -> returns a IterableDataset object
+        validation_dataset = BasenjiDataset('pig_new', 'valid', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")
+        args.max_train_examples = 8936
+    if args.ro_only_mole_rat:
+        train_dataset = BasenjiDataset('mole_rat', 'train', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")  # -> returns a IterableDataset object
+        validation_dataset = BasenjiDataset('mole_rat', 'valid', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")
+    if args.ro_only_dog:
+        train_dataset = BasenjiDataset('dog', 'train', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")  # -> returns a IterableDataset object
+        validation_dataset = BasenjiDataset('dog', 'valid', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")
+    if args.ro_only_mouse_12:
+        train_dataset = BasenjiDataset('mouse_12', 'train', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")  # -> returns a IterableDataset object
+        validation_dataset = BasenjiDataset('mouse_12', 'valid', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")
+        args.max_train_examples = 8936
+
 
 
 elif args.task_type=='pretraining':
@@ -317,7 +384,7 @@ if organism_tag=='human':
     exp_num = 5313
 
 
-
+print("args.model_architecture", args.model_architecture)
 if args.model_architecture == 'bert':
     
     BERT = bert_model.BERT
@@ -376,9 +443,6 @@ if args.model_architecture == 'bert':
         mconf = BERTConfig(n_input_val,n_output_val,seq_len=br_seq_len,n_attention_layer=br_n_attention_layer,n_head=br_n_head,n_embd=br_n_embd, attn_pdrop=br_attn_pdrop,resid_pdrop=br_resid_pdrop, embd_pdrop=br_embd_pdrop,exp_num=exp_num, freeze_pretrained_layer=args.freeze_pretrained_layers,pretrain_length=args.pretrain_length)
         model = BERT(mconf)    
         
-    
-            
-
 elif args.model_architecture == 'statespace':
     # get args that start with 'ss_'. Strip the 'ss_' from the front of the name.
     ss_prefix = 'ss_'
@@ -388,7 +452,7 @@ elif args.model_architecture == 'statespace':
     model_config = ss_model.SSModelConfig(**ss_config_args)
     model = ss_model.SSModel(model_config)
 
-elif args.model_architecture == 'enformer_pytorch':
+elif args.model_architecture =='enformer_pytorch':
     print("enter enformer_pytorch")
 
     model = Enformer.from_hparams(
@@ -400,7 +464,6 @@ elif args.model_architecture == 'enformer_pytorch':
     target_length = 896,
     
     )
-
 
 elif args.model_architecture == 'enformer_rewrite':
     print("enter enformer rewrite")
@@ -480,9 +543,10 @@ if args.task_type=='basenji':
         print("include mouse")
         Trainer = trainer_regression_human_mouse.Trainer
         TrainerConfig = trainer_regression_human_mouse.TrainerConfig
-    if args.ro_only_mouse or args.ro_only_cattle or args.ro_only_chicken or args.ro_only_mole_rat or args.ro_only_pig or args.ro_only_rhesus:
+    if args.ro_only_mouse or args.ro_only_mouse_new or args.ro_only_cattle or args.ro_only_chicken or args.ro_only_mole_rat or args.ro_only_pig or args.ro_only_mouse_12 or args.ro_only_rhesus or args.ro_only_dog or args.ro_only_mouse_h3k27ac or args.ro_only_mouse_h3k27me3 or args.ro_only_rhesus_h3k27ac or args.ro_only_rhesus_h3k27me3 or args.ro_only_chicken_h3k27ac or args.ro_only_chicken_h3k27me3:
         Trainer = trainer_regression.Trainer
         TrainerConfig = trainer_regression.TrainerConfig
+        print("match the trainger class ")
     # elif args.ro_only_rhesus:
     #     Trainer = trainer_regression_rhesus_nucleus.Trainer
     #     TrainerConfig = trainer_regression.TrainerConfig
@@ -550,15 +614,26 @@ tconf = TrainerConfig(epochs=epochs, batch_size=batch_size,
                     task_type=args.task_type,
                     only_human=args.ro_only_human,
                     only_mouse=args.ro_only_mouse,
+                    only_mouse_new=args.ro_only_mouse_new,
                     only_rhesus=args.ro_only_rhesus,
+                    only_mouse_12=args.ro_only_mouse_12,
                     only_pig=args.ro_only_pig,
+                    only_dog=args.ro_only_dog,
                     only_cattle=args.ro_only_cattle,
                     only_chicken=args.ro_only_chicken,
+                    only_mole_rat=args.ro_only_mole_rat,
+                    only_mouse_h3k27ac= args.ro_only_mouse_h3k27ac,
+                    only_mouse_h3k27me3= args.ro_only_mouse_h3k27me3,
+                    only_rhesus_h3k27ac = args.ro_only_rhesus_h3k27ac,
+                    only_rhesus_h3k27me3 = args.ro_only_rhesus_h3k27me3,
+                    only_chicken_h3k27ac = args.ro_only_chicken_h3k27ac,
+                    only_chicken_h3k27me3 = args.ro_only_chicken_h3k27me3,
+
                     )
 
 if args.task_type=='basenji':
     trainer = Trainer(model, train_dataset, validation_dataset, tconf, mouse_train_dataset=mouse_train_dataset, mouse_validation_dataset=mouse_validation_dataset)
-    
+    print("trainer", trainer)
 elif args.task_type=='pretraining':
     trainer = Trainer(model=model, train_dataset=train_dataset, config=tconf)
 
