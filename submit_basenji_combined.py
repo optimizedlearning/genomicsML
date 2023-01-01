@@ -8,6 +8,7 @@ import os
 import model.model_basenji as bert_model
 import model.ss_model as ss_model
 import model.training_loop_reg as trainer_regression
+import model.training_loop_reg_tracks as trainer_regression_tracks
 import model.training_loop_reg_human_mouse as trainer_regression_human_mouse
 import model.training_loop_reg_rhesus_nucleus as trainer_regression_rhesus_nucleus
 import model.training_loop as trainer_classification
@@ -73,6 +74,7 @@ parser.add_argument('--task_type', default='basenji',type=str, choices=['basenji
 parser.add_argument('--optim_type', default='adamw',type=str, choices=['adamw', 'adafactor','adamw_norm'])
 parser.add_argument('--weight_decay', type=float, default=0.01)
 parser.add_argument('--grad_norm_clip', type=float, default=0.2)
+parser.add_argument('--num_tracks', type=int, default=1642)
 parser.add_argument('--freeze_pretrained_layers_test', default='false',type=str, choices=['true', 'false'])
 parser.add_argument('--both_middle_100k', default='false',type=str, choices=['true', 'false'])
 parser.add_argument('--no_pretrain_last_layer', default='false',type=str, choices=['true', 'false'])
@@ -547,6 +549,11 @@ if args.task_type=='basenji':
         Trainer = trainer_regression.Trainer
         TrainerConfig = trainer_regression.TrainerConfig
         print("match the trainger class ")
+        if args.ro_only_mouse and (not args.num_tracks==0):
+            Trainer = trainer_regression_tracks.Trainer
+            TrainerConfig = trainer_regression_tracks.TrainerConfig
+            args.max_train_examples = 4164
+            print("num_tracks", args.num_tracks)
     # elif args.ro_only_rhesus:
     #     Trainer = trainer_regression_rhesus_nucleus.Trainer
     #     TrainerConfig = trainer_regression.TrainerConfig
@@ -632,7 +639,7 @@ tconf = TrainerConfig(epochs=epochs, batch_size=batch_size,
                     )
 
 if args.task_type=='basenji':
-    trainer = Trainer(model, train_dataset, validation_dataset, tconf, mouse_train_dataset=mouse_train_dataset, mouse_validation_dataset=mouse_validation_dataset)
+    trainer = Trainer(model, train_dataset, validation_dataset, tconf, mouse_train_dataset=mouse_train_dataset, mouse_validation_dataset=mouse_validation_dataset, num_tracks=args.num_tracks)
     print("trainer", trainer)
 elif args.task_type=='pretraining':
     trainer = Trainer(model=model, train_dataset=train_dataset, config=tconf)

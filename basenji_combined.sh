@@ -43,14 +43,14 @@ module load tensorflow
 source env/bin/activate
 
 # Share variables
-lr=1e-5
+lr=1e-4
+weight_decay=0 #0.001 #0 #0.001 #0.01 #0.01 #
 batch_size=1 #1 #5
 numlines=10
 #numlines=8
 validation_numlines=2213
 #validation_numlines=4
 lr_type='cosine' # 'cosine' 'enformer'
-weight_decay=0.001 #0 #0.001 #0.01 #0.01 #
 grad_norm_clip=0.2 #0.05
 
 
@@ -64,7 +64,7 @@ to_train='true' # 'true' 'false'
 include_mouse='false'
 fine_tune_human='false'
 ro_only_human='false'
-ro_only_mouse='false'
+ro_only_mouse='true'
 ro_only_mouse_new='false'
 ro_only_rhesus='false'
 
@@ -80,7 +80,7 @@ ro_only_dog='false'
 ro_only_mouse_h3k27ac='false'
 ro_only_mouse_h3k27me3='false'
 ro_only_rhesus_h3k27ac='false'
-ro_only_rhesus_h3k27me3='true'
+ro_only_rhesus_h3k27me3='false'
 ro_only_chicken_h3k27ac='false'
 ro_only_chicken_h3k27me3='false'
 
@@ -93,13 +93,16 @@ optim_type='adamw' # 'adafactor' 'adamw' 'adamw_norm'
 # general info
 # wandb_project='pretraining' #'change_enformer_train' 'test_fangrui' 'array_tuning' 'rhesus' 'pretraining'
 # wandb_project='change_enformer_train'
-# wandb_project='test_fangrui'
-wandb_project='compare_species_finetune'
-task_type='basenji' # 'basenji', 'pretraining' 'rhesus_caudate_nucleus' 'rhesus_12'
+wandb_project='test_fangrui'
+# wandb_project='compare_num_tracks'
+# wandb_project='multi_track_pretrain'
+# wandb_project='compare_species_finetune'
+task_type='basenji' #'basenji' # 'basenji', 'pretraining' 'rhesus_caudate_nucleus' 'rhesus_12'
 model_architecture='enformer_rewrite' #'enformer_rewrite' # Options: 'enformer_rewrite' 'pretrained_enformer''enformer_pytorch' 'bert'  #
 wandb_offline='false'
 no_wandb='false'
 notes="change_lr"
+num_tracks=1500 #1641 #100 #50 # 100,500,1000
 
 # pretraining
 pretrain_length=196 # 100 196
@@ -119,7 +122,7 @@ zero_last_layer='false'
 
 
 # enformer
-efa_enformer_n_layer=5
+efa_enformer_n_layer=4
 efa_no_batch_norm='false'
 efa_no_residual='false'
 efa_change_attention_pool_to_max_pool='false'
@@ -156,7 +159,9 @@ ro_pretrained_pretraining='false'
 # This is from enformer basenji model on human - no final pointwise
 # ro_pretrained_path='/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/run-20220715_140747-rnp2e0pe/files/model'
 # This is from enformer basenji model on human new
-ro_pretrained_path='/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/run-20220907_221648-2xxlvw2x/files/model'
+# ro_pretrained_path='/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/run-20220907_221648-2xxlvw2x/files/model'
+# This is from enformer basenji model on human new no cut 
+ro_pretrained_path='/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/run-20221023_194124-2uududie/files/model'
 no_pretrain_last_layer='false' 
 ro_crop_7='false'
 
@@ -280,6 +285,7 @@ python submit_basenji_combined.py \
 --grad_norm_clip $grad_norm_clip \
 --max_train_examples $max_train_examples \
 --include_mouse $include_mouse \
+--num_tracks $num_tracks \
 --ro_only_mouse $ro_only_mouse \
 --ro_only_mouse_new $ro_only_mouse_new \
 --ro_only_rhesus $ro_only_rhesus \
