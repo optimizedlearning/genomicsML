@@ -20,8 +20,19 @@ import model.adamw_norm as adamw_norm
 from enformer_pytorch.data import str_to_one_hot, seq_indices_to_one_hot
 import kipoiseq
 from kipoiseq import Interval
+import matplotlib.pyplot as plt
+import numpy as np 
+import seaborn as sns
 
-
+# helper functions 
+def plot_tracks(tracks, interval, height=1.5):
+  fig, axes = plt.subplots(len(tracks), 1, figsize=(20, height * len(tracks)), sharex=True)
+  for ax, (title, y) in zip(axes, tracks.items()):
+    ax.fill_between(np.linspace(interval.start, interval.end, num=len(y)), y)
+    ax.set_title(title)
+    sns.despine(top=True, right=True, bottom=True)
+  ax.set_xlabel(str(interval))
+  plt.tight_layout()
 
 class ScoreConfig:
     # optimization parameters
@@ -85,39 +96,35 @@ class InputGradient:
         
         pbar = tqdm(enumerate(loader), total=num_example)
         
-        # for it , one_seq in pbar:
-        for it, one_seq in pbar:
-            if it == 0:
-                def convert45(sequence):
-                    """Convert a 4 base letter sequence to 4-row x-cols hot coded sequence"""
-                    sequence[sequence == 5] = 4
-                    return sequence
-                
-                x = one_seq[0]
-                x = convert45(x)#.long().clone().detach()
-                # print("x",x)
-                x= seq_indices_to_one_hot(x)
-
-                x = x.to(self.device)
-                model.to(self.device)
-                x.requires_grad = True
-                # targets = one_seq[1]#.clone().detach()
-                # print(model)
-                prediction = model(x,'human')
-                # print("prediction",prediction)
-                prediction= prediction[0]
-                prediction[0][0].backward()
-                # print("x.weight.grad",x.grad)
-                # print("x.grad[0] ", x.grad[0].size())
-                # print("x.grad[0]",x.grad[0])
-                
-                input_grad=torch.mul(x.grad[0], x[0])
-                # print("input_grad",input_grad.size())
-                input_grad=torch.sum(input_grad, 1)
-                print("input_grad",input_grad.size())
-                print(input_grad)
+        target_interval = kipoiseq.Interval('chr12', 54_223_589, 54_338_277)  # @param
+        # print("target_interval",x)
+        fasta_file= '/projectnb/aclab/genome_ref/human/hg38.fa'
+        fasta_extractor = kipoiseq.extractors.fasta.FastaStringExtractor(fasta_file)
+        SEQUENCE_LENGTH=196608
+        x = fasta_extractor.extract(target_interval.resize(SEQUENCE_LENGTH))
         
+        x= str_to_one_hot(x)
+        x = x[None, :]
+        print("x",x.size())
+        x = x.to(self.device)
+        model.to(self.device)
+        x.requires_grad = True
+        prediction = model(x,'human')
+        prediction= prediction[0]
+        prediction[0][0].backward()
+        # print("x.weight.grad",x.grad)
+        # print("x.grad[0] ", x.grad[0].size())
+        # print("x.grad[0]",x.grad[0])
         
+        input_grad=torch.mul(x.grad[0], x[0])
+        # print("input_grad",input_grad.size())
+        input_grad=torch.sum(input_grad, 1)
+        print("input_grad",input_grad.size())
+        print(input_grad)
+        tracks = {'CAGE predictions': prediction[:, 4828],
+          'Enformer gradient*input': np.minimum(input_grad, 0.03)}
+        plot_tracks(tracks, target_interval)
+       
         
         
 class AttentionAvg:
@@ -167,40 +174,17 @@ class AttentionAvg:
         print("x",x.size())
         x = x.to(self.device)
         model.to(self.device)
+        x.requires_grad = True
         prediction = model(x,'human')
+        prediction= prediction[0]
+        prediction[0][0].backward()
+        # print("x.weight.grad",x.grad)
+        # print("x.grad[0] ", x.grad[0].size())
+        # print("x.grad[0]",x.grad[0])
         
-        # for it , one_seq in pbar:
-        # for it, one_seq in pbar:
-        #     if it == 0:
-        #         def convert45(sequence):
-        #             """Convert a 4 base letter sequence to 4-row x-cols hot coded sequence"""
-        #             sequence[sequence == 5] = 4
-        #             return sequence
-                
-        #         x = one_seq[0]
-        #         x = convert45(x)#.long().clone().detach()
-        #         # print("x",x)
-        #         x= seq_indices_to_one_hot(x)
-
-        #         x = x.to(self.device)
-        #         model.to(self.device)
-                
-        #         # print(model)
-        #         prediction = model(x,'human')
-        #         # print("prediction",prediction)
-        #         prediction= prediction[0]
-        #         prediction[0][0].backward()
-        #         # print("x.weight.grad",x.grad)
-        #         # print("x.grad[0] ", x.grad[0].size())
-        #         # print("x.grad[0]",x.grad[0])
-                
-        #         input_grad=torch.mul(x.grad[0], x[0])
-        #         # print("input_grad",input_grad.size())
-        #         input_grad=torch.sum(input_grad, 1)
-        #         print("input_grad",input_grad.size())
-        #         print(input_grad)
-        
-        
-        
-        
+        input_grad=torch.mul(x.grad[0], x[0])
+        # print("input_grad",input_grad.size())
+        input_grad=torch.sum(input_grad, 1)
+        print("input_grad",input_grad.size())
+        print(input_grad)
         
