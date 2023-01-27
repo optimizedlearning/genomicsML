@@ -360,14 +360,10 @@ def examples_in_shards(shards):
 
         return int(math.ceil(file_size / (1+entry_size)))
 
-    length = get_num_entries(shards[0])
-    if len(shards) == 1:
-        return length
-    else:
-        # deal with possibly smaller final file:
-        length = length * (len(shards)-1)
-        length = length + get_num_entries(shards[-1])
-        return length
+    length = 0
+    for shard in shards:
+        length += get_num_entries(shards)
+    return length
 
 
 class BasenjiDataset(IterableDataset):
@@ -389,8 +385,12 @@ class BasenjiDataset(IterableDataset):
         self.full_shard_paths = [os.path.join(self.shard_dir, filename) for filename in self.shard_names]
         self.size=10
 
+        self.cached_length = None
+
     def __len__(self):
-        return examples_in_shards(self.full_shard_paths)
+        if self.cached_length is None:
+            self.cached_length = examples_in_shards(self.full_shard_paths)
+        return self.cached_length
     def __iter__(self):
 
         # deal with potential num_workers
@@ -419,8 +419,12 @@ class BasenjiIterator:
 
         self.current_shard_id = 0
         self.shard_fp = open(self.shards[self.current_shard_id], 'rb')
+        self.cached_length = None
 
     def __len__(self):
+        if self.cached_length is None
+            self.cached_length  = examples_in_shards(self.shards)
+        return self.cached_length
         #ok this maye be only an estimate...
 
         if len(self.shards) == 0:
