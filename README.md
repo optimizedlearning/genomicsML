@@ -47,7 +47,7 @@ The main options I editing are type of attention layer with the parameter "ro_at
 
 ## Files orgainization 
 
-There are 5 groups of file that are used in each training jobs. 1. model files(e.g. `model/model_basenji_rewrite.py`) 2. training loop file.(e.g. `model/training_loop_reg.py`) 3. dataset loop file.(`loader/pickledataset`) 4. a python file that combines all factors together(`submit_basenji_combined.py`) 5. bash command file that runs the python combine file.(`basenji_combined.sh`) 
+There are 5 groups of file that are used in each training jobs. 1. model files(e.g. `model/model_basenji_rewrite.py`) 2. training loop file.(e.g. `model/training_loop_reg.py`) 3. dataset loop file.(`loader/expanded_basenji.py`) 4. a python file that combines all factors together(`submit_basenji_combined.py`) 5. bash command file that runs the python combine file.(`basenji_combined.sh`) 
 
 ## To train a model what you need to do
 1. to train a model in the interactive session
