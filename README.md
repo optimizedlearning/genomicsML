@@ -45,5 +45,17 @@ The parameter "model_architecture" will switch the model file it uses. There are
 
 The main options I editing are type of attention layer with the parameter "ro_attention_type"line90, type of conv layer with the parameter "ro_conv_type" line91. I put the options for each in comment in the same line. Each of those options correspond to one layer class in the enformer_rewrite.py. 
 
+## Files orgainization 
+
+There are 5 groups of file that are used in each training jobs. 1. model files(e.g. `model/model_basenji_rewrite.py`) 2. training loop file.(e.g. `model/training_loop_reg.py`) 3. dataset loop file.(`loader/pickledataset`) 4. a python file that combines all factors together(`submit_basenji_combined.py`) 5. bash command file that runs the python combine file.(`basenji_combined.sh`) 
+
+## To train a model what you need to do
+1. to train a model in the interactive session
+The command `bash basenji_combined.sh` can help you launch a training job after you enter the parameters you want inside `basenji_combined.sh`. When you do `bash basenji_combined.sh`what will happen is that it will collect the parameters you enter and then run the `submit_basenji_combined.py` with the parameter you give e.g. learning_rate=1e-4.  
+When the file `submit_basenji_combined.py` is runnning, it will first create according to the parameters a dataset for training(e.g. `train_dataset = BasenjiDataset('human', 'train')`), a model(e.g. `mconf = our_model_rewrite.BERTConfig(task_type=args.task_type,...); model = our_model_rewrite.BERT_rewrite(mconf)`), and a trainer which is a python file that manage how model weights are updated every iteration(e.g. `Trainer = trainer_regression.Trainer; TrainerConfig = trainer_regression.TrainerConfig`). Then it will use the dataset, model, and training to train with the code at the very end `trainer.train()`. 
+
+2. to submit a job to the SCC gpu queue
+Method1: You can use `qsub basenji_combined.sh`. This will send this job to the SCC job queue. 
+Method2: You can also use `bash genetic_submit.sh basenji_combined.sh`which is the same as the previous one but the only difference is that it can create a copy of the `basenji_combined.sh` that you send so that you can keep it for future reference. 
 
 
