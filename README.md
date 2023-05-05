@@ -59,3 +59,19 @@ Method1: You can use `qsub basenji_combined.sh`. This will send this job to the 
 Method2: You can also use `bash genetic_submit.sh basenji_combined.sh`which is the same as the previous one but the only difference is that it can create a copy of the `basenji_combined.sh` that you send so that you can keep it for future reference. 
 
 
+## Playbook
+
+(example, to be deleted probably)
+# Figure 1:
+to generate data a species/track pair, edit the variable $species nd $track `launch.sh` to be e.g. mouse/adipose_1 and then run:
+```
+qsub launch.sh
+```
+Do this for all pairs to make all the data.
+Make sure to check  wandb configs to identify which plot is for which data. The relevant config keys are  "speciesv3" and "tackv434".
+
+
+
+
+
+
