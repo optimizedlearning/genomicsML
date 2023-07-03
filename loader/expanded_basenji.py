@@ -24,8 +24,8 @@ import math
 
 
 _BASENJI_INPUT = "basenji/data"
-_BASNEJI_OUTPUT = "/projectnb/aclab/datasets/basenji/expanded"
-# _BASNEJI_OUTPUT = "/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/"
+# _BASNEJI_OUTPUT = "/projectnb/aclab/datasets/basenji/expanded"
+_BASNEJI_OUTPUT = "/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/"
 _GENOME_DIRECTORY = "/projectnb2/aclab/genome_ref"
 _DEFAULT_SEQ_LENGTH = 196_608
 # vocab
@@ -68,7 +68,8 @@ def build_index(df, genome, shard_length=20):
     for idx, row in df.iterrows():
         chrname, start, end, split = row
         #  for some ungodly reason sometimes the sequence is a little bit off....
-        for offset in range(max(0, start - 2) - start, 3):
+        # for offset in range(max(0, start - 2) - start, 3):
+        for offset in range(max(0, start - 5) - start, 5):
             sequence = extract_sequence(chrname, start+offset, end+offset, genome)
             shard = extract_shard(sequence, shard_length)
             # we include these in the value at this key for debugging purposes, not really needed
@@ -94,7 +95,11 @@ def lookup_array(index, sequence_array, **debug_kwargs):
     sequence_string = decode_sequence(sequence_array)
     shard_length = index['shard_length']
     genome = index['genome']
+    
     shard = sequence_string[:shard_length]
+    print("shard",shard)
+    # print("index",index)
+    # print()
     assert shard in index, f"couldn't find a entry for {sequence_string[0:1000]}!\ndebugging info: {debug_kwargs}"
     candidates = index[shard]
     if len(candidates) == 1:
@@ -172,13 +177,27 @@ def verify_sequence(expanded_array, original_array, offset, **kwargs):
 
 
 def get_genome(organism):
+    print("organism is ",organism)
     if organism == 'human':
         genome_path = os.path.join(_GENOME_DIRECTORY, 'human', 'hg38.fa')
     elif organism == 'mouse':
         genome_path = os.path.join(_GENOME_DIRECTORY, 'mouse', 'mm10.fa')
     elif organism == 'rhesus':
         genome_path = '/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji_data_generation/basenji/data/rheMac3.fa'
-    
+    elif organism == 'rhesus_new':
+        genome_path = '/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji_data_generation/basenji/tutorials/rhesus_genome_fasta_10/rheMac10.fa'
+    elif organism == 'chicken' or organism == 'chicken_2'or organism == 'chicken_4'or organism == 'chicken_3'or organism == 'chicken_5_June8':
+        genome_path = '/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/species/cattle_pig_chicken/chicken/genome_fasta/galGal6.fa'
+    elif organism == 'cattle' or organism == 'cattle_new'or organism == 'cattle_nooverlap':
+        genome_path = '/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/species/cattle_pig_chicken/cattle/genome_fasta/bosTau9.fa'
+    elif organism == 'dog':
+        genome_path = '/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/species/dog/genome_fasta/canFam3.fa'
+    elif organism == 'pig' or organism == 'pig_new' or organism == 'pig_nooverlap':
+        genome_path = '/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/species/cattle_pig_chicken/pig/genome_fasta/susScr11.fa'
+    elif organism == 'mole_rat':
+        genome_path = '/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/species/mole_rat/genome_fasta/hetGla2.fa'
+    elif organism == 'mouse'  or organism =='mouse_12' or organism =='mouse_12_nooverlap':
+        genome_path = '/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/species_2/mouse/genome_fasta/mm39.fa'
     else:
         raise TypeError('unknown organism: f{organism}')
 
@@ -189,7 +208,9 @@ def get_genome(organism):
 
 def get_bedfile(directory, organism, split):
     bed_dir = organism_path(directory, organism)
+    # if using the reassign ones change this file name setting to sequences_reassigned.bed
     bed_path = os.path.join(bed_dir, 'sequences.bed')
+    # bed_path = os.path.join(bed_dir, 'sequences_reassigned.bed')
 
     df = pd.read_csv(bed_path, sep='\t', header=None)
     df = df[df[3] == split]
@@ -299,6 +320,7 @@ def generate_split(input_dir,
     genome = get_genome(organism)
     bed_file = get_bedfile(input_dir, organism, split)
     print("building index...")
+    print("bed_file",bed_file)
     index = build_index(bed_file, genome)
     print("done!")
     current_shard_index = 0
@@ -357,16 +379,30 @@ def examples_in_shards(shards):
         fp.seek(0, 2)
         file_size = fp.tell()
         fp.close()
+        # print("file_size", file_size)
+        # print("entry_size", entry_size)
+        # print("int(math.ceil(file_size / (1+entry_size)))", int(math.ceil(file_size / (1+entry_size))))
 
         return int(math.ceil(file_size / (1+entry_size)))
 
     length = get_num_entries(shards[0])
+    
+    # print("len(shards)", len(shards))
+    # print("length",length)
+    # print("shards",shards)
+    length=0
+    for shard in shards:
+        length = length+get_num_entries(shard)
+    
+    # print("length", length)
+    return length
     if len(shards) == 1:
         return length
     else:
         # deal with possibly smaller final file:
         length = length * (len(shards)-1)
         length = length + get_num_entries(shards[-1])
+        print("shard not 1 length",length)
         return length
 
 
@@ -388,6 +424,9 @@ class BasenjiDataset(IterableDataset):
 
         self.full_shard_paths = [os.path.join(self.shard_dir, filename) for filename in self.shard_names]
         self.size=10
+        # if organism=='mouse' or organism=='human':
+        print("change data dir", self.data_dir)
+        #     self.data_dir= "/projectnb/aclab/datasets/basenji/expanded"
 
     def __len__(self):
         return examples_in_shards(self.full_shard_paths)
@@ -395,6 +434,7 @@ class BasenjiDataset(IterableDataset):
 
         # deal with potential num_workers
         worker_info = torch.utils.data.get_worker_info()
+        print("worker_info", worker_info)
         if worker_info is None:
             # there is no multiprocessing
             useable_shards = self.full_shard_paths

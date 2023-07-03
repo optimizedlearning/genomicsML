@@ -181,7 +181,14 @@ def get_genome(organism):
         genome_path = os.path.join(_GENOME_DIRECTORY, 'human', 'hg38.fa')
     elif organism == 'mouse':
         genome_path = os.path.join(_GENOME_DIRECTORY, 'mouse', 'mm10.fa')
+    elif organism == 'rhesus':
+        # genome_path = '/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji_data_generation/basenji/data/rheMac3.fa'
+        genome_path = '/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji_data_generation/basenji/tutorials/rhesus_genome_fasta_10/rheMac10.fa'
+    elif organism == 'chicken':
+        genome_path = '/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/species/cattle_pig_chicken/chicken/genome_fasta/galGal6.fa'
+    
     else:
+        print("organism", organism )
         raise TypeError('unknown organism: f{organism}')
 
     genome = Fasta(genome_path, sequence_always_upper=True)
@@ -317,9 +324,10 @@ def generate_split(input_dir,
 
         expand_info = expand_sequence(bed_row, genome, sequence_length)
         expand_info['target'] = target
-
-        expanded_sequence = encode_sequence_as_array(expand_info['sequence'])
-        expand_info['sequence'] = expanded_sequence
+        
+        # expanded_sequence = encode_sequence_as_array(expand_info['sequence'])
+        # expand_info['sequence'] = expanded_sequence
+        # expand_info['sequence'] = expanded_sequence
 
         expand_info['chr'] = get_standardized_chr_name(expand_info['chr'])
 
@@ -475,7 +483,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='expand the basenji dataset')
 
     parser.add_argument('--input_dir', type=str, default= _BASENJI_INPUT)
-    parser.add_argument('--organism', type=str, default='human')
+    parser.add_argument('--organism', type=str, default='rhesus')
     parser.add_argument('--sequence_length', type=int, default=_DEFAULT_SEQ_LENGTH)
     parser.add_argument('--shard_size', type=int, default=8, help='shard size in GB')
     parser.add_argument('--output_dir', type=str, default=_BASNEJI_OUTPUT, help='where to store the output')
