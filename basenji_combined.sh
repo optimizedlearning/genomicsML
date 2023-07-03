@@ -156,7 +156,7 @@ zero_last_layer='false'
 
 
 # enformer
-efa_enformer_n_layer=10
+efa_enformer_n_layer=11
 efa_no_batch_norm='false'
 efa_no_residual='false'
 efa_change_attention_pool_to_max_pool='false'

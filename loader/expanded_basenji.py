@@ -373,6 +373,7 @@ def examples_in_shards(shards):
         return 0 # this really shouldn't happen
 
     def get_num_entries(path):
+        # print("path", path)
         fp = open(path, 'rb')
         _ = pickle.load(fp)
         entry_size = fp.tell()
@@ -387,7 +388,7 @@ def examples_in_shards(shards):
 
     length = 0
     for shard in shards:
-        length += get_num_entries(shards)
+        length += get_num_entries(shard)
     return length
 
 
@@ -410,7 +411,7 @@ class BasenjiDataset(IterableDataset):
         self.full_shard_paths = [os.path.join(self.shard_dir, filename) for filename in self.shard_names]
         self.size=10
         # if organism=='mouse' or organism=='human':
-        print("change data dir", self.data_dir)
+        # print("change data dir", self.data_dir)
         #     self.data_dir= "/projectnb/aclab/datasets/basenji/expanded"
 
         self.cached_length = None
