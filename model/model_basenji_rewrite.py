@@ -19,11 +19,11 @@ import math
 from torch.utils.checkpoint import checkpoint_sequential
 from enformer_pytorch.data import str_to_one_hot, seq_indices_to_one_hot
 
-from enformer_pytorch import Enformer
+# from enformer_pytorch import Enformer
 
 
-from performer_pytorch.performer_pytorch import PerformerLM, Performer, FastAttention, CrossAttention, ProjectionUpdater
-from performer_pytorch.performer_pytorch import SelfAttention as Performer_SelfAttention
+# from performer_pytorch.performer_pytorch import PerformerLM, Performer, FastAttention, CrossAttention, ProjectionUpdater
+# from performer_pytorch.performer_pytorch import SelfAttention as Performer_SelfAttention
 
 
 
@@ -256,8 +256,7 @@ class Attention(nn.Module):
         self.rel_content_bias = nn.Parameter(torch.randn(1, heads, 1, dim_key))
         self.rel_pos_bias = nn.Parameter(torch.randn(1, heads, 1, dim_key))
 
-        # dropouts
-
+        
         self.pos_dropout = nn.Dropout(pos_dropout)
         self.attn_dropout = nn.Dropout(dropout)
 
@@ -340,7 +339,6 @@ class Attention_no_posisiton_embd(nn.Module):
 
         # content_logits = einsum('b h i d, b h j d -> b h i j', q + self.rel_content_bias, k)
         content_logits = einsum('b h i d, b h j d -> b h i j', q, k)
-
 
 
         # positions = get_positional_embed(n, self.num_rel_pos_features, device)
@@ -931,6 +929,8 @@ class Conv_Embedding_enformer_no_cut(nn.Module):
 ##########################
 
 class Attention_no_out(nn.Module):
+# class Attention_no_out(nn.Sequential):
+    
     def __init__(
         self,
         dim,
@@ -963,7 +963,9 @@ class Attention_no_out(nn.Module):
         self.rel_pos_bias = nn.Parameter(torch.randn(1, heads, 1, dim_key))
 
         # dropouts
-
+        
+        # print("pos_dropout", pos_dropout)
+        # print("dropout", dropout)
         self.pos_dropout = nn.Dropout(pos_dropout)
         self.attn_dropout = nn.Dropout(dropout)
 
@@ -996,13 +998,15 @@ class Attention_no_out(nn.Module):
         out = rearrange(out, 'b h n d -> b n (h d)')
         return out#self.to_out(out)
 
-class Attention_Embedding_enformer(nn.Module):
+# class Attention_Embedding_enformer(nn.Module):
+class Attention_Embedding_enformer(nn.Sequential):
     def __init__(self, config):
         super().__init__()
         self.dim= config.enformer_dim
+        self.len= 0
         transformer = []
         for _ in range(config.enformer_depth):
-            
+            self.len= self.len+1
             transformer.append(nn.Sequential(
                 Residual(nn.Sequential(
                     nn.LayerNorm(self.dim),
@@ -1031,8 +1035,12 @@ class Attention_Embedding_enformer(nn.Module):
     def forward(self, x):
         x = self.transformer(x)
         return x
+    # def len(self):
+    #     return self.len
 
-class Attention_Embedding_enformer_no_out(nn.Module):
+# class Attention_Embedding_enformer_no_out(nn.Module):
+class Attention_Embedding_enformer_no_out(nn.Sequential):
+    
     def __init__(self, config):
         super().__init__()
         self.dim= config.enformer_dim
@@ -1403,7 +1411,7 @@ class BERT_rewrite(nn.Module):
         
         self.filter_list = exponential_linspace_int(half_dim, self.dim, num = num, divisible_by = config.enformer_dim_divisible_by)
         self.filter_list = [half_dim, *self.filter_list]
-        print("self.filter_list",self.filter_list)
+        # print("self.filter_list",self.filter_list)
 
         if config.conv_type =='bert': 
             self.acnn = Conv_Embedding(config)
@@ -1444,7 +1452,7 @@ class BERT_rewrite(nn.Module):
             self.attention = Attention_Embedding_enformer(config)
 
         elif config.attention_type =='enformer_no_out':
-            print("initialize enformer attention")
+            print("initialize enformer attention no out")
             self.attention = Attention_Embedding_enformer_no_out(config)
 
         elif config.attention_type =='enformer_performer_attention':
@@ -1487,6 +1495,7 @@ class BERT_rewrite(nn.Module):
         # final pointwise 
         ##########################
         # this only works when the self.enformer_dim = self. n_embd
+        print("self.config.final_pointwise",self.config.final_pointwise)
         if self.config.final_pointwise:
             print("final pointwise init")
             self.final_pointwise = nn.Sequential(
@@ -1504,9 +1513,11 @@ class BERT_rewrite(nn.Module):
                 if self.config.include_mouse==False:
                     if self.config.only_human:
                         if self.config.conv_type=='bert_100k':
-                            self.last_layer=nn.Linear(self.dim*2, 2688)
-                        elif self.config.conv_type=='enformer_no_cut' or self.config.conv_type=='enformer':
-                            self.last_layer=nn.Linear(self.dim*2, 3036)
+                            self.last_layer=nn.Linear(self.dim*2, 2688) # i doubt these two lines are correct, i think this should be 5313 not 2688
+                        elif self.config.conv_type=='enformer_no_cut': 
+                            self.last_layer=nn.Linear(self.dim*2, 3036) # i doubt these two lines are correct, i think this should be 5313 not 3036
+                        elif self.config.conv_type=='enformer':
+                            self.last_layer=nn.Linear(self.dim*2, 5313)
                         print("basenji mouse false")
                     elif self.config.only_mouse:
                         self.last_layer=nn.Linear(self.dim*2, 1643)
@@ -1541,6 +1552,12 @@ class BERT_rewrite(nn.Module):
                     elif self.config.only_mouse:
                         if self.config.conv_type=='enformer':
                             self.last_layer=nn.Linear(self.dim, 1643)
+                    elif self.config.only_mouse_new:
+                        if self.config.conv_type=='enformer':
+                            self.last_layer=nn.Linear(self.dim, 13)
+                    elif self.config.only_mouse_12:
+                        if self.config.conv_type=='enformer':
+                            self.last_layer=nn.Linear(self.dim, 11)
                     elif self.config.only_rhesus:
                         if self.config.conv_type=='enformer':
                             self.last_layer=nn.Linear(self.dim, 12)
@@ -1549,13 +1566,20 @@ class BERT_rewrite(nn.Module):
                             self.last_layer=nn.Linear(self.dim, 1)
                     elif self.config.only_cattle:
                         if self.config.conv_type=='enformer':
-                            self.last_layer=nn.Linear(self.dim, 1)
+                            self.last_layer=nn.Linear(self.dim, 13)
                     elif self.config.only_pig:
                         if self.config.conv_type=='enformer':
-                            self.last_layer=nn.Linear(self.dim, 1)
+                            self.last_layer=nn.Linear(self.dim, 13)
                     elif self.config.only_chicken:
                         if self.config.conv_type=='enformer':
+                            self.last_layer=nn.Linear(self.dim, 31)
+                    elif self.config.only_dog:
+                        if self.config.conv_type=='enformer':
+                            self.last_layer=nn.Linear(self.dim, 30)
+                    elif self.config.only_mouse_h3k27ac or self.config.only_mouse_h3k27me3 or self.config.only_rhesus_h3k27ac or self.config.only_rhesus_h3k27me3 or self.config.only_chicken_h3k27ac or self.config.only_chicken_h3k27me3 :
+                        if self.config.conv_type=='enformer':
                             self.last_layer=nn.Linear(self.dim, 1)
+                    
                 elif self.config.include_mouse==True:
                     if self.config.conv_type=='bert_100k':
                         self.last_layer = nn.ModuleDict({
@@ -1664,6 +1688,7 @@ class BERT_rewrite(nn.Module):
         print("Attention params:", attention_params)
         # print("Positional Embedding params:", posemb_params)
         print("Total Params:", conv_params+attention_params)
+        
 
     def get_features(self, x):
         
@@ -1680,10 +1705,12 @@ class BERT_rewrite(nn.Module):
             if isinstance(x, list):
                 # print("before everything ", x.size())
                 x = str_to_one_hot(x)
+                # print("str x.requires_grad",x.requires_grad)
                 # print("after one hot ", x.size())
 
             elif x.dtype == torch.long:
                 x = seq_indices_to_one_hot(x)
+                # print("indice x.requires_grad",x.requires_grad)
         
         
         ##########################
@@ -1701,8 +1728,11 @@ class BERT_rewrite(nn.Module):
         # print("pre cnn", x.size())
         if self.config.conv_type =='enformer' or self.config.conv_type=='enformer_no_cut':
             x = rearrange(x, 'b n d -> b d n')
-        # print("middle pre cnn", x.size())
+        
         x = self.acnn(x)
+        # if x.requires_grad: 
+        #     x.requires_grad=False
+        # print("after cnn x.requires_grad",x.requires_grad)
         # print("middle post cnn", x.size())
         if self.config.conv_type =='enformer' or self.config.conv_type=='enformer_no_cut':
             x = rearrange(x, 'b d n -> b n d')
@@ -1731,10 +1761,17 @@ class BERT_rewrite(nn.Module):
         ##########################
         # print("before attention", x.size())
         if self.config.use_checkpointing:
-            x = checkpoint_sequential(self.attention, self.config.enformer_depth, x)
+            # x = checkpoint_sequential(self.attention, self.config.enformer_depth, x)
+            # print("use check pointing")
+            x = checkpoint_sequential(self.attention, len(self.attention), x)
+            
         else:
             
             x = self.attention(x)
+            # print("after attention x.requires_grad",x.requires_grad)
+            # if x.requires_grad:
+            #     x.requires_grad=False
+            # print("after attention x.requires_grad",x.requires_grad)
         # print("after attention", x.size())
         
         ##########################
@@ -1768,108 +1805,82 @@ class BERT_rewrite(nn.Module):
         ##########################
         if self.config.final_pointwise:
             x = self.final_pointwise(x)
-            # print("final_pointwise use")
         
         return x
 
-    def forward(self, x, organism):
-        # print("pre get features", x.size())
+    def forward(self, x, organism, target=None):
         x = self.get_features(x)
-        # print("after get features", x.size())
         if self.config.task_type=='basenji':
             if self.config.include_mouse:
-                # print("pre crop layer", x.size())
                 if self.config.crop_7:
                     x = utils.extract_center(x, 7)
-                # print("pre last layer", x.size())
                 x = self.last_layer[organism](x)
-                # print("post last layer", x.size())
+                
                 if self.config.crop_7:
                     b,_,_ = x.size()
                     if organism =='human':
                         x = x.view(b, 896, 5313)
                     elif organism =='mouse':
                         x = x.view(b, 896, 1643)
-                    # print("post last layer", x.size())
+                    
             elif not self.config.include_mouse:
-                # print("pre last layer", x.size())
                 x = self.last_layer(x)
-                # print("post last layer", x.size())
-            
         
         if self.config.task_type=='pretraining':
             if self.config.pretrain_length==196 and not self.config.both_middle_100k:
-                # print("pre last layer", x.size())
                 
-                # print("before condition")
-                # print("before condition", self.config.pretrain_middle_896)
-                # print("before condition", self.config.task_type=='pretraining')
                 if self.config.pretrain_middle_896 and self.config.task_type=='pretraining':
-                    # print("before 896 extract ", x.size())
                     
                     if self.config.crop_7:
                         x = utils.extract_center(x, 7)
                         
                     else:
                         x = utils.extract_center(x, 896)
-                    # print("before last layer", x.size())
+                    
                     x = self.last_layer(x)
-                    # print("after last layer", x.size())
+                    
                     b, len, k = x.size()
                     x = x.view(b,896,4)
-                    # print("after view", x.size())
-                elif self.config.pretrain_middle_1536 and self.config.task_type=='pretraining':
-                    # print("before last layer", x.size())
+                    
+                elif self.config.pretrain_middle_1536 and self.config.task_type=='pretraining':                   
                     x = self.last_layer(x)
-                    # print("after last layer", x.size())
+                    
                 else: 
                     x = self.last_layer(x)
-                    # print("post last layer", x.size())
                     b, len, k = x.size()
-                    # print("before view",x.size())
-                    # x = x.view(b,196224,4)
+                    
                     x = x.view(b,196608,4)
 
                 # print("after view",x.size())
             elif self.config.pretrain_length==100 or self.config.both_middle_100k:
-                # print("1641c pre last layer", x.size())
                 x = self.last_layer(x)
-                # print("post last layer", x.size())
                 b, len, k = x.size()
-                # print("before view",x.size())
                 if self.config.conv_type=='enformer':
-                    # print("x", x.size())
                     x=x.view(b,99840,4)
                 else:
                     x=x.view(b,100000,4)
-                # print("after view",x.size())
-                # x = x.view(b,99840,4)
+                
         if self.config.task_type=='rhesus_caudate_nucleus' or self.config.task_type=='rhesus_12':
-            # print("pre last layer", x.size())
+            
             x = self.last_layer(x)
-            # print("post last layer", x.size())
-
+            
         if self.config.task_type=='basenji' and self.config.conv_type=='bert_100k':
             b, _, _ = x.size()
-            # print("pre-view", x.size())
+            
             x=x.view(b,896,5313)
-            # print("post-view", x.size())
+            
         if self.config.task_type=='basenji' and self.config.conv_type=='enformer_no_cut' and not self.config.include_mouse:
             b, _, _ = x.size()
-            # print("pre-view", x.size())
             x=x.view(b,896,5313)
-            # print("post-view", x.size())
-
+            
         if self.config.task_type=='basenji' and self.config.conv_type=='enformer_no_cut' and self.config.include_mouse:
             b, _, _ = x.size()
-            # print("pre-view", x.size())
-            # print("x", x)
+            
             if organism =='human':
                 x= x.view(b,896,5313)# NEED DIFFERENT LINEAR LAYER AS WELL 
             elif organism =='mouse':
                 x= x.view(b,896,1643)
-            # print("post-view", x.size())
-
+            
         if self.config.softplus and (self.config.task_type=='basenji' or self.config.task_type=='rhesus_caudate_nucleus' or self.config.task_type=='rhesus_12'): 
             
             # y = self.softplus(x)
@@ -1877,7 +1888,21 @@ class BERT_rewrite(nn.Module):
             # print("equal",torch.equal(y, x))
             x = self.softplus(x)
             # print("after softplus", x)
+        
+        # if exists(target):
+        #     assert exists(organism), 'head must be passed in if one were to calculate loss directly with targets'
+        #     return_corr_coef=False
+        #     if return_corr_coef:
+        #         return pearson_corr_coef(x, target)
+
+        #     return poisson_loss(x, target)
+        if exists(target):
+            returndict = {}
             
+            returndict['correlation_coefficient'] = pearson_corr_coef(x,target)
+            returndict['poisson_loss'] = poisson_loss(x,target)
+            # print("returndict",returndict)
+            return returndict
 
         # print("final ", x.size())
         return x

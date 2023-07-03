@@ -255,14 +255,88 @@ class Attention(nn.Module):
         out = rearrange(out, 'b h n d -> b n (h d)')
         return self.to_out(out)
 
+
+
+class Attention_no_out(nn.Module):
+# class Attention_no_out(nn.Sequential):
+    
+    def __init__(
+        self,
+        dim,
+        *,
+        num_rel_pos_features,
+        heads = 8,
+        dim_key = 64,
+        dim_value = 64,
+        dropout = 0.,
+        pos_dropout = 0.
+    ):
+        super().__init__()
+        self.scale = dim_key ** -0.5
+        self.heads = heads
+
+        self.to_q = nn.Linear(dim, dim_key * heads, bias = False)
+        self.to_k = nn.Linear(dim, dim_key * heads, bias = False)
+        self.to_v = nn.Linear(dim, dim_value * heads, bias = False)
+
+        # self.to_out = nn.Linear(dim_value * heads, dim)
+        # nn.init.zeros_(self.to_out.weight)
+        # nn.init.zeros_(self.to_out.bias)
+
+        # relative positional encoding
+
+        self.num_rel_pos_features = num_rel_pos_features
+
+        self.to_rel_k = nn.Linear(num_rel_pos_features, dim_key * heads, bias = False)
+        self.rel_content_bias = nn.Parameter(torch.randn(1, heads, 1, dim_key))
+        self.rel_pos_bias = nn.Parameter(torch.randn(1, heads, 1, dim_key))
+
+        # dropouts
+        
+        # print("pos_dropout", pos_dropout)
+        # print("dropout", dropout)
+        self.pos_dropout = nn.Dropout(pos_dropout)
+        self.attn_dropout = nn.Dropout(dropout)
+
+    def forward(self, x):
+        n, h, device = x.shape[-2], self.heads, x.device
+
+        q = self.to_q(x)
+        k = self.to_k(x)
+        v = self.to_v(x)
+
+        q, k, v = map(lambda t: rearrange(t, 'b n (h d) -> b h n d', h = h), (q, k, v))
+
+        q = q * self.scale
+
+        content_logits = einsum('b h i d, b h j d -> b h i j', q + self.rel_content_bias, k)
+
+        positions = get_positional_embed(n, self.num_rel_pos_features, device)
+        positions = self.pos_dropout(positions)
+        rel_k = self.to_rel_k(positions)
+
+        rel_k = rearrange(rel_k, 'n (h d) -> h n d', h = h)
+        rel_logits = einsum('b h i d, h j d -> b h i j', q + self.rel_pos_bias, rel_k)
+        rel_logits = relative_shift(rel_logits)
+
+        logits = content_logits + rel_logits
+        attn = logits.softmax(dim = -1)
+        attn = self.attn_dropout(attn)
+
+        out = einsum('b h i j, b h j d -> b h i d', attn, v)
+        out = rearrange(out, 'b h n d -> b n (h d)')
+        return out#self.to_out(out)
+
 # main class
 
 class Enformer(PreTrainedModel):
+    
     config_class = EnformerConfig
     base_model_prefix = "enformer"
 
     @staticmethod
     def from_hparams(**kwargs):
+        print("in the right file ")
         return Enformer(EnformerConfig(**kwargs))
 
     def __init__(self, config):
@@ -271,6 +345,7 @@ class Enformer(PreTrainedModel):
         self.dim = config.dim
         half_dim = config.dim // 2
         twice_dim = config.dim * 2
+        self.config=config
 
         # create stem
 
@@ -298,33 +373,60 @@ class Enformer(PreTrainedModel):
         # transformer
 
         transformer = []
-        for _ in range(config.depth):
-            transformer.append(nn.Sequential(
-                Residual(nn.Sequential(
-                    nn.LayerNorm(config.dim),
-                    Attention(
-                        config.dim,
-                        heads = config.heads,
-                        dim_key = config.attn_dim_key,
-                        dim_value = config.dim // config.heads,
-                        dropout = config.attn_dropout,
-                        pos_dropout = config.pos_dropout,
-                        num_rel_pos_features = config.dim // config.heads
-                    ),
-                    nn.Dropout(config.dropout_rate)
-                )),
-                Residual(nn.Sequential(
-                    nn.LayerNorm(config.dim),
-                    nn.Linear(config.dim, config.dim * 2),
-                    nn.Dropout(config.dropout_rate),
-                    nn.ReLU(),
-                    nn.Linear(config.dim * 2, config.dim),
-                    nn.Dropout(config.dropout_rate)
+        if config.transformer_with_linear:
+            # print("use transformer with linear")
+            for _ in range(config.depth):
+                transformer.append(nn.Sequential(
+                    Residual(nn.Sequential(
+                        nn.LayerNorm(config.dim),
+                        Attention(
+                            config.dim,
+                            heads = config.heads,
+                            dim_key = config.attn_dim_key,
+                            dim_value = config.dim // config.heads,
+                            dropout = config.attn_dropout,
+                            pos_dropout = config.pos_dropout,
+                            num_rel_pos_features = config.dim // config.heads
+                        ),
+                        nn.Dropout(config.dropout_rate)
+                    )),
+                    Residual(nn.Sequential(
+                        nn.LayerNorm(config.dim),
+                        nn.Linear(config.dim, config.dim * 2),
+                        nn.Dropout(config.dropout_rate),
+                        nn.ReLU(),
+                        nn.Linear(config.dim * 2, config.dim),
+                        nn.Dropout(config.dropout_rate)
+                    ))
                 ))
-            ))
-
+        else:
+            # print("use no out transformer ")
+            for _ in range(config.depth):
+                transformer.append(nn.Sequential(
+                    Residual(nn.Sequential(
+                        nn.LayerNorm(config.dim),
+                        Attention_no_out(
+                            config.dim,
+                            heads = config.heads,
+                            dim_key = config.attn_dim_key,
+                            dim_value = config.dim // config.heads,
+                            dropout = config.attn_dropout,
+                            pos_dropout = config.pos_dropout,
+                            num_rel_pos_features = config.dim // config.heads
+                        ),
+                        nn.Dropout(config.dropout_rate)
+                    )),
+                    Residual(nn.Sequential(
+                        nn.LayerNorm(config.dim),
+                        nn.Linear(config.dim, config.dim * 2),
+                        nn.Dropout(config.dropout_rate),
+                        nn.ReLU(),
+                        nn.Linear(config.dim * 2, config.dim),
+                        nn.Dropout(config.dropout_rate)
+                    ))
+                ))
         self.transformer = nn.Sequential(*transformer)
-
+        # print("nonono len(self.transformer)",len(self.transformer))
         # target cropping
 
         self.target_length = config.target_length
@@ -341,16 +443,27 @@ class Enformer(PreTrainedModel):
         )
 
         # create trunk sequential module
+        if self.config.with_final_pointwise : 
+            self._trunk = nn.Sequential(
+                Rearrange('b n d -> b d n'),
+                self.stem,
+                self.conv_tower,
+                Rearrange('b d n -> b n d'),
+                self.transformer,
+                self.crop_final,
+                self.final_pointwise 
+            )
+        else:
+            self._trunk = nn.Sequential(
+                    Rearrange('b n d -> b d n'),
+                    self.stem,
+                    self.conv_tower,
+                    Rearrange('b d n -> b n d'),
+                    self.transformer,
+                    self.crop_final,
+                    
+                )
 
-        self._trunk = nn.Sequential(
-            Rearrange('b n d -> b d n'),
-            self.stem,
-            self.conv_tower,
-            Rearrange('b d n -> b n d'),
-            self.transformer,
-            self.crop_final,
-            self.final_pointwise
-        )
 
         # create final heads for human and mouse
 
@@ -362,11 +475,17 @@ class Enformer(PreTrainedModel):
 
     def add_heads(self, **kwargs):
         self.output_heads = kwargs
+        if self.config.with_final_pointwise:
+            self._heads = nn.ModuleDict(map_values(lambda features: nn.Sequential(
+                nn.Linear(self.dim * 2, features),
+                nn.Softplus()
+            ), kwargs))
+        else:
+            self._heads = nn.ModuleDict(map_values(lambda features: nn.Sequential(
+                nn.Linear(self.dim, features),
+                nn.Softplus()
+            ), kwargs))
 
-        self._heads = nn.ModuleDict(map_values(lambda features: nn.Sequential(
-            nn.Linear(self.dim * 2, features),
-            nn.Softplus()
-        ), kwargs))
 
     def set_target_length(self, target_length):
         crop_module = self._trunk[-2]
@@ -387,7 +506,13 @@ class Enformer(PreTrainedModel):
         x = rearrange(x, 'b d n -> b n d')
         x = checkpoint_sequential(self.transformer, len(self.transformer), x)
         x = self.crop_final(x)
-        x = self.final_pointwise(x)
+        
+        # print("before final pointwise", x.size())
+        if self.config.with_final_pointwise:
+            # print("with pointwise")
+            
+            x = self.final_pointwise(x)
+        # print("after final pointwise", x.size())
         return x
 
     def forward(
@@ -425,13 +550,18 @@ class Enformer(PreTrainedModel):
             assert head in self._heads, f'head {head} not found'
             out = out[head]
 
+        # if exists(target):
+        #     assert exists(head), 'head must be passed in if one were to calculate loss directly with targets'
+
+        #     # if return_corr_coef:
+        #     #     return pearson_corr_coef(out, target)
+
+        #     # return poisson_loss(out, target)
         if exists(target):
-            assert exists(head), 'head must be passed in if one were to calculate loss directly with targets'
-
-            if return_corr_coef:
-                return pearson_corr_coef(out, target)
-
-            return poisson_loss(out, target)
+            returndict = {}
+            returndict['correlation_coefficient'] = pearson_corr_coef(out['human'],target)
+            returndict['poisson_loss'] = poisson_loss(out['human'],target)
+            return returndict
 
         if return_embeddings:
             return out, x

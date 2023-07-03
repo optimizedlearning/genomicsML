@@ -42,7 +42,7 @@ class TrainerConfig:
 
 #For DATALOADER
     batch_size = 16
-    num_workers = 1 # for DataLoader
+    num_workers = 3 # for DataLoader
     lr_decay = False
     warmup_tokens = 375e6 # these two numbers come from the GPT-3 paper, but may not be good defaults elsewhere
     final_tokens = 260e9 # (at what point we reach 10% of original LR)
@@ -141,11 +141,11 @@ class Trainer:
             model.train
             data = self.train_dataset
             print("num_workers", config.num_workers)
-            loader = DataLoader(data, batch_size=config.batch_size)#, num_workers=config.num_workers)
+            loader = DataLoader(data, batch_size=config.batch_size, num_workers=config.num_workers)
 
             if not self.mouse_train_dataset==None:
                 mouse_data = self.mouse_train_dataset
-                mouse_loader = DataLoader(mouse_data, batch_size=config.batch_size)#, num_workers=config.num_workers)
+                mouse_loader = DataLoader(mouse_data, batch_size=config.batch_size, num_workers=config.num_workers)
                 mouse_iter = iter(mouse_loader)
 
             #Assuming progress bar is always TRUE
@@ -156,6 +156,9 @@ class Trainer:
                 
             else:
                 length = len(loader)
+            
+            #hard code lol
+            length=max_examples
             
             pbar = tqdm(enumerate(loader), total=length)
             running_loss = 0.0
@@ -215,11 +218,12 @@ class Trainer:
 
             for it , one_seq in pbar:
                 
-                
+                # print("len(loader)", len(loader))
                 x = one_seq[0]
+                
                 x = convert45(x)#.long().clone().detach()
                 x = x.to(self.device)
-
+                # print("x.requires_grad",x.requires_grad)
                 targets = one_seq[1]#.clone().detach()
                 if config.only_rhesus or config.only_mouse_new or config.only_mouse_12 or config.only_cattle or config.only_dog or config.only_pig or config.only_chicken or config.only_mole_rat or config.only_chicken or config.only_mouse_h3k27ac or config.only_mouse_h3k27me3 or config.only_rhesus_h3k27ac or config.only_rhesus_h3k27me3 or config.only_chicken_h3k27ac or config.only_chicken_h3k27me3: 
                     targets = utils.extract_center(targets, 896)
@@ -239,8 +243,7 @@ class Trainer:
                 if config.only_mouse_h3k27me3:
                     # targets = targets[:, :, 368]
                     targets = targets[:, :, 280]
-                # print("targets.size()",targets.size())
-
+                
 
                 if config.only_chicken_h3k27ac:
                     targets = targets[:, :, 0]
@@ -260,43 +263,8 @@ class Trainer:
                     # print("config.track_distribution-1",config.track_distribution-1)
                 
                 with torch.set_grad_enabled(True):
-                    '''
-                    if config.lr_type=='cosine':
-                        # print("enter cosine")
-                        if config.lr_decay:
-                            self.tokens += 400000#(targets >= 0).sum() # number of tokens processed this step (i.e. label is not -100)
-                            if self.tokens < config.warmup_tokens:
-                                # linear warmup
-                                lr_mult = float(self.tokens) / float(max(1, config.warmup_tokens))
-                            else:
-                                if not printed:
-                                    #print("finished warmup!")
-                                    printed = True
-                                # cosine learning rate decay
-                                progress = float(self.tokens - config.warmup_tokens) / float(max(1, config.final_tokens - config.warmup_tokens))
-                                lr_mult = max(0.1, 0.5 * (1.0 + math.cos(math.pi * progress)))
-                            lr = config.learning_rate * lr_mult
-                            for param_group in optimizer.param_groups:
-                                param_group['lr'] = lr
-                        else:
-                            lr = config.learning_rate
-                    elif config.lr_type=='enformer':
-                        # print("enter enformer")
-                        num_warmup_steps=320000 #(5000*64)
-                        target_learning_rate = config.learning_rate
-                        if it_total<= 1:
-                            lr=0
-                        elif it_total > 1:
-                            # learning_rate_frac = tf.math.minimum(
-                            #     1.0, it_total / tf.math.maximum(1.0, num_warmup_steps))     
-                            learning_rate_frac = min(
-                                1.0, it_total / max(1.0, num_warmup_steps))
-                            # learning_rate.assign(target_learning_rate * learning_rate_frac)
-                            lr=(target_learning_rate * learning_rate_frac)
-                    '''
-                    print("len(loader)",len(loader))
-                    print("max_examples", max_examples)
-                    if max_examples==0 or max_examples>len(loader):
+                    
+                    if max_examples==0: #hard code or max_examples>len(loader):
                         
                         max_examples=len(loader)* config.batch_size
                     
@@ -318,6 +286,8 @@ class Trainer:
                                 logits = logits[:, :, config.track_distribution-1]
                         else:
                             logits = model(x,'human')
+                            # print("logits.requires_grad",logits.requires_grad)
+                            # logits.requires_grad=False
                             if not config.track_distribution==0:
                                 logits = logits[:, :, config.track_distribution-1]
                     
@@ -424,7 +394,7 @@ class Trainer:
             
             validation_data = self.validation_dataset
 
-            validation_loader = DataLoader(validation_data, batch_size=config.batch_size)#, num_workers=config.num_workers)
+            validation_loader = DataLoader(validation_data, batch_size=config.batch_size, num_workers=config.num_workers)
 
                 #Assuming progress bar is always TRUE
             validation_pbar = tqdm(enumerate(validation_loader), total=len(validation_loader))

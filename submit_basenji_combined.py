@@ -9,12 +9,17 @@ import model.model_basenji as bert_model
 import model.ss_model as ss_model
 import model.training_loop_reg as trainer_regression
 import model.training_loop_reg_tracks as trainer_regression_tracks
+import model.training_loop_reg_track_distribution as trainer_regression_track_distribution
 import model.training_loop_reg_human_mouse as trainer_regression_human_mouse
 import model.training_loop_reg_rhesus_nucleus as trainer_regression_rhesus_nucleus
+import model.training_loop_reg_corr as trainer_regression_corr
+
 import model.training_loop as trainer_classification
 import loader.pickledataset as pickle_dataset
 import loader.beddataset_rhesus as bed_dataset
 import wandb
+
+import model.contribution_score as Contribution_Score
 
 from loader.expanded_basenji import BasenjiDataset
 from enformer_pytorch import Enformer
@@ -75,6 +80,10 @@ parser.add_argument('--optim_type', default='adamw',type=str, choices=['adamw', 
 parser.add_argument('--weight_decay', type=float, default=0.01)
 parser.add_argument('--grad_norm_clip', type=float, default=0.2)
 parser.add_argument('--num_tracks', type=int, default=1642)
+parser.add_argument('--track_distribution', type=int, default=0)
+parser.add_argument('--corr_tissue', type=str, default='none')
+
+
 parser.add_argument('--freeze_pretrained_layers_test', default='false',type=str, choices=['true', 'false'])
 parser.add_argument('--both_middle_100k', default='false',type=str, choices=['true', 'false'])
 parser.add_argument('--no_pretrain_last_layer', default='false',type=str, choices=['true', 'false'])
@@ -171,6 +180,13 @@ parser.add_argument('--efa_no_batch_norm', type=str, default='false', choices=['
 parser.add_argument('--efa_no_residual', type=str, default='false', choices=['true', 'false'])
 parser.add_argument('--efa_change_attention_pool_to_max_pool', type=str, default='false', choices=['true', 'false'])
 parser.add_argument('--efa_change_relative_positional_encod_to_normal', type=str, default='false', choices=['true', 'false'])
+parser.add_argument('--efa_transformer_with_linear', type=str, default='true', choices=['true', 'false'])
+parser.add_argument('--efa_with_final_pointwise', type=str, default='true', choices=['true', 'false'])
+
+
+
+# Contribution score 
+parser.add_argument('--contribution_score', type=str, default='none',choices=['none', 'input_gradient_multiple_positions','input_gradient_single_position','attention_avg'])
 
 args = parser.parse_args()
 
@@ -179,6 +195,9 @@ args.efa_no_batch_norm = args.efa_no_batch_norm == 'true'
 args.efa_no_residual = args.efa_no_residual == 'true'
 args.efa_change_attention_pool_to_max_pool = args.efa_change_attention_pool_to_max_pool == 'true'
 args.efa_change_relative_positional_encod_to_normal = args.efa_change_relative_positional_encod_to_normal == 'true'
+args.efa_transformer_with_linear= args.efa_transformer_with_linear == 'true'
+args.efa_with_final_pointwise= args.efa_with_final_pointwise == 'true'
+
 args.br_freeze_pretrained_layers= args.br_freeze_pretrained_layers == 'true'
 args.freeze_pretrained_layers_test= args.freeze_pretrained_layers_test == 'true'
 args.lr_decay = args.lr_decay == 'true'
@@ -226,9 +245,9 @@ args.zero_last_layer = args.zero_last_layer == 'true'
 ################################################################
 
 
-print("Pretraining Bert with the following arguments:")
-for arg in vars(args):
-    print(arg, getattr(args, arg))
+# print("Pretraining Bert with the following arguments:")
+# for arg in vars(args):
+#     print(arg, getattr(args, arg))
 
 
 # GPU setting: Define the device
@@ -236,7 +255,10 @@ device = 'cpu'# if no GPU then it is cpu
 if torch.cuda.is_available():
     print("Let's use", torch.cuda.device_count(), "GPUs!")
     device = torch.cuda.current_device() # if there is GPU then use GPU
+    print("device",device)
 
+
+device = 'cuda' if torch.cuda.is_available() else 'cpu'
 # Settings
 
 lr = args.learning_rate
@@ -279,7 +301,6 @@ if args.task_type=='basenji':
     # if args.ro_only_human:
     train_dataset = BasenjiDataset('human', 'train')  # -> returns a IterableDataset object
     validation_dataset = BasenjiDataset('human', 'valid')
-
     mouse_train_dataset = BasenjiDataset('mouse', 'train')  # -> returns a IterableDataset object
     mouse_validation_dataset = BasenjiDataset('mouse', 'valid')
     if args.ro_only_mouse:
@@ -289,16 +310,19 @@ if args.task_type=='basenji':
         train_dataset = BasenjiDataset('mouse_new', 'train', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")  # -> returns a IterableDataset object
         validation_dataset = BasenjiDataset('mouse_new', 'valid', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")
     if args.ro_only_rhesus:
-        train_dataset = BasenjiDataset('rhesus', 'train', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")  # -> returns a IterableDataset object
-        validation_dataset = BasenjiDataset('rhesus', 'valid', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")
+        train_dataset = BasenjiDataset('rhesus_nooverlap', 'train', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")  # -> returns a IterableDataset object
+        validation_dataset = BasenjiDataset('rhesus_nooverlap', 'valid', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")
 
     if args.ro_only_rhesus_h3k27ac or args.ro_only_rhesus_h3k27me3:
-        train_dataset = BasenjiDataset('rhesus', 'train', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")  # -> returns a IterableDataset object
-        validation_dataset = BasenjiDataset('rhesus', 'valid', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")
+        train_dataset = BasenjiDataset('rhesus_nooverlap', 'train', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")  # -> returns a IterableDataset object
+        validation_dataset = BasenjiDataset('rhesus_nooverlap', 'valid', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")
         args.max_train_examples = 4164
     if args.ro_only_chicken_h3k27ac or args.ro_only_chicken_h3k27me3:
-        train_dataset = BasenjiDataset('chicken_2', 'train', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")  # -> returns a IterableDataset object
-        validation_dataset = BasenjiDataset('chicken_2', 'valid', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")
+        # train_dataset = BasenjiDataset('chicken_2', 'train', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")  # -> returns a IterableDataset object
+        # validation_dataset = BasenjiDataset('chicken_2', 'valid', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")
+        train_dataset = BasenjiDataset('chicken_nooverlap', 'train', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")  # -> returns a IterableDataset object
+        validation_dataset = BasenjiDataset('chicken_nooverlap', 'valid', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")
+        
         args.max_train_examples = 4164
     if args.ro_only_mouse_h3k27ac or args.ro_only_mouse_h3k27me3:
         train_dataset = BasenjiDataset('mouse', 'train')  # -> returns a IterableDataset object
@@ -309,16 +333,22 @@ if args.task_type=='basenji':
     #     validation_dataset = BasenjiDataset('mouse', 'valid')
     #     args.max_train_examples = 8936
     if args.ro_only_cattle:
-        train_dataset = BasenjiDataset('cattle_new', 'train', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")  # -> returns a IterableDataset object
-        validation_dataset = BasenjiDataset('cattle_new', 'valid', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")
+        # train_dataset = BasenjiDataset('cattle_new', 'train', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")  # -> returns a IterableDataset object
+        # validation_dataset = BasenjiDataset('cattle_new', 'valid', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")
+        train_dataset = BasenjiDataset('cattle_nooverlap', 'train', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")  # -> returns a IterableDataset object
+        validation_dataset = BasenjiDataset('cattle_nooverlap', 'valid', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")
+        
         args.max_train_examples = 8936
     if args.ro_only_chicken:
         train_dataset = BasenjiDataset('chicken', 'train', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")  # -> returns a IterableDataset object
         validation_dataset = BasenjiDataset('chicken', 'valid', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")
     
     if args.ro_only_pig:
-        train_dataset = BasenjiDataset('pig_new', 'train', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")  # -> returns a IterableDataset object
-        validation_dataset = BasenjiDataset('pig_new', 'valid', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")
+        # train_dataset = BasenjiDataset('pig_new', 'train', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")  # -> returns a IterableDataset object
+        # validation_dataset = BasenjiDataset('pig_new', 'valid', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")
+        train_dataset = BasenjiDataset('pig_nooverlap', 'train', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")  # -> returns a IterableDataset object
+        validation_dataset = BasenjiDataset('pig_nooverlap', 'valid', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")
+        
         args.max_train_examples = 8936
     if args.ro_only_mole_rat:
         train_dataset = BasenjiDataset('mole_rat', 'train', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")  # -> returns a IterableDataset object
@@ -327,8 +357,11 @@ if args.task_type=='basenji':
         train_dataset = BasenjiDataset('dog', 'train', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")  # -> returns a IterableDataset object
         validation_dataset = BasenjiDataset('dog', 'valid', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")
     if args.ro_only_mouse_12:
-        train_dataset = BasenjiDataset('mouse_12', 'train', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")  # -> returns a IterableDataset object
-        validation_dataset = BasenjiDataset('mouse_12', 'valid', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")
+        # train_dataset = BasenjiDataset('mouse_12', 'train', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")  # -> returns a IterableDataset object
+        # validation_dataset = BasenjiDataset('mouse_12', 'valid', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")
+        train_dataset = BasenjiDataset('mouse_12_nooverlap', 'train', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")  # -> returns a IterableDataset object
+        validation_dataset = BasenjiDataset('mouse_12_nooverlap', 'valid', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")
+        
         args.max_train_examples = 8936
 
 
@@ -455,8 +488,8 @@ elif args.model_architecture == 'statespace':
     model = ss_model.SSModel(model_config)
 
 elif args.model_architecture =='enformer_pytorch':
-    print("enter enformer_pytorch")
-
+    # print("enter enformer_pytorch")
+    # print("efa_enformer_n_layer",efa_enformer_n_layer)
     model = Enformer.from_hparams(
     dim = 1536,
     depth = efa_enformer_n_layer, #11,
@@ -464,7 +497,9 @@ elif args.model_architecture =='enformer_pytorch':
     heads = 8,
     output_heads = dict(human = 5313),#, mouse = 1643),
     target_length = 896,
-    
+    use_checkpointing = args.ro_use_checkpointing,
+    transformer_with_linear= args.efa_transformer_with_linear,
+    with_final_pointwise= args.efa_with_final_pointwise
     )
 
 elif args.model_architecture == 'enformer_rewrite':
@@ -480,7 +515,7 @@ elif args.model_architecture == 'enformer_rewrite':
     ro_config_args['n_output'] = n_output_val
     ro_config_args['exp_num'] = exp_num
     ro_config_args['enformer_output_heads'] = dict(human = 5313)
-    print("ro_config_args",ro_config_args)
+    # print("ro_config_args",ro_config_args)
     mconf = our_model_rewrite.BERTConfig(task_type=args.task_type,include_mouse=args.include_mouse,pretrain_length=args.pretrain_length,both_middle_100k=args.both_middle_100k, **ro_config_args)
     model = our_model_rewrite.BERT_rewrite(mconf)
 
@@ -493,31 +528,80 @@ elif args.model_architecture == 'enformer_rewrite':
         unselected_layers = ['module.expand_layer.weight', 'module.expand_layer.bias','module.ablock.ln1.weight', 'module.ablock.ln1.bias', 'module.ablock.ln2.weight', 'module.ablock.ln2.bias', 'module.ablock.attn.key.weight', 'module.ablock.attn.key.bias', 'module.ablock.attn.query.weight', 'module.ablock.attn.query.bias', 'module.ablock.attn.value.weight', 'module.ablock.attn.value.bias', 'module.ablock.attn.proj.weight', 'module.ablock.attn.proj.bias']
         if  args.task_type=='basenji' or args.no_pretrain_last_layer:
             unselected_layers = ['module.last_layer.weight', 'module.last_layer.bias']
-            print("['module.last_layer.weight', 'module.last_layer.bias']")
+            if not args.contribution_score =='none': 
+                unselected_layers=[]
+            print("unselected_layers")
         if  args.task_type=='rhesus_12': # or args.no_pretrain_last_layer:
             unselected_layers = ["module.last_layer.human.weight", "module.last_layer.human.bias", "module.last_layer.mouse.weight", "module.last_layer.mouse.bias"]
             # print("['module.last_layer.weight', 'module.last_layer.bias']")
         if args.fine_tune_human:
             unselected_layers = ["module.last_layer.mouse.weight", "module.last_layer.mouse.bias"]
         # if args.zero_last_layer:
-        
         #     for name, param in model.named_parameters():
         #         if 'last_layer' in name:
         #             torch.nn.init.zeros_(param)
         # update initial with loaded model dict
         pretrained_dict = {k: v for k, v in loaded_model_dict.items() if (k not in unselected_layers)}
         # print("model_dict", model_dict.keys())
-        print("model_dict", model_dict.keys())
+        # print("model_dict", model_dict.keys())
         model_dict.update(pretrained_dict)
         
-        print("hello")
-        
-        
-        print("pretrained_dict", pretrained_dict.keys())
+        # print("pretrained_dict", pretrained_dict.keys())
         # load the updated initial to model
         
         model.load_state_dict(model_dict)
     
+    # print("args.corr_tissue",args.corr_tissue)
+    if not args.corr_tissue =="none":
+        if args.ro_only_mouse_12:
+            model =torch.nn.DataParallel(model)
+            # load_path = args.ro_pretrained_path
+            load_path='/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/run-20221101_103414-2hel0fxw/files/model'
+            loaded_model_dict = torch.load(load_path, map_location=torch.device('cpu')).state_dict()
+            # initial model state
+            model_dict = model.state_dict()
+            unselected_layers = ['module.expand_layer.weight', 'module.expand_layer.bias','module.ablock.ln1.weight', 'module.ablock.ln1.bias', 'module.ablock.ln2.weight', 'module.ablock.ln2.bias', 'module.ablock.attn.key.weight', 'module.ablock.attn.key.bias', 'module.ablock.attn.query.weight', 'module.ablock.attn.query.bias', 'module.ablock.attn.value.weight', 'module.ablock.attn.value.bias', 'module.ablock.attn.proj.weight', 'module.ablock.attn.proj.bias']
+            
+            if not args.contribution_score =='none' or not args.corr_tissue =='none': 
+                unselected_layers=[]
+                print("unselected_layers")
+            # print("544")
+            pretrained_dict = {k: v for k, v in loaded_model_dict.items() if (k not in unselected_layers)}
+            # print("model_dict", model_dict.keys())
+            # print("model_dict", pretrained_dict.keys())
+            keys = list(pretrained_dict.keys())
+            for key in keys:
+                print(key[7:])
+                pretrained_dict[key[7:]] = pretrained_dict[key]
+                del pretrained_dict[key]
+            # print("553")
+            model_dict.update(pretrained_dict)
+            
+            # print("pretrained_dict", pretrained_dict.keys())
+            # load the updated initial to model
+            
+            model.load_state_dict(model_dict)
+            
+        
+        if args.ro_only_pig:
+            model =torch.nn.DataParallel(model)
+            load_path = '/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/run-20221102_052514-3vd8pstm/files/model'
+            loaded_model_dict = torch.load(load_path, map_location=torch.device('cpu')).state_dict()
+            # initial model state
+            unselected_layers=[]
+            model_dict = model.state_dict()
+            pretrained_dict = {k: v for k, v in loaded_model_dict.items() if (k not in unselected_layers)}
+            # print("model_dict", model_dict.keys())
+            # print("model_dict", model_dict.keys())
+            keys = list(pretrained_dict.keys())
+            for key in keys:
+                print(key[7:])
+                pretrained_dict[key[7:]] = pretrained_dict[key]
+                del pretrained_dict[key]
+            model_dict.update(pretrained_dict)
+            model.load_state_dict(model_dict)
+            
+            
     if args.zero_last_layer:
         
         for name, param in model.named_parameters():
@@ -553,7 +637,19 @@ if args.task_type=='basenji':
             Trainer = trainer_regression_tracks.Trainer
             TrainerConfig = trainer_regression_tracks.TrainerConfig
             args.max_train_examples = 4164
-            print("num_tracks", args.num_tracks)
+            # print("num_tracks", args.num_tracks)
+        if not args.track_distribution==0:
+            Trainer = trainer_regression_track_distribution.Trainer
+            TrainerConfig = trainer_regression_track_distribution.TrainerConfig
+        
+        if not args.corr_tissue=="none":
+            Trainer = trainer_regression_corr.Trainer
+            TrainerConfig = trainer_regression_corr.TrainerConfig
+        
+        
+        # if args.ro_only_cattle or args.ro_only_pig or args.ro_only_mouse_12:
+        #     args.max_train_examples = 5714
+            
     # elif args.ro_only_rhesus:
     #     Trainer = trainer_regression_rhesus_nucleus.Trainer
     #     TrainerConfig = trainer_regression.TrainerConfig
@@ -563,6 +659,8 @@ elif args.task_type=='pretraining':
 elif args.task_type=='rhesus_caudate_nucleus' or args.task_type=='rhesus_12':
     Trainer = trainer_regression_rhesus_nucleus.Trainer
     TrainerConfig = trainer_classification.TrainerConfig
+
+
 
 if args.wandb_offline:
     os.environ["WANDB_API_KEY"] = "edbae7642a4b9abb9956aa5e88151020caec0605"
@@ -583,15 +681,27 @@ if not args.no_wandb:
 
 
 if args.freeze_pretrained_layers_test: #and args.task_type=='pretraining':
-            
+    
     for name, param in model.named_parameters():
         if param.requires_grad and 'last_layer' not in name:
             param.requires_grad = False
 
     for name, param in model.named_parameters():
         print(name, param.requires_grad)
-         
+   
+# For the number of tracks of experiments      
+import random
+from itertools import chain
 
+concatenated_range = chain(range(0,280), range(281, 1643))
+sample_list = random.sample(list(concatenated_range), args.num_tracks)
+# Before sorting
+print(sample_list)
+select_list=[280]+sample_list
+# Output [305, 240, 260, 235, 445]
+
+sample_list.sort()
+                
 tconf = TrainerConfig(epochs=epochs, batch_size=batch_size,
                     learning_rate= lr,
                     logdir= logdir,
@@ -635,12 +745,16 @@ tconf = TrainerConfig(epochs=epochs, batch_size=batch_size,
                     only_rhesus_h3k27me3 = args.ro_only_rhesus_h3k27me3,
                     only_chicken_h3k27ac = args.ro_only_chicken_h3k27ac,
                     only_chicken_h3k27me3 = args.ro_only_chicken_h3k27me3,
-
+                    num_tracks= args.num_tracks,
+                    sample_list=sample_list,
+                    track_distribution= args.track_distribution,
+                    corr_tissue=args.corr_tissue
                     )
 
 if args.task_type=='basenji':
-    trainer = Trainer(model, train_dataset, validation_dataset, tconf, mouse_train_dataset=mouse_train_dataset, mouse_validation_dataset=mouse_validation_dataset, num_tracks=args.num_tracks)
-    print("trainer", trainer)
+    
+    trainer = Trainer(model, train_dataset, validation_dataset, tconf, mouse_train_dataset=mouse_train_dataset, mouse_validation_dataset=mouse_validation_dataset, num_tracks=args.num_tracks,sample_list=sample_list)
+    # print("trainer", trainer)
 elif args.task_type=='pretraining':
     trainer = Trainer(model=model, train_dataset=train_dataset, config=tconf)
 
@@ -648,7 +762,32 @@ elif args.task_type=='rhesus_caudate_nucleus' or args.task_type=='rhesus_12':
     trainer = Trainer(model=model, train_dataset=train_dataset, validation_dataset=validation_dataset, config=tconf)
 # Train
 
-trainer.train()
 
+    
+
+if args.contribution_score=="none": 
+    trainer.train()
+elif args.contribution_score=="input_gradient_single_position": 
+    Score = Contribution_Score.InputGradient
+    ScoreConfig = Contribution_Score.ScoreConfig
+    
+    sconf = ScoreConfig()
+    score= Score(model=model, train_dataset=train_dataset, validation_dataset=validation_dataset, config=sconf)
+    score.calculate_score_single_position()
+    
+elif args.contribution_score=="input_gradient_multiple_positions": 
+    Score = Contribution_Score.InputGradient
+    ScoreConfig = Contribution_Score.ScoreConfig
+    
+    sconf = ScoreConfig()
+    score= Score(model=model, train_dataset=train_dataset, validation_dataset=validation_dataset, config=sconf)
+    score.calculate_score_multiple_positions()
+    
+elif args.contribution_score=="attention_avg": 
+    Score = Contribution_Score.AttentionAvg
+    ScoreConfig = Contribution_Score.ScoreConfig
+    sconf = ScoreConfig()
+    score= Score(model=model, train_dataset=train_dataset, validation_dataset=validation_dataset, config=sconf)
+    score.calculate_score()
 
 

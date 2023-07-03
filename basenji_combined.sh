@@ -13,14 +13,14 @@
 #$ -P aclab
 
 #merge the error and output
-# -j y
+#$ -j y
 
 #send email at the end
 #$ -m e
 
 # Set maximum time to 20 days
-# -l h_rt=100:00:00
-#$ -l h_rt=600:00:00
+#$   -l h_rt=600:00:00
+#  -l h_rt=600:00:00
 
 # -l gpu_memory=32
 
@@ -32,39 +32,66 @@
 # cp $model_script $submitted_model_script
 
 
-module load python3
-module load pytorch
-module load tensorflow
+# module load python3
+# # module load pytorch
+# module load tensorflow
+# [ ! -d "env_replicate" ] && virtualenv --system-site-packages env_replicate
+# # pip install --upgrade pip
+# # pip install -r requirements.txt
+# source env_replicate/bin/activate
 
 # module load python3
 # module load tensorflow/2.3.1
 # module load pytorch/1.7.0
-[ ! -d "env" ] && virtualenv --system-site-packages env
-source env/bin/activate
 
-# Share variables
+
+# module load python3/3.10
+# module load ucscutils
+# module load gcc
+# source env_vance/bin/activate
+
+module load python3
+module load pytorch
+module load tensorflow
+source env_replicate/bin/activate
+
+# [ ! -d "env_torch2_10" ] && virtualenv --system-site-packages env_torch2_10
+# [ ! -d "env" ] && virtualenv --system-site-packages env
+
+
+
+# pip install --upgrade pip
+# pip install -r requirements.txt
+# pip3 install numpy --pre torch --force-reinstall --extra-index-url https://download.pytorch.org/whl/nightly/cu117
+
+
+# SHARED TRAINING VARIABLE
 lr=1e-4
-weight_decay=0 #0.001 #0 #0.001 #0.01 #0.01 #
-batch_size=1 #1 #5
+weight_decay=1e-4 #1e-4 #0.001 #0 #0.001 #0.01 #0.01 
+batch_size=1  #5
 numlines=10
-#numlines=8
 validation_numlines=2213
-#validation_numlines=4
 lr_type='cosine' # 'cosine' 'enformer'
 grad_norm_clip=0.2 #0.05
-
-
-# training values 
 epochs=10
 lr_decay='true'
 organism_tag='human'
-#script_name=$FOO
 loss_type='manual_poisson' # 'MSE' #options: MSE, manual_poisson, torch_poisson, cross_entropy
 to_train='true' # 'true' 'false'
+notes="mouse_1642"
+max_train_examples=0 #1000000000 #8936  #4164 #  #4160 #10000
+optim_type='adamw' # 'adafactor' 'adamw' 'adamw_norm'
+timestamp=$(date +%m-%d-%Y_%H-%M-%S)
+logging_path_root=./runs_basenji
+logging_path="${logging_path_root}/$organism_tag/$model_type_tag/$br_pretrain_tag/lr$lr/lrdecay$lr_decay/bs$batch_size/br_n_att_layer$br_n_attention_layer/br_head$br_n_head/br_n_embd$br_n_embd/seq_len$br_seq_len/epoch$epochs/nlines$numlines/$timestamp"
+
+
+
+# SPECIE TYPE
 include_mouse='false'
 fine_tune_human='false'
-ro_only_human='false'
-ro_only_mouse='true'
+ro_only_human='true'
+ro_only_mouse='false'
 ro_only_mouse_new='false'
 ro_only_rhesus='false'
 
@@ -85,24 +112,31 @@ ro_only_chicken_h3k27ac='false'
 ro_only_chicken_h3k27me3='false'
 
 
-max_train_examples=0 #1000000000 #8936  #4164 #  #4160 #10000
-
-optim_type='adamw' # 'adafactor' 'adamw' 'adamw_norm'
-
-
-# general info
-# wandb_project='pretraining' #'change_enformer_train' 'test_fangrui' 'array_tuning' 'rhesus' 'pretraining'
+# WANDB INFO
 # wandb_project='change_enformer_train'
 wandb_project='test_fangrui'
-# wandb_project='compare_num_tracks'
+# wandb_project='rerun_compare_models'
+# wandb_project='mouse_pretrain_finetune'
+# wandb_project='freeze_pretrain'
+# wandb_project='enformer_model_architecture'
+# wandb_project='track_distribution'
+# wandb_project='compare_num_tracks_5'
 # wandb_project='multi_track_pretrain'
 # wandb_project='compare_species_finetune'
-task_type='basenji' #'basenji' # 'basenji', 'pretraining' 'rhesus_caudate_nucleus' 'rhesus_12'
-model_architecture='enformer_rewrite' #'enformer_rewrite' # Options: 'enformer_rewrite' 'pretrained_enformer''enformer_pytorch' 'bert'  #
+# wandb_project='freeze_nopretrain'
+# wandb_project='no_pretrain_mcp'
+# wandb_project='compare_tissue'
+# wandb_project='fix_corr'
+# wandb_project='tuning_nooverlap'
+# wandb_project='enformer_11_architecture_base_lucidrain'
 wandb_offline='false'
 no_wandb='false'
-notes="change_lr"
-num_tracks=1500 #1641 #100 #50 # 100,500,1000
+
+
+# MODEL TYPE and model architecture parameters
+task_type='basenji' #'basenji' # 'basenji', 'pretraining' 'rhesus_caudate_nucleus' 'rhesus_12'
+model_architecture='enformer_pytorch' #'enformer_rewrite' #'enformer_rewrite' # Options: 'enformer_rewrite' 'pretrained_enformer''enformer_pytorch' 'bert'  #
+
 
 # pretraining
 pretrain_length=196 # 100 196
@@ -116,21 +150,23 @@ br_resid_pdrop=0
 br_attn_pdrop=0
 br_pretrain_tag='no_pretrain' # this variable can be 'no_pretrain', '3500', '6000', '7000'
 br_seq_len=196608
-br_freeze_pretrained_layers='true' #'True'# haven't figured uot how to use boolean so string for now 
+br_freeze_pretrained_layers='false' #'True'# haven't figured uot how to use boolean so string for now 
 br_unfreeze_pretrained_layers=0 # if this number more than 0 then unfreeze the pretrained layers after # iteration
 zero_last_layer='false' 
 
 
 # enformer
-efa_enformer_n_layer=4
+efa_enformer_n_layer=10
 efa_no_batch_norm='false'
 efa_no_residual='false'
 efa_change_attention_pool_to_max_pool='false'
 efa_change_relative_positional_encod_to_normal='false'
+efa_transformer_with_linear='true'
+efa_with_final_pointwise='true'
 
 
 # rewrite our model 
-ro_n_attention_layer=1
+ro_n_attention_layer=5
 ro_n_head=8
 ro_n_embd=6000 #1536 # 
 ro_embd_pdrop=0
@@ -141,7 +177,7 @@ ro_n_encod=5
 ro_token_embd='false' #'true' 'false' 
 ro_enformer_n_cnn_layer_coefficient=1
 
-# shared 
+# shared model param
 ro_attention_type='enformer_no_out' # 'enformer', 'enformer_no_out', 'bert', 'performer','enformer_performer_attention''enformer_no_out_less_linear1''enformer_no_out_less_linear2' 
 ro_conv_type='enformer' # options: 'enformer_residual_resnet_kernel_pointwise', 'enformer_residual_resnet_kernel', 'enformer', 'enformer_max_pool', 'enformer_residual_for_pointwise_kernel', 'enformer_residual_for_kernel',  'enformer_residual_for_pointwise', 'bert_embd', 'bert_residual_pointwise', 'bert_max_pool', 'bert_atten_pool'
 ro_no_cut='false'
@@ -162,6 +198,8 @@ ro_pretrained_pretraining='false'
 # ro_pretrained_path='/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/run-20220907_221648-2xxlvw2x/files/model'
 # This is from enformer basenji model on human new no cut 
 ro_pretrained_path='/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/run-20221023_194124-2uududie/files/model'
+# This is from enformer basenji model on mouse 1642 tracks
+# ro_pretrained_path='/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/run-20230104_020439-35rik9v4/files/model'
 no_pretrain_last_layer='false' 
 ro_crop_7='false'
 
@@ -178,15 +216,15 @@ ro_posi_embd='false' #'true' 'false'
 ro_mid_norm='false' #'true' 'false' 
 
 # enformer 
-ro_final_pointwise='false'
-ro_use_checkpointing='false'
+ro_final_pointwise='true'
+ro_use_checkpointing='true'
 
 ro_enformer_dim=1536
-ro_enformer_depth=5
+ro_enformer_depth=11
 ro_enformer_heads=8
 ro_enformer_target_length=896
 ro_enformer_attn_dim_key=64
-ro_enformer_dropout_rate=0.4 #0.4
+ro_enformer_dropout_rate=0.4 
 ro_enformer_attn_dropout=0.05
 ro_enformer_pos_dropout=0.01
 ro_enformer_use_checkpointing='true'
@@ -202,10 +240,20 @@ ro_performer_nb_features=256
 ro_performer_ff_mult=2
 
 
+# FOLLOWUP experiments 
 
-timestamp=$(date +%m-%d-%Y_%H-%M-%S)
-logging_path_root=./runs_basenji
-logging_path="${logging_path_root}/$organism_tag/$model_type_tag/$br_pretrain_tag/lr$lr/lrdecay$lr_decay/bs$batch_size/br_n_att_layer$br_n_attention_layer/br_head$br_n_head/br_n_embd$br_n_embd/seq_len$br_seq_len/epoch$epochs/nlines$numlines/$timestamp"
+# contribution score experiment
+contribution_score="none" # options: none, input_gradient_multiple_positions,input_gradient_single_position,attention_avg
+
+# distribution experiment
+track_distribution=0
+
+# num tracks experiments
+num_tracks=0 #options: 10,50,100,200,300,500,800,900,1000,1050,1100,1500; 0 means not use this one 
+
+# correlation experiments
+corr_tissue="none" #options: adipose, hypothalamus, liver, lung, skeletal muscle, spleen
+
 
 
 
@@ -286,6 +334,7 @@ python submit_basenji_combined.py \
 --max_train_examples $max_train_examples \
 --include_mouse $include_mouse \
 --num_tracks $num_tracks \
+--track_distribution $track_distribution \
 --ro_only_mouse $ro_only_mouse \
 --ro_only_mouse_new $ro_only_mouse_new \
 --ro_only_rhesus $ro_only_rhesus \
@@ -367,7 +416,10 @@ python submit_basenji_combined.py \
 --efa_no_residual $efa_no_residual \
 --efa_change_attention_pool_to_max_pool $efa_change_attention_pool_to_max_pool \
 --efa_change_relative_positional_encod_to_normal $efa_change_relative_positional_encod_to_normal \
-
+--efa_transformer_with_linear $efa_transformer_with_linear \
+--efa_with_final_pointwise $efa_with_final_pointwise \
+--contribution_score $contribution_score \
+--corr_tissue $corr_tissue \
 
 # --script_name $script_name \
 # --loaddir $loading_path \
