@@ -385,25 +385,10 @@ def examples_in_shards(shards):
 
         return int(math.ceil(file_size / (1+entry_size)))
 
-    length = get_num_entries(shards[0])
-    
-    # print("len(shards)", len(shards))
-    # print("length",length)
-    # print("shards",shards)
-    length=0
+    length = 0
     for shard in shards:
-        length = length+get_num_entries(shard)
-    
-    # print("length", length)
+        length += get_num_entries(shards)
     return length
-    if len(shards) == 1:
-        return length
-    else:
-        # deal with possibly smaller final file:
-        length = length * (len(shards)-1)
-        length = length + get_num_entries(shards[-1])
-        print("shard not 1 length",length)
-        return length
 
 
 class BasenjiDataset(IterableDataset):
@@ -428,13 +413,17 @@ class BasenjiDataset(IterableDataset):
         print("change data dir", self.data_dir)
         #     self.data_dir= "/projectnb/aclab/datasets/basenji/expanded"
 
+        self.cached_length = None
+
     def __len__(self):
-        return examples_in_shards(self.full_shard_paths)
+        if self.cached_length is None:
+            self.cached_length = examples_in_shards(self.full_shard_paths)
+        return self.cached_length
     def __iter__(self):
 
         # deal with potential num_workers
         worker_info = torch.utils.data.get_worker_info()
-        print("worker_info", worker_info)
+        # print("worker_info", worker_info)
         if worker_info is None:
             # there is no multiprocessing
             useable_shards = self.full_shard_paths
@@ -459,8 +448,12 @@ class BasenjiIterator:
 
         self.current_shard_id = 0
         self.shard_fp = open(self.shards[self.current_shard_id], 'rb')
+        self.cached_length = None
 
     def __len__(self):
+        if self.cached_length is None: 
+            self.cached_length  = examples_in_shards(self.shards)
+            return self.cached_length
         #ok this maye be only an estimate...
 
         if len(self.shards) == 0:
