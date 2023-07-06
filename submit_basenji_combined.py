@@ -7,7 +7,9 @@ import os
 
 import model.model_basenji as bert_model
 import model.ss_model as ss_model
-import model.training_loop_reg as trainer_regression
+import model.training_loop_reg as trainer_regression_pytorch
+import model.training_loop_reg_tfeval as trainer_regression_tf
+import model.training_loop_vance as trainer_regression_vance
 import model.training_loop_reg_tracks as trainer_regression_tracks
 import model.training_loop_reg_track_distribution as trainer_regression_track_distribution
 import model.training_loop_reg_human_mouse as trainer_regression_human_mouse
@@ -22,7 +24,7 @@ import wandb
 import model.contribution_score as Contribution_Score
 
 from loader.expanded_basenji import BasenjiDataset
-from enformer_pytorch import Enformer
+from enformer_pytorch_2.enformer_pytorch.modeling_enformer import Enformer
 from enformer_pytorch.modeling_enformer_adjust import Enformer_adjust
 import model.model_basenji_rewrite as our_model_rewrite
 import model.model_basenji_rewrite_enformer as Enformer_rewrite_enformer
@@ -76,6 +78,7 @@ parser.add_argument('--ro_only_mole_rat', type=str, default='false', choices=['t
 parser.add_argument('--notes', default=None,type=str, help='any special thing that this trial has')
 parser.add_argument('--loss_type', default=None,type=str, help='type of loss function',choices=['manual_poisson', 'torch_poisson', 'MSE','cross_entropy'])
 parser.add_argument('--task_type', default='basenji',type=str, choices=['basenji', 'pretraining','rhesus_caudate_nucleus','rhesus_12'])
+parser.add_argument('--metric_type', default='tf',type=str, choices=['enformer_pytorch', 'tf'])
 parser.add_argument('--optim_type', default='adamw',type=str, choices=['adamw', 'adafactor','adamw_norm'])
 parser.add_argument('--weight_decay', type=float, default=0.01)
 parser.add_argument('--grad_norm_clip', type=float, default=0.2)
@@ -492,7 +495,7 @@ elif args.model_architecture =='enformer_pytorch':
     # print("efa_enformer_n_layer",efa_enformer_n_layer)
     model = Enformer.from_hparams(
     dim = 1536,
-    depth = efa_enformer_n_layer, #11,
+    depth = efa_enformer_n_layer, 
     #depth = 11, # the orignial one is 11
     heads = 8,
     output_heads = dict(human = 5313),#, mouse = 1643),
@@ -623,16 +626,27 @@ else:
 # Extract class
 if args.task_type=='basenji':
     if args.include_mouse == False or args.fine_tune_human :
-        Trainer = trainer_regression.Trainer
-        TrainerConfig = trainer_regression.TrainerConfig
+        if args.metric_type=="enformer_pytorch":
+            Trainer = trainer_regression_pytorch.Trainer
+            TrainerConfig = trainer_regression_pytorch.TrainerConfig
+        elif args.metric_type=="tf":
+            Trainer = trainer_regression_tf.Trainer
+            TrainerConfig = trainer_regression_tf.TrainerConfig
+        elif args.metric_type=="vance":
+            Trainer = trainer_regression_vance.Trainer
+            TrainerConfig = trainer_regression_vance.TrainerConfig
     elif args.include_mouse ==True:
         print("include mouse")
         Trainer = trainer_regression_human_mouse.Trainer
         TrainerConfig = trainer_regression_human_mouse.TrainerConfig
     if args.ro_only_mouse or args.ro_only_mouse_new or args.ro_only_cattle or args.ro_only_chicken or args.ro_only_mole_rat or args.ro_only_pig or args.ro_only_mouse_12 or args.ro_only_rhesus or args.ro_only_dog or args.ro_only_mouse_h3k27ac or args.ro_only_mouse_h3k27me3 or args.ro_only_rhesus_h3k27ac or args.ro_only_rhesus_h3k27me3 or args.ro_only_chicken_h3k27ac or args.ro_only_chicken_h3k27me3:
-        Trainer = trainer_regression.Trainer
-        TrainerConfig = trainer_regression.TrainerConfig
-        print("match the trainger class ")
+        if args.metric_type=="enformer_pytorch":
+            Trainer = trainer_regression_pytorch.Trainer
+            TrainerConfig = trainer_regression_pytorch.TrainerConfig
+        if args.metric_type=="tf":
+            Trainer = trainer_regression_tf.Trainer
+            TrainerConfig = trainer_regression_tf.TrainerConfig
+        print("match the experiments")
         if args.ro_only_mouse and (not args.num_tracks==0):
             Trainer = trainer_regression_tracks.Trainer
             TrainerConfig = trainer_regression_tracks.TrainerConfig

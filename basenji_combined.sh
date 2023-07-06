@@ -76,14 +76,15 @@ grad_norm_clip=0.2 #0.05
 epochs=10
 lr_decay='true'
 organism_tag='human'
-loss_type='manual_poisson' # 'MSE' #options: MSE, manual_poisson, torch_poisson, cross_entropy
+loss_type='manual_poisson' #'manual_poisson' # 'MSE' #options: MSE, manual_poisson, torch_poisson, cross_entropy
 to_train='true' # 'true' 'false'
-notes="mouse_1642"
+notes="use_enformer_pytorch_2"
 max_train_examples=0 #1000000000 #8936  #4164 #  #4160 #10000
 optim_type='adamw' # 'adafactor' 'adamw' 'adamw_norm'
 timestamp=$(date +%m-%d-%Y_%H-%M-%S)
 logging_path_root=./runs_basenji
 logging_path="${logging_path_root}/$organism_tag/$model_type_tag/$br_pretrain_tag/lr$lr/lrdecay$lr_decay/bs$batch_size/br_n_att_layer$br_n_attention_layer/br_head$br_n_head/br_n_embd$br_n_embd/seq_len$br_seq_len/epoch$epochs/nlines$numlines/$timestamp"
+metric_type="tf" #"enformer_pytorch" The "tf" version is from enformer people and is cumulative, "enformer_pytorch" is as its name
 
 
 
@@ -128,7 +129,7 @@ wandb_project='test_fangrui'
 # wandb_project='compare_tissue'
 # wandb_project='fix_corr'
 # wandb_project='tuning_nooverlap'
-# wandb_project='enformer_11_architecture_base_lucidrain'
+# wandb_project='enformer_11_architecture_base_lucidrain_tfeval'
 wandb_offline='false'
 no_wandb='false'
 
@@ -359,6 +360,7 @@ python submit_basenji_combined.py \
 --freeze_pretrained_layers_test $freeze_pretrained_layers_test \
 --mlm_dataset_size $mlm_dataset_size \
 --fine_tune_human $fine_tune_human \
+--metric_type $metric_type \
 --br_n_attention_layer $br_n_attention_layer \
 --br_n_head $br_n_head \
 --br_n_embd $br_n_embd \
