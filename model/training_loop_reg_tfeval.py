@@ -4,7 +4,8 @@ import tensorflow as tf
 from tqdm import tqdm
 import torch.optim as optim
 from torch.utils.data.dataloader import DataLoader
-from torch.utils.tensorboard import SummaryWriter
+# from torch.utils.tensorboard import SummaryWriter
+from torch.cuda.amp import autocast, GradScaler
 from torch.nn import functional as F
 import time #Speed
 import math
@@ -17,6 +18,7 @@ import gc
 import model.utils as utils
 import model.adafactor as adafactor
 import model.adamw_norm as adamw_norm
+import os
 
 
 
@@ -42,7 +44,7 @@ class TrainerConfig:
 
 #For DATALOADER
     batch_size = 16
-    num_workers = 3 # for DataLoader
+    num_workers = 1 # for DataLoader
     lr_decay = False
     warmup_tokens = 375e6 # these two numbers come from the GPT-3 paper, but may not be good defaults elsewhere
     final_tokens = 260e9 # (at what point we reach 10% of original LR)
@@ -73,7 +75,7 @@ class Trainer:
         self.device = 'cpu'# if no GPU then it is cpu
         if torch.cuda.is_available():
             
-            print("Let's use", torch.cuda.device_count(), "GPUs!")
+            # print("Let's use", torch.cuda.device_count(), "GPUs!")
             
             self.device = torch.cuda.current_device() # if there is GPU then use GPU  #torch.device("cuda")#
 
@@ -81,6 +83,16 @@ class Trainer:
             if not (self.pretrain_tag=="6000" or self.pretrain_tag=="7000" or self.pretrain_tag=="3500"):
                 self.model = torch.nn.DataParallel(self.model)#.to(self.device)
             self.model.to(self.device)
+            torch.compile(self.model)
+            
+            
+            self.scaler = GradScaler()
+            self.forward_context = autocast
+        
+            
+            # Make tensorflow use no gpu 
+            tf.config.set_visible_devices([], 'GPU')
+            
         
         for k,v in kwargs.items():
             setattr(self, k ,v)
@@ -119,6 +131,8 @@ class Trainer:
             def log(t, eps = 1e-20):
                 return torch.log(t.clamp(min = eps))
             def poisson_loss(pred, target):
+                # print("pred.size()",pred.size())
+                # print("target.size()",target.size())
                 return (pred - target * log(pred)).mean()
             loss_function = poisson_loss
             
@@ -139,7 +153,8 @@ class Trainer:
             ex_initial = ex_total
             model.train
             data = self.train_dataset
-            loader = DataLoader(data, batch_size=config.batch_size, num_workers=config.num_workers)
+            # loader = DataLoader(data, batch_size=config.batch_size, num_workers=config.num_workers)
+            loader = DataLoader(data, batch_size=config.batch_size)
 
             if not self.mouse_train_dataset==None:
                 mouse_data = self.mouse_train_dataset
@@ -155,7 +170,7 @@ class Trainer:
                 length = len(loader)
             
             # here i change the lenght to
-            length=max_examples
+            # length=max_examples
             pbar = tqdm(enumerate(loader), total=length)
             running_loss = 0.0
             last_time = time.monotonic()
@@ -164,7 +179,6 @@ class Trainer:
             
             if self.organism =='human':
                 self.train_metric = eval_enformer.MetricDict({'train_PearsonR': eval_enformer.PearsonR(reduce_axis=(0,1),NaNdir=config.logdir)})
-
                 self.train_metric_DNASE = eval_enformer.MetricDict({'train_PearsonR_human_DNASE': eval_enformer.PearsonR(reduce_axis=(0,1),NaNdir=config.logdir)})
                 self.train_metric_ATAC = eval_enformer.MetricDict({'train_PearsonR_human_ATAC': eval_enformer.PearsonR(reduce_axis=(0,1),NaNdir=config.logdir)})
                 self.train_metric_CHIP = eval_enformer.MetricDict({'train_PearsonR_human_CHIP': eval_enformer.PearsonR(reduce_axis=(0,1),NaNdir=config.logdir)})
@@ -215,36 +229,40 @@ class Trainer:
                 return sequence
             
             def log_tf_metrics(targets, logits,train_or_valid="train"):
-                        
+                
                 if train_or_valid=="train":
+                    # print("targets",targets.size())
+                    # print("logits",logits.size())
                     self.train_metric.update_state(targets, logits)
-                    self.train_metric_DNASE.update_state(targets[:,:,DNASE_index_1:DNASE_index_2], logits[:,:,DNASE_index_1:DNASE_index_2])
-                    self.train_metric_ATAC.update_state(targets[:,:,ATAC_index_1:ATAC_index_2], logits[:,:,ATAC_index_1:ATAC_index_2])
-                    self.train_metric_CHIP.update_state(targets[:,:,CHIP_index_1:CHIP_index_2], logits[:,:,CHIP_index_1:CHIP_index_2])
-                    self.train_metric_CAGE.update_state(targets[:,:,CAGE_index_1:CAGE_index_2], logits[:,:,CAGE_index_1:CAGE_index_2])
+                    # self.train_metric_DNASE.update_state(targets[:,:,DNASE_index_1:DNASE_index_2], logits[:,:,DNASE_index_1:DNASE_index_2])
+                    # self.train_metric_ATAC.update_state(targets[:,:,ATAC_index_1:ATAC_index_2], logits[:,:,ATAC_index_1:ATAC_index_2])
+                    # self.train_metric_CHIP.update_state(targets[:,:,CHIP_index_1:CHIP_index_2], logits[:,:,CHIP_index_1:CHIP_index_2])
+                    # self.train_metric_CAGE.update_state(targets[:,:,CAGE_index_1:CAGE_index_2], logits[:,:,CAGE_index_1:CAGE_index_2])
 
                     train_metrics = [
                             self.train_metric,
-                            self.train_metric_CAGE,
-                            self.train_metric_DNASE,
-                            self.train_metric_ATAC,
-                            self.train_metric_CHIP
+                            # self.train_metric_CAGE,
+                            # self.train_metric_DNASE,
+                            # self.train_metric_ATAC,
+                            # self.train_metric_CHIP
                             ]
+                    
                     log_metrics(train_metrics, prefix='train')
                     
-                elif train_or_valid=="valid":
+                elif train_or_valid=="validation":
+                    
                     self.validation_metric.update_state(targets.cpu(), logits.cpu())
-                    self.validation_metric_DNASE.update_state(targets[:,:,DNASE_index_1:DNASE_index_2].cpu(), logits[:,:,DNASE_index_1:DNASE_index_2].cpu())
-                    self.validation_metric_ATAC.update_state(targets[:,:,ATAC_index_1:ATAC_index_2].cpu(), logits[:,:,ATAC_index_1:ATAC_index_2].cpu())
-                    self.validation_metric_CHIP.update_state(targets[:,:,CHIP_index_1:CHIP_index_2].cpu(), logits[:,:,CHIP_index_1:CHIP_index_2].cpu())
-                    self.validation_metric_CAGE.update_state(targets[:,:,CAGE_index_1:CAGE_index_2].cpu(), logits[:,:,CAGE_index_1:CAGE_index_2].cpu())
+                    # self.validation_metric_DNASE.update_state(targets[:,:,DNASE_index_1:DNASE_index_2].cpu(), logits[:,:,DNASE_index_1:DNASE_index_2].cpu())
+                    # self.validation_metric_ATAC.update_state(targets[:,:,ATAC_index_1:ATAC_index_2].cpu(), logits[:,:,ATAC_index_1:ATAC_index_2].cpu())
+                    # self.validation_metric_CHIP.update_state(targets[:,:,CHIP_index_1:CHIP_index_2].cpu(), logits[:,:,CHIP_index_1:CHIP_index_2].cpu())
+                    # self.validation_metric_CAGE.update_state(targets[:,:,CAGE_index_1:CAGE_index_2].cpu(), logits[:,:,CAGE_index_1:CAGE_index_2].cpu())
 
                     validation_metrics = [
                             self.validation_metric,
-                            self.validation_metric_CAGE,
-                            self.validation_metric_DNASE,
-                            self.validation_metric_ATAC,
-                            self.validation_metric_CHIP,
+                            # self.validation_metric_CAGE,
+                            # self.validation_metric_DNASE,
+                            # self.validation_metric_ATAC,
+                            # self.validation_metric_CHIP,
                             ]
                     log_metrics(validation_metrics, prefix='validation')
                     
@@ -253,19 +271,26 @@ class Trainer:
 
 
             for it , one_seq in pbar:
+                memory_allocated=0
                 
                 
                 x = one_seq[0]
-                # print("oneseq ", x)
+                # x= one_seq['features']
+                
+            
+                
                 x = convert45(x)#.long().clone().detach()
                 x = x.to(self.device)
-
-                targets = one_seq[1]#.clone().detach()
+               
+                
+                
+                # targets = one_seq['targets']
+                targets = one_seq[1]
+                # print("targets.size()",targets.size())
+              
                 if config.only_rhesus or config.only_mouse_new or config.only_mouse_12 or config.only_cattle or config.only_dog or config.only_pig or config.only_chicken or config.only_mole_rat or config.only_chicken or config.only_mouse_h3k27ac or config.only_mouse_h3k27me3 or config.only_rhesus_h3k27ac or config.only_rhesus_h3k27me3 or config.only_chicken_h3k27ac or config.only_chicken_h3k27me3: 
                     targets = utils.extract_center(targets, 896)
-                    # print("target", targets.size())
-                
-                
+                    
                 
                 if config.only_rhesus_h3k27ac:
                     targets = targets[:, :, 6]
@@ -277,17 +302,19 @@ class Trainer:
                 if config.only_mouse_h3k27me3:
                     # targets = targets[:, :, 368]
                     targets = targets[:, :, 280]
-                # print("targets.size()",targets.size())
-                if config.only_chicken_h3k27ac:
-                    targets = targets[:, :, 0]
-                if config.only_chicken_h3k27me3:
-                    targets = targets[:, :, 1]
+                
+                if not config.track_distribution ==0:
+                    targets = targets[:, :, config.track_distribution-1]
                     
                 targets = targets.to(self.device)
                 
-                if config.only_rhesus_h3k27ac or config.only_rhesus_h3k27me3 or config.only_chicken_h3k27ac or config.only_chicken_h3k27me3 or config.only_mouse_h3k27ac or config.only_mouse_h3k27me3:
-                    b,m = targets.size()
-                    targets = targets.view(b,m,1)
+                
+                if config.only_rhesus_h3k27ac or config.only_rhesus_h3k27me3 or config.only_chicken_h3k27ac or config.only_chicken_h3k27me3 or config.only_mouse_h3k27ac or config.only_mouse_h3k27me3 or config.track_distribution>0:
+                    # b,m = targets.size()
+                    # targets = targets.view(b,m,1)
+                    m = targets.size()
+                    targets = targets.view(m,1)
+                    b=1
                 else:
                     b,m,n = targets.size()
                 
@@ -309,16 +336,16 @@ class Trainer:
                     gc.collect()
                     torch.cuda.empty_cache()
                     if config.to_train:
-                        
-                        if config.model_architecture=='enformer_pytorch' or config.model_architecture=='enformer_pytorch_adjust' or config.model_architecture=='pretrained_enformer': #or config.model_architecture=='enformer_rewrite':
-                            
-                            # logits = model(x)['human']
-                            logits = model(x,head='human')
-                            # logits = model(x,target=targets)
-                            
-                        else:
-                            logits = model(x,'human')
-                            # logits = model(x,'human',target=targets)
+                        with self.forward_context():
+                            if config.model_architecture=='enformer_pytorch' or config.model_architecture=='enformer_pytorch_adjust' or config.model_architecture=='pretrained_enformer': #or config.model_architecture=='enformer_rewrite':
+                                
+                                logits = model(x)['human']
+                                # logits = model(x,head='human')
+                                # logits = model(x,target=targets)
+                                
+                            else:
+                                logits = model(x,'human')
+                                # logits = model(x,'human',target=targets)
                             
                         
                     
@@ -330,27 +357,42 @@ class Trainer:
                     torch.cuda.empty_cache()
                     if targets is not None:
                         loss = loss_function(logits,targets)
+                        # print("loss",loss)
                         
+                    if it ==1 or it ==8 or it ==4 or it ==9 :
                     
+                        # print("after getting loss")
+                        print(torch.cuda.memory_allocated()-memory_allocated)
+                        memory_allocated=torch.cuda.memory_allocated()
                     #Backprop and update the parameters
                     #Zero all of the gradients for the variables it will update
                     if config.to_train:
-                        
                         optimizer.zero_grad() #Should this be like this or model.zero_grad()
 
+                        # ########## Not using scale ##########
                         
-                        gc.collect()
-                        torch.cuda.empty_cache()
-                        #BackwardPass: compute gradient of the loss with respect to model
-                        loss.backward()
-                        #gradient clipping
+                        # gc.collect()
+                        # torch.cuda.empty_cache()
+                        # #BackwardPass: compute gradient of the loss with respect to model
+                        # loss.backward()
+                        # #gradient clipping
                         
-                        torch.nn.utils.clip_grad_norm_(model.parameters(), config.grad_norm_clip)
+                        # torch.nn.utils.clip_grad_norm_(model.parameters(), config.grad_norm_clip)
                         
-                        # present norm 
-                        # norm=utils.calculate_norm(model.parameters())
+                        # # present norm 
+                        # # norm=utils.calculate_norm(model.parameters())
                         
-                        optimizer.step()  
+                        
+                        # optimizer.step()  
+                        # ######### Not using scale ##########
+                        ########## Using scale ##########
+                        self.scaler.scale(loss).backward()
+                        self.scaler.unscale_(optimizer)
+                        
+                        torch.nn.utils.clip_grad_norm_(model.parameters(),config.grad_norm_clip)
+                        self.scaler.step(optimizer)
+                        self.scaler.update()
+                        ########## Using scale ##########
                     
                     #Speed
                     current_time = time.monotonic()
@@ -391,20 +433,38 @@ class Trainer:
                     if max_examples > 0 and ex_total - ex_initial == max_examples:
                         # print(" ex_total - ex_initial", ex_total - ex_initial )
                         break
-                    
+                
                 gc.collect()
                 torch.cuda.empty_cache()
+                if it ==1 or it ==8 or it ==4 or it ==9 :
+                    
+                        print("before detach")
+                        print(torch.cuda.memory_allocated()-memory_allocated)
+                        memory_allocated=torch.cuda.memory_allocated()
                 targets= targets.detach().cpu()
                 logits= logits.detach().cpu()
+                if it ==1 or it ==8 or it ==4 or it ==9 :
+                    
+                        print("after detach")
+                        print(torch.cuda.memory_allocated()-memory_allocated)
+                        memory_allocated=torch.cuda.memory_allocated()
                 gc.collect()
                 torch.cuda.empty_cache()
+                if it ==1 or it ==8 or it ==4 or it ==9 :
+                    
+                        print("before logging")
+                        print(torch.cuda.memory_allocated()-memory_allocated)
+                        memory_allocated=torch.cuda.memory_allocated()
                 
                 
                 if it_total >2 and not logits == None:
                     
                     log_tf_metrics(targets, logits,train_or_valid="train")
+                if it ==1 or it ==8 or it ==4 or it ==9 :
                     
-
+                        print("after logging")
+                        print(torch.cuda.memory_allocated()-memory_allocated)
+                        memory_allocated=torch.cuda.memory_allocated()
             ##########################################################################
             #
             # Validation code starts
@@ -414,7 +474,8 @@ class Trainer:
             
             validation_data = self.validation_dataset
 
-            validation_loader = DataLoader(validation_data, batch_size=config.batch_size, num_workers=config.num_workers)
+            # validation_loader = DataLoader(validation_data, batch_size=config.batch_size, num_workers=config.num_workers)
+            validation_loader = DataLoader(validation_data, batch_size=config.batch_size)
 
                 #Assuming progress bar is always TRUE
             validation_pbar = tqdm(enumerate(validation_loader), total=len(validation_loader))
@@ -450,9 +511,10 @@ class Trainer:
                     gc.collect()
                     torch.cuda.empty_cache()
                     x = one_seq[0]
-                    x = convert45(x).long().clone().detach()
+                    # x= one_seq['features']
+                    # x = convert45(x).long().clone().detach()
                     x = x.to(self.device)
-
+                    # targets = one_seq['targets']#.clone().detach()
                     targets = one_seq[1].clone().detach()
                     if config.only_rhesus or config.only_mouse_new or config.only_mouse_12 or config.only_cattle or config.only_dog or config.only_pig or config.only_chicken or config.only_mole_rat or config.only_chicken or config.only_mouse_h3k27ac or config.only_mouse_h3k27me3 or config.only_rhesus_h3k27ac or config.only_rhesus_h3k27me3 or config.only_chicken_h3k27ac or config.only_chicken_h3k27me3: 
                         targets = utils.extract_center(targets, 896)
@@ -468,19 +530,26 @@ class Trainer:
                         # targets = targets[:, :, 368]
                     if config.only_chicken_h3k27ac:
                         targets = targets[:, :, 0]
-                    if config.only_chicken_h3k27me3:
-                        targets = targets[:, :, 1]
+                    # if config.only_chicken_h3k27me3:
+                    #     targets = targets[:, :, 1]
+                    
+                    if not config.track_distribution ==0:
+                        targets = targets[:, :, config.track_distribution]
+                        print(" config.track_distribution", config.track_distribution)
                     
                     targets = targets.to(self.device)
 
-                    if config.only_rhesus_h3k27ac or config.only_rhesus_h3k27me3 or config.only_chicken_h3k27ac or config.only_chicken_h3k27me3 or config.only_mouse_h3k27ac or config.only_mouse_h3k27me3:
-                        b,m = targets.size()
-                        targets = targets.view(b,m,1)
+                    if config.only_rhesus_h3k27ac or config.only_rhesus_h3k27me3 or config.only_chicken_h3k27ac or config.only_chicken_h3k27me3 or config.only_mouse_h3k27ac or config.only_mouse_h3k27me3 or config.track_distribution>0:
+                        # b,m = targets.size()
+                        # targets = targets.view(b,m,1)
+                        m = targets.size()
+                        targets = targets.view(m,1)
+                        b=1
                     else:
                         b,m,n = targets.size()
 
 
-                    b, m, n = targets.size()
+                    # b, m, n = targets.size()
                     
                     # forward the model
                     gc.collect()
@@ -546,7 +615,13 @@ class Trainer:
             # print("extotal in epoch loop ", ex_total)
             model.train()
             it_total, ex_total = run_epoch(it_total, ex_total, config.max_train_examples)
-
-
+            if epoch==10:
+                # model_path = os.path.join(config.model_name, str(epoch))
+                # saving model 
+                print("hey")
+                # torch.save(model, os.path.join(config.model_name, str(epoch)))
+                
         # Eventually, final model
         torch.save(model, config.model_name)
+
+
