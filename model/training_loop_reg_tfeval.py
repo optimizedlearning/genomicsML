@@ -231,8 +231,6 @@ class Trainer:
             def log_tf_metrics(targets, logits,train_or_valid="train"):
                 
                 if train_or_valid=="train":
-                    # print("targets",targets.size())
-                    # print("logits",logits.size())
                     self.train_metric.update_state(targets, logits)
                     # self.train_metric_DNASE.update_state(targets[:,:,DNASE_index_1:DNASE_index_2], logits[:,:,DNASE_index_1:DNASE_index_2])
                     # self.train_metric_ATAC.update_state(targets[:,:,ATAC_index_1:ATAC_index_2], logits[:,:,ATAC_index_1:ATAC_index_2])
@@ -295,6 +293,7 @@ class Trainer:
                 if config.only_rhesus_h3k27ac:
                     targets = targets[:, :, 6]
                 if config.only_rhesus_h3k27me3:
+                    # print("targets.shape",targets.shape)
                     targets = targets[:, :, 11]
                 
                 if config.only_mouse_h3k27ac:
@@ -309,20 +308,14 @@ class Trainer:
                 targets = targets.to(self.device)
                 
                 
-                if config.only_rhesus_h3k27ac or config.only_rhesus_h3k27me3 or config.only_chicken_h3k27ac or config.only_chicken_h3k27me3 or config.only_mouse_h3k27ac or config.only_mouse_h3k27me3 or config.track_distribution>0:
-                    # b,m = targets.size()
-                    # targets = targets.view(b,m,1)
-                    m = targets.size()
-                    targets = targets.view(m,1)
-                    b=1
-                else:
-                    b,m,n = targets.size()
+                
+                    
                 
                 
                 # forward the model
                 with torch.set_grad_enabled(True):
                    
-                    
+                    b=1
                     if max_examples==0 or max_examples>len(loader):
                         max_examples=len(loader)* config.batch_size
                         
@@ -348,7 +341,22 @@ class Trainer:
                                 # logits = model(x,'human',target=targets)
                             
                         
-                    
+                    if config.only_rhesus_h3k27ac or config.only_rhesus_h3k27me3 or config.only_mouse_h3k27ac or config.only_mouse_h3k27me3 or config.track_distribution>0:
+                        # b,m = targets.size()
+                        # targets = targets.view(b,m,1)
+                        m = targets.size()
+                        # print("targets before", targets.shape)
+                        # print("logits before", logits.shape)
+                        # targets = targets.view(m,1)
+                        
+                        # logits = logits.view(m,1)
+                        targets=torch.unsqueeze(targets, 2)
+                        # logits=torch.unsqueeze(logits, 2)
+                        # print("targets after ", targets.shape)
+                        # print("logits after ", logits.shape)
+                        
+                    else:
+                        b,m,n = targets.size()
                     #If we are given some desired targets also calculate the loss
                     loss = None
                     # loss = logits['poisson_loss']
@@ -534,16 +542,17 @@ class Trainer:
                     #     targets = targets[:, :, 1]
                     
                     if not config.track_distribution ==0:
-                        targets = targets[:, :, config.track_distribution]
+                        targets = targets[:, :, config.track_distribution-1]
                         print(" config.track_distribution", config.track_distribution)
                     
                     targets = targets.to(self.device)
 
-                    if config.only_rhesus_h3k27ac or config.only_rhesus_h3k27me3 or config.only_chicken_h3k27ac or config.only_chicken_h3k27me3 or config.only_mouse_h3k27ac or config.only_mouse_h3k27me3 or config.track_distribution>0:
+                    if config.only_rhesus_h3k27ac or config.only_rhesus_h3k27me3 or config.only_mouse_h3k27ac or config.only_mouse_h3k27me3 or config.track_distribution>0:
                         # b,m = targets.size()
                         # targets = targets.view(b,m,1)
                         m = targets.size()
-                        targets = targets.view(m,1)
+                        # targets = targets.view(m,1)
+                        targets=torch.unsqueeze(targets, 2)
                         b=1
                     else:
                         b,m,n = targets.size()
