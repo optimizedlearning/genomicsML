@@ -88,3 +88,21 @@ The variables to be changed to suit new datasets are:
 - CHROM_SIZES=/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji_data_generation/basenji/tutorials/genome_fasta_cattle/bosTau9.chrom.sizes
 - ALIGNMENT=/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji_data_generation/basenji/tutorials/genome_fasta_cattle/bosTau9ToHg38.over.chain
 
+## To submit a training job 
+
+To test a training, use the `bash basenji_combined.sh`. This bash file takes some argument to pass it to `submit_basenji_combined.py`. 
+
+
+## To add a new species 
+There are 3 steps:
+1. Adjust the bash script`bash basenji_combined.sh`: Add a new variable in the 'SPECIE TYPE' section. The current ones has some species including species like "ro_only_mouse_12"(line 126). When `ro_only_mouse_12=True` this means using mouse_12 dataset. 
+If we want a a new species `cat`, we can add `ro_only_cat=True` in the same section. And also add `--ro_only_cat $ro_only_cat`(around line 372)
+
+2. Adjust the training script: Add in the `submit_basenji_combined.py` the file location of the new dataset. For example for the mouse_12 it is indicated in (line 359)`train_dataset = BasenjiDataset('mouse_12_nooverlap_reassigned', 'train', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/genomics_debug/data/")` and `validation_dataset = BasenjiDataset('mouse_12_nooverlap_reassigned', 'valid', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/genomics_debug/data/")`. 
+
+There are some trivial steps like line 72, 230, 526. 
+
+I think it would be good to search all places where `mouse_12` appears in the file and do the same for cat. (for line 526 probably not the same cuz the new species might have a different number of output features)
+
+
+
