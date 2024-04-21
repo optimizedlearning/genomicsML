@@ -11,6 +11,7 @@
 
 #specify a project
 #$ -P aclab
+# -P adapt
 
 #merge the error and output
 #$ -j y
@@ -19,7 +20,7 @@
 #$ -m e
 
 # Set maximum time to 20 days
-#$   -l h_rt=600:00:00
+#$ -l h_rt=60:00:00
 #  -l h_rt=600:00:00
 
 # -l gpu_memory=32
@@ -42,18 +43,18 @@
 
 # module load python3
 # module load tensorflow/2.3.1
-# module load pytorch/1.7.0
+# module load pytorch
 
 
-# module load python3/3.10
-# module load ucscutils
-# module load gcc
-# source env_vance/bin/activate
+module load python3/3.10
+module load ucscutils
+module load gcc
+source env_vance/bin/activate
 
-module load python3
-module load pytorch
-module load tensorflow
-source env_replicate/bin/activate
+# module load python3
+# module load pytorch
+# module load tensorflow
+# source env_replicate/bin/activate
 
 # [ ! -d "env_torch2_10" ] && virtualenv --system-site-packages env_torch2_10
 # [ ! -d "env" ] && virtualenv --system-site-packages env
@@ -66,19 +67,45 @@ source env_replicate/bin/activate
 
 
 # SHARED TRAINING VARIABLE
-lr=1e-4
+lr=3e-5
 weight_decay=1e-4 #1e-4 #0.001 #0 #0.001 #0.01 #0.01 
-batch_size=1  #5
+ro_pretrained_pretraining='false'
+freeze_pretrained_layers_test='false'
+# id_name='pig_td_13_y_freeze_12_20_2023_08_13_19' #'pig_td_1_y_12_03_2023_20_20_09'
+# wandb_resume='true'
+id_name='none' #'pig_td_1_y_12_03_2023_20_20_09'
+wandb_resume='false'
+
+
+# FOLLOWUP experiments 
+
+# contribution score experiment
+contribution_score="none" # options: none, input_gradient_multiple_positions,input_gradient_single_position,attention_avg
+
+# distribution experiment
+track_distribution=0
+
+
+finetune_mouse='false'
+
+# num tracks experiments
+num_tracks=1 #options: 1,100,200,500,800,1000,1500,1643; 0 means not use this one 
+
+# correlation experiments
+corr_tissue="none" #options: adipose, hypothalamus, liver, lung, skeletal muscle, spleen
+
+
+epochs=10
+batch_size=1  
 numlines=10
 validation_numlines=2213
 lr_type='cosine' # 'cosine' 'enformer'
 grad_norm_clip=0.2 #0.05
-epochs=10
 lr_decay='true'
 organism_tag='human'
 loss_type='manual_poisson' #'manual_poisson' # 'MSE' #options: MSE, manual_poisson, torch_poisson, cross_entropy
 to_train='true' # 'true' 'false'
-notes="use_enformer_pytorch_2"
+notes="half"
 max_train_examples=0 #1000000000 #8936  #4164 #  #4160 #10000
 optim_type='adamw' # 'adafactor' 'adamw' 'adamw_norm'
 timestamp=$(date +%m-%d-%Y_%H-%M-%S)
@@ -91,15 +118,14 @@ metric_type="tf" #"enformer_pytorch" The "tf" version is from enformer people an
 # SPECIE TYPE
 include_mouse='false'
 fine_tune_human='false'
-ro_only_human='true'
-ro_only_mouse='false'
+ro_only_human='false'
+ro_only_mouse='true'
 ro_only_mouse_new='false'
 ro_only_rhesus='false'
 
 ro_only_mouse_12='false'
 ro_only_cattle='false'
 ro_only_pig='false'
-
 
 ro_only_chicken='false'
 ro_only_mole_rat='false'
@@ -115,21 +141,18 @@ ro_only_chicken_h3k27me3='false'
 
 # WANDB INFO
 # wandb_project='change_enformer_train'
-wandb_project='test_fangrui'
-# wandb_project='rerun_compare_models'
-# wandb_project='mouse_pretrain_finetune'
-# wandb_project='freeze_pretrain'
-# wandb_project='enformer_model_architecture'
-# wandb_project='track_distribution'
-# wandb_project='compare_num_tracks_5'
-# wandb_project='multi_track_pretrain'
-# wandb_project='compare_species_finetune'
-# wandb_project='freeze_nopretrain'
-# wandb_project='no_pretrain_mcp'
-# wandb_project='compare_tissue'
-# wandb_project='fix_corr'
-# wandb_project='tuning_nooverlap'
-# wandb_project='enformer_11_architecture_base_lucidrain_tfeval'
+# wandb_project='test_fangrui'
+# wandb_project='tune_mcp_nooverlap_10'
+# wandb_project='mrc'
+wandb_project='multiple_tracks_9'
+# wandb_project='multiple_tracks_finetune'
+# wandb_project='mrc_freeze'
+# wandb_project='mrc_freeze_3'
+# wandb_project='mrc_freeze_test'
+# wandb_project='mrc_freeze_makeup'
+# wandb_project='track_distribution_mcp'
+
+
 wandb_offline='false'
 no_wandb='false'
 
@@ -137,13 +160,13 @@ no_wandb='false'
 # MODEL TYPE and model architecture parameters
 task_type='basenji' #'basenji' # 'basenji', 'pretraining' 'rhesus_caudate_nucleus' 'rhesus_12'
 model_architecture='enformer_pytorch' #'enformer_rewrite' #'enformer_rewrite' # Options: 'enformer_rewrite' 'pretrained_enformer''enformer_pytorch' 'bert'  #
-
+dataset_type="tf" #"pickle", "tf"
 
 # pretraining
 pretrain_length=196 # 100 196
 both_middle_100k='false'
 mlm_dataset_size=500
-freeze_pretrained_layers_test='false'
+
 
 # bert
 br_embd_pdrop=0
@@ -162,11 +185,12 @@ efa_no_batch_norm='false'
 efa_no_residual='false'
 efa_change_attention_pool_to_max_pool='false'
 efa_change_relative_positional_encod_to_normal='false'
-efa_transformer_with_linear='true'
-efa_with_final_pointwise='true'
+efa_transformer_with_linear='false'
+efa_with_final_pointwise='false'
 
 
-# rewrite our model 
+# rewrite bert model 
+# bert params not enformer param
 ro_n_attention_layer=5
 ro_n_head=8
 ro_n_embd=6000 #1536 # 
@@ -182,7 +206,7 @@ ro_enformer_n_cnn_layer_coefficient=1
 ro_attention_type='enformer_no_out' # 'enformer', 'enformer_no_out', 'bert', 'performer','enformer_performer_attention''enformer_no_out_less_linear1''enformer_no_out_less_linear2' 
 ro_conv_type='enformer' # options: 'enformer_residual_resnet_kernel_pointwise', 'enformer_residual_resnet_kernel', 'enformer', 'enformer_max_pool', 'enformer_residual_for_pointwise_kernel', 'enformer_residual_for_kernel',  'enformer_residual_for_pointwise', 'bert_embd', 'bert_residual_pointwise', 'bert_max_pool', 'bert_atten_pool'
 ro_no_cut='false'
-ro_pretrained_pretraining='false'
+
 # This one is middle 100k 
 #ro_pretrained_path='/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/offline-run-20220819_153046-2ge9740z/files/model'
 # This one is middle 896
@@ -198,9 +222,27 @@ ro_pretrained_pretraining='false'
 # This is from enformer basenji model on human new
 # ro_pretrained_path='/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/run-20220907_221648-2xxlvw2x/files/model'
 # This is from enformer basenji model on human new no cut 
-ro_pretrained_path='/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/run-20221023_194124-2uududie/files/model'
+# ro_pretrained_path='/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/run-20221023_194124-2uududie/files/model'
 # This is from enformer basenji model on mouse 1642 tracks
 # ro_pretrained_path='/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/run-20230104_020439-35rik9v4/files/model'
+# This is from enformer basenji model with 11 layers 
+ro_pretrained_path='/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/run-20230718_001504-rat2ozcl/files/model'
+
+# This is mouse 100
+# ro_pretrained_path='/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/checkpoints/numtracks_100_n_01_20_2024_05_11_40/model'
+
+# This is mouse 200
+# ro_pretrained_path='/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/checkpoints/numtracks_200_n_01_20_2024_06_07_01/model'
+
+# This is mouse 500
+# ro_pretrained_path='/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/checkpoints/numtracks_500_n_01_20_2024_04_59_06/model'
+
+# This is mouse 1000
+# ro_pretrained_path='/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/checkpoints/numtracks_1000_n_01_20_2024_04_59_06/model'
+
+# This is mouse 1500
+ro_pretrained_path='/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/checkpoints/numtracks_1500_n_01_20_2024_14_43_51/model'
+
 no_pretrain_last_layer='false' 
 ro_crop_7='false'
 
@@ -217,11 +259,11 @@ ro_posi_embd='false' #'true' 'false'
 ro_mid_norm='false' #'true' 'false' 
 
 # enformer 
-ro_final_pointwise='true'
+ro_final_pointwise='false'
 ro_use_checkpointing='true'
 
 ro_enformer_dim=1536
-ro_enformer_depth=11
+ro_enformer_depth=5
 ro_enformer_heads=8
 ro_enformer_target_length=896
 ro_enformer_attn_dim_key=64
@@ -239,21 +281,6 @@ ro_performer_heads=8
 ro_performer_feature_redraw_interval=1000
 ro_performer_nb_features=256
 ro_performer_ff_mult=2
-
-
-# FOLLOWUP experiments 
-
-# contribution score experiment
-contribution_score="none" # options: none, input_gradient_multiple_positions,input_gradient_single_position,attention_avg
-
-# distribution experiment
-track_distribution=0
-
-# num tracks experiments
-num_tracks=0 #options: 10,50,100,200,300,500,800,900,1000,1050,1100,1500; 0 means not use this one 
-
-# correlation experiments
-corr_tissue="none" #options: adipose, hypothalamus, liver, lung, skeletal muscle, spleen
 
 
 
@@ -314,6 +341,7 @@ mkdir -p $logging_path
 
 python submit_basenji_combined.py \
 --model_architecture $model_architecture \
+--id_name $id_name \
 --learning_rate $lr \
 --lr_decay $lr_decay \
 --batch_size $batch_size \
@@ -335,6 +363,8 @@ python submit_basenji_combined.py \
 --max_train_examples $max_train_examples \
 --include_mouse $include_mouse \
 --num_tracks $num_tracks \
+--finetune_mouse $finetune_mouse \
+--dataset_type $dataset_type \
 --track_distribution $track_distribution \
 --ro_only_mouse $ro_only_mouse \
 --ro_only_mouse_new $ro_only_mouse_new \
@@ -356,6 +386,7 @@ python submit_basenji_combined.py \
 --logdir $logging_path \
 --pretrain_length $pretrain_length \
 --no_wandb $no_wandb \
+--wandb_resume $wandb_resume \
 --no_pretrain_last_layer $no_pretrain_last_layer \
 --freeze_pretrained_layers_test $freeze_pretrained_layers_test \
 --mlm_dataset_size $mlm_dataset_size \

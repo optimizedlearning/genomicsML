@@ -73,11 +73,11 @@ class Trainer:
         self.device = 'cpu'# if no GPU then it is cpu
         if torch.cuda.is_available():
             
-            print("Let's use", torch.cuda.device_count(), "GPUs!")
+            # print("Let's use", torch.cuda.device_count(), "GPUs!")
             
             self.device = torch.cuda.current_device() # if there is GPU then use GPU  #torch.device("cuda")#
 
-            print("in training loop self.device", self.device)
+            # print("in training loop self.device", self.device)
             if not (self.pretrain_tag=="6000" or self.pretrain_tag=="7000" or self.pretrain_tag=="3500"):
                 self.model = torch.nn.DataParallel(self.model)#.to(self.device)
             self.model.to(self.device)
@@ -100,38 +100,35 @@ class Trainer:
         
         
         if self.config.optim_type == 'adamw':
-            print("aaaadam")
+            # print("aaaadam")
             optimizer = optim.AdamW(model.parameters(), lr=config.learning_rate, betas=config.betas, weight_decay=config.weight_decay)
         elif self.config.optim_type == 'adafactor':
-            print("aaaadafactor")
+            # print("aaaadafactor")
             optimizer = adafactor.Adafactor(model.parameters(), lr=config.learning_rate)
         elif self.config.optim_type == 'adamw_norm':
-            print("aaaadamw_norm")
+            # print("aaaadamw_norm")
             optimizer = adamw_norm.AdamW_bias(model.parameters(), lr=config.learning_rate, weight_decay=config.weight_decay, use_norm_scaling=True)
 
 
 
-        if config.loss_type == 'MSE':
-            loss_function = torch.nn.MSELoss()
+        # if config.loss_type == 'MSE':
+        #     loss_function = torch.nn.MSELoss()
             
+        # elif config.loss_type == 'manual_poisson': 
+        #     def log(t, eps = 1e-20):
+        #         return torch.log(t.clamp(min = eps))
+        #     def poisson_loss(pred, target):
+        #         # print(pred.size())
+        #         # print(target.size())
+        #         return (pred - target * log(pred)).mean()
 
-        elif config.loss_type == 'manual_poisson': 
-            def log(t, eps = 1e-20):
-                return torch.log(t.clamp(min = eps))
-            def poisson_loss(pred, target):
-                # print(pred.size())
-                # print(target.size())
-                return (pred - target * log(pred)).mean()
-
-
-            loss_function = poisson_loss
+        #     loss_function = poisson_loss
             
+        # elif config.loss_type == 'torch_poisson': 
+        #     loss_function=torch.nn.PoissonNLLLoss()
 
-        elif config.loss_type == 'torch_poisson': 
-            loss_function=torch.nn.PoissonNLLLoss()
-
-        elif config.loss_type == 'cross_entropy' :
-            loss_function = torch.nn.CrossEntropyLoss()
+        # elif config.loss_type == 'cross_entropy' :
+        #     loss_function = torch.nn.CrossEntropyLoss()
 
 
         writer = SummaryWriter(config.logdir)
@@ -165,7 +162,7 @@ class Trainer:
             last_time = time.monotonic()
 
             printed = False
-            train_metric = eval_enformer.MetricDict({'train_PearsonR': eval_enformer.PearsonR(reduce_axis=(0,1),NaNdir=config.logdir)})
+            # train_metric = eval_enformer.MetricDict({'train_PearsonR': eval_enformer.PearsonR(reduce_axis=(0,1),NaNdir=config.logdir)})
 
             # if self.organism =='human':
             #     train_metric_DNASE = eval_enformer.MetricDict({'train_PearsonR_human_DNASE': eval_enformer.PearsonR(reduce_axis=(0,1),NaNdir=config.logdir)})
@@ -227,11 +224,6 @@ class Trainer:
                 targets = one_seq[1]#.clone().detach()
                 if config.only_rhesus or config.only_mouse_new or config.only_mouse_12 or config.only_cattle or config.only_dog or config.only_pig or config.only_chicken or config.only_mole_rat or config.only_chicken or config.only_mouse_h3k27ac or config.only_mouse_h3k27me3 or config.only_rhesus_h3k27ac or config.only_rhesus_h3k27me3 or config.only_chicken_h3k27ac or config.only_chicken_h3k27me3: 
                     targets = utils.extract_center(targets, 896)
-                    # print("target", targets.size())
-                
-                # if config.only_mouse_h3k27ac:
-                #     targets = targets[:, 322, :]
-                #     print("target", targets.size())
                 
                 if config.only_rhesus_h3k27ac:
                     targets = targets[:, :, 6]
@@ -241,17 +233,14 @@ class Trainer:
                 if config.only_mouse_h3k27ac:
                     targets = targets[:, :, 320]
                 if config.only_mouse_h3k27me3:
-                    # targets = targets[:, :, 368]
                     targets = targets[:, :, 280]
-                # print("targets.size()",targets.size())
-
+               
 
                 if config.only_chicken_h3k27ac:
                     targets = targets[:, :, 0]
                 if config.only_chicken_h3k27me3:
                     targets = targets[:, :, 1]
                 targets = targets.to(self.device)
-                # print("targets", targets.size())
                 
                 if config.only_rhesus_h3k27ac or config.only_rhesus_h3k27me3 or config.only_chicken_h3k27ac or config.only_chicken_h3k27me3 or config.only_mouse_h3k27ac or config.only_mouse_h3k27me3:
                     b,m = targets.size()
@@ -274,14 +263,15 @@ class Trainer:
                         lr = config.learning_rate*(1- ((ex_total+b-max_examples)/(max_examples*(config.epochs-1))))
                         
                     
-                    
+                    gc.collect()
+                    torch.cuda.empty_cache()
                     if config.to_train:
                         
                         if config.model_architecture=='enformer_pytorch' or config.model_architecture=='enformer_pytorch_adjust' or config.model_architecture=='pretrained_enformer': #or config.model_architecture=='enformer_rewrite':
                             
                             # logits = model(x)['human']
                             
-                            logits = model(x,target=targets)
+                            logits = model(x,head='human',target=targets)
                             
                         else:
                             
@@ -289,7 +279,8 @@ class Trainer:
                             # print("logits", logits)
                             # print("end")
                         
-                    
+                    gc.collect()
+                    torch.cuda.empty_cache()
                     #If we are given some desired targets also calculate the loss
                     loss = None
                     loss = logits['poisson_loss']
@@ -298,14 +289,14 @@ class Trainer:
                     # if targets is not None:
                     #     loss = loss_function(logits,targets)
                         
-                    
+                    gc.collect()
+                    torch.cuda.empty_cache()
                     #Backprop and update the parameters
                     #Zero all of the gradients for the variables it will update
                     if config.to_train:
-                        
+                        model.train()
                         optimizer.zero_grad() #Should this be like this or model.zero_grad()
 
-                        
                         gc.collect()
                         #BackwardPass: compute gradient of the loss with respect to model
                         loss.backward()
@@ -317,6 +308,8 @@ class Trainer:
                         # norm=utils.calculate_norm(model.parameters())
                         
                         optimizer.step()  
+                        gc.collect()
+                        torch.cuda.empty_cache()
                     
                     #Speed
                     current_time = time.monotonic()

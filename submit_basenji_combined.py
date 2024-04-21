@@ -5,16 +5,20 @@ from torch.nn import functional as F
 
 import os
 
+
 import model.model_basenji as bert_model
 import model.ss_model as ss_model
 import model.training_loop_reg as trainer_regression_pytorch
-import model.training_loop_reg_tfeval as trainer_regression_tf
+import model.training_loop_reg_tfeval_resume as trainer_regression_tf
 import model.training_loop_vance as trainer_regression_vance
-import model.training_loop_reg_tracks as trainer_regression_tracks
+import model.training_loop_reg_tracks_2 as trainer_regression_tracks
 import model.training_loop_reg_track_distribution as trainer_regression_track_distribution
 import model.training_loop_reg_human_mouse as trainer_regression_human_mouse
 import model.training_loop_reg_rhesus_nucleus as trainer_regression_rhesus_nucleus
 import model.training_loop_reg_corr as trainer_regression_corr
+import model.adafactor as adafactor
+import model.adamw_norm as adamw_norm
+import torch.optim as optim
 
 import model.training_loop as trainer_classification
 import loader.pickledataset as pickle_dataset
@@ -43,8 +47,9 @@ parser.add_argument('--validation_numlines', type=int, default=992, help='number
 parser.add_argument('--lr_decay', default='true',type=str, choices=['true', 'false'])
 parser.add_argument('--lr_type', default='true',type=str, choices=['enformer', 'cosine'])
 parser.add_argument('--logdir', default='./runs/', help='Tensorboard logdir')
-parser.add_argument('--wandb_project', default=None, help='set wandb project default loads from wand login setting in environment variable')
 parser.add_argument('--script_name', default=None, help='name and time stamp of the submit script')
+parser.add_argument('--wandb_project', default=None, help='set wandb project default loads from wand login setting in environment variable')
+parser.add_argument('--id_name', default=None, help='previous id name used for resuming the runs')
 parser.add_argument('--timestamp', default=None, help='time stamp of the submit script')
 parser.add_argument('--organism_tag',type=str, default='human',choices=['human', 'mouse'])
 parser.add_argument('--target_len', type=int, default=896, help='sequence length of targets')
@@ -52,9 +57,12 @@ parser.add_argument('--max_train_examples', type=int, default=0, help='maximum n
 parser.add_argument('--validate', type=str, default='true', choices=['true', 'false'])
 parser.add_argument('--to_train', type=str, default='true', choices=['true', 'false'])
 parser.add_argument('--wandb_offline', type=str, default='false', choices=['true', 'false'])
+parser.add_argument('--wandb_resume', type=str, default='false', choices=['true', 'false'])
 parser.add_argument('--no_wandb', type=str, default='false', choices=['true', 'false'])
 parser.add_argument('--fine_tune_human', type=str, default='false', choices=['true', 'false'])
 parser.add_argument('--dataset_type', type=str,default='pickle')
+parser.add_argument('--finetune_mouse', type=str, default='false', choices=['true', 'false'])
+
 
 parser.add_argument('--include_mouse', type=str, default='false', choices=['true', 'false'])
 parser.add_argument('--ro_only_human', type=str, default='false', choices=['true', 'false'])
@@ -211,7 +219,9 @@ args.include_mouse = args.include_mouse == 'true'
 args.both_middle_100k = args.both_middle_100k == 'true'
 args.wandb_offline = args.wandb_offline == 'true'
 args.no_wandb = args.no_wandb == 'true'
+args.wandb_resume = args.wandb_resume == 'true'
 args.fine_tune_human = args.fine_tune_human == 'true'
+args.finetune_mouse = args.finetune_mouse == 'true'
 
 args.ro_only_human = args.ro_only_human == 'true'
 args.ro_only_mouse = args.ro_only_mouse == 'true'
@@ -318,6 +328,8 @@ if args.task_type=='basenji':
     if args.ro_only_mouse:
         train_dataset = BasenjiDataset('mouse', 'train')  # -> returns a IterableDataset object
         validation_dataset = BasenjiDataset('mouse', 'valid')
+        args.max_train_examples = 4164
+        
     if args.ro_only_mouse_new:
         train_dataset = BasenjiDataset('mouse_new', 'train', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")  # -> returns a IterableDataset object
         validation_dataset = BasenjiDataset('mouse_new', 'valid', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")
@@ -343,10 +355,10 @@ if args.task_type=='basenji':
         train_dataset = BasenjiDataset('mouse', 'train')  # -> returns a IterableDataset object
         validation_dataset = BasenjiDataset('mouse', 'valid')
         args.max_train_examples = 4164
-    # if args.ro_only_mouse_12:
-    #     train_dataset = BasenjiDataset('mouse', 'train')  # -> returns a IterableDataset object
-    #     validation_dataset = BasenjiDataset('mouse', 'valid')
-    #     args.max_train_examples = 8936
+    if args.ro_only_mouse_12:
+        train_dataset = BasenjiDataset('mouse', 'train')  # -> returns a IterableDataset object
+        validation_dataset = BasenjiDataset('mouse', 'valid')
+        args.max_train_examples = 8936
     if args.ro_only_cattle:
         # train_dataset = BasenjiDataset('cattle_new', 'train', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")  # -> returns a IterableDataset object
         # validation_dataset = BasenjiDataset('cattle_new', 'valid', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")
@@ -367,6 +379,7 @@ if args.task_type=='basenji':
         # train_dataset = BasenjiDataset('pig_nooverlap', 'train', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")  # -> returns a IterableDataset object
         # validation_dataset = BasenjiDataset('pig_nooverlap', 'valid', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")
         
+        # if args.max_train_examples> 8936:
         args.max_train_examples = 8936
     if args.ro_only_mole_rat:
         train_dataset = BasenjiDataset('mole_rat', 'train', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji/")  # -> returns a IterableDataset object
@@ -488,7 +501,8 @@ if args.model_architecture == 'bert':
         if args.freeze_pretrained_layers:
             
             for name, param in model.named_parameters():
-                print(name)
+                
+                # print(name)
                 if param.requires_grad and 'basenji_last_layer' not in name:
                     param.requires_grad = False
         else:
@@ -519,11 +533,14 @@ elif args.model_architecture =='enformer_pytorch':
         num_features= 5313
     elif args.ro_only_mouse:
         num_features= 1643
+        if args.finetune_mouse:
+            num_features= 1
     
     if not args.track_distribution==0:
         num_features= 1
     if not args.num_tracks==0:
-        num_features= args.num_tracks
+        # print("num_features", args.num_tracks)
+        num_features= 1+ args.num_tracks
 
     model = Enformer.from_hparams(
     dim = 1536,
@@ -556,7 +573,7 @@ elif args.model_architecture =='enformer_pytorch':
         # print("model_dict", model_dict.keys())
         model_dict.update(pretrained_dict)
         
-        print("pretrained_dict", pretrained_dict.keys())
+        # print("pretrained_dict", pretrained_dict.keys())
         # load the updated initial to model
         
         model.load_state_dict(model_dict)
@@ -601,11 +618,11 @@ elif args.model_architecture == 'enformer_rewrite':
         #             torch.nn.init.zeros_(param)
         # update initial with loaded model dict
         pretrained_dict = {k: v for k, v in loaded_model_dict.items() if (k not in unselected_layers)}
-        # print("model_dict", model_dict.keys())
+        
         # print("model_dict", model_dict.keys())
         model_dict.update(pretrained_dict)
         
-        print("pretrained_dict", pretrained_dict.keys())
+        # print("pretrained_dict", pretrained_dict.keys())
         # load the updated initial to model
         
         model.load_state_dict(model_dict)
@@ -650,11 +667,10 @@ elif args.model_architecture == 'enformer_rewrite':
             unselected_layers=[]
             model_dict = model.state_dict()
             pretrained_dict = {k: v for k, v in loaded_model_dict.items() if (k not in unselected_layers)}
-            # print("model_dict", model_dict.keys())
-            # print("model_dict", model_dict.keys())
+            
             keys = list(pretrained_dict.keys())
             for key in keys:
-                print(key[7:])
+                # print(key[7:])
                 pretrained_dict[key[7:]] = pretrained_dict[key]
                 del pretrained_dict[key]
             model_dict.update(pretrained_dict)
@@ -687,7 +703,6 @@ if args.task_type=='basenji':
             Trainer = trainer_regression_pytorch.Trainer
             TrainerConfig = trainer_regression_pytorch.TrainerConfig
         elif args.metric_type=="tf":
-            
             Trainer = trainer_regression_tf.Trainer
             TrainerConfig = trainer_regression_tf.TrainerConfig
         elif args.metric_type=="vance":
@@ -742,9 +757,21 @@ if args.wandb_offline:
     print("offline")
 
 model_path='./random/model'
+
+
+if args.optim_type == 'adamw':
+    optimizer = optim.AdamW(model.parameters(), lr=args.learning_rate, weight_decay=args.weight_decay)
+elif args.optim_type == 'adafactor':
+    optimizer = adafactor.Adafactor(model.parameters(), lr=args.learning_rate)
+elif args.optim_type == 'adamw_norm':
+    optimizer = adamw_norm.AdamW_bias(model.parameters(), lr=args.learning_rate, weight_decay=args.weight_decay, use_norm_scaling=True)
+
 if not args.no_wandb:
     
     job_name=""
+    if not args.num_tracks==0:
+        job_name=job_name+"numtracks_"+str(args.num_tracks)
+        
     if args.track_distribution>0:
         job_name="td_"+str(args.track_distribution)
     # job_name="lr_"+str(args.learning_rate)+ "_wd"+ str(args.weight_decay)
@@ -771,14 +798,114 @@ if not args.no_wandb:
     
     
     # settings = wandb.Settings(job_name=job_name)
+    from datetime import datetime
+    now = datetime.now()
+    date_time = now.strftime("%m_%d_%Y_%H_%M_%S")
+    new_id_name= job_name+"_"+ date_time
+    # id_name=new_id_name
     
-    wandb.init(project=args.wandb_project,name=job_name)
-    model_path = os.path.join(wandb.run.dir, 'model')
+    # args.checkpoint_path = "/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb_local/checkpoints/"+new_id_name+"/checkpoint*"
+    # model_path = "/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb_local/checkpoints/"+new_id_name+"/model"
+    args.checkpoint_path = "/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/checkpoints/"+new_id_name+"/checkpoint*"
+    model_path = "/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/checkpoints/"+new_id_name+"/model"
+    
+    print("args.checkpoint_path",args.checkpoint_path)
+    print(new_id_name)
+    current_epoch=1
+    it_total=0
+    ex_total=0
+    
+    def compare_state_dicts(state_dict1, state_dict2):
+        # Check if the state dicts have the same keys
+        if set(state_dict1.keys()) != set(state_dict2.keys()):
+            print("State dicts do not have the same keys")
+            return False
+
+        # Check if all parameters are the same for each key
+        for key in state_dict1.keys():
+            if not torch.equal(state_dict1[key], state_dict2[key]):
+                print(f"Difference found in key: {key}")
+            else:
+                print(f"same for key: {key}")
+                
+                
+
+        print("The state dicts are identical")
+        return True
+    
+    if args.wandb_resume:
+        # id_name=args.id_name
+        
+        # args.checkpoint_path = "/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb_local/checkpoints/"+args.id_name+"/checkpoint*"
+        # model_path = "/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb_local/checkpoints/"+args.id_name+"/model"
+        if args.num_tracks>0 or args.ro_only_mouse_12 :
+            args.checkpoint_path = "/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/checkpoints/"+args.id_name+"/checkpoint*"
+            model_path = "/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/checkpoints/"+args.id_name+"/model"
+        else: 
+            args.checkpoint_path = "/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb_local/checkpoints/"+args.id_name+"/checkpoint*"
+            model_path = "/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb_local/checkpoints/"+args.id_name+"/model"
+        
+        run=wandb.init(project=args.wandb_project,name=job_name, id=args.id_name, resume=args.wandb_resume )
+        print("args.checkpoint_path",args.checkpoint_path)
+        
+        # checkpoint = torch.load(wandb.restore(args.checkpoint_path))
+        checkpoint = torch.load(args.checkpoint_path)
+        # print("checkpoint['it_total']",checkpoint['it_total'])
+        # print("checkpoint['ex_total']",checkpoint['ex_total'])
+        it_total=checkpoint['it_total']
+        ex_total=checkpoint['ex_total']
+        
+        model.to(device)
+        # model_dict.update(pretrained_dict)
+        # model.load_state_dict(model_dict)
+        print("checkpoint['model_state_dict']", checkpoint['model_state_dict'].keys)
+        
+        new_state_dict = {key.replace('module.module.', 'module.'): value for key, value in checkpoint['model_state_dict'].items()}
+
+
+        # Print the state dict
+        # for key, value in state_dict.items():
+        #     print(key, value.shape)
+        # model.load_state_dict(checkpoint['model_state_dict'],strict=True)
+        print("devide",device)
+        
+        random_state_dict = model.state_dict()
+        print("checkpoint['current_epoch']",checkpoint['current_epoch'])
+        
+        # for key, value in new_state_dict.items():
+        #     print(f"{key} is on {value.device}") #---- this in on cuda 0 
+        # for key, value in state_dict.items():
+        #     print(f"{key} is on {value.device}")
+        
+        # model.to('cpu')
+        
+        # print("change from old stat-dict to pretrained", compare_state_dicts(new_state_dict, random_state_dict))
+        # print("change from old stat-dict to pretrained", compare_state_dicts(new_state_dict, checkpoint['model_state_dict']))
+        model.load_state_dict(new_state_dict,strict=True)
+        updated_state_dict = model.state_dict()
+        print("change from new state-dic to pretrained", compare_state_dicts(new_state_dict, updated_state_dict))
+        
+        optimizer.load_state_dict(checkpoint['optimizer_state_dict'])
+        
+        current_epoch = checkpoint['current_epoch']
+        # loss = checkpoint['loss']
+        # id_name= checkpoint['id_name']
+    else:
+        # os.mkdir("/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb_local/checkpoints/"+new_id_name)
+        os.mkdir("/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/checkpoints/"+new_id_name)
+        
+        run=wandb.init(project=args.wandb_project,name=job_name,id=new_id_name, resume=args.wandb_resume )
+    
+    # wandb.init(project=args.wandb_project,name=job_name,id=id_name )
+    
+    # model_path = os.path.join(wandb.run.dir, 'model')
+    # checkpoint_path = os.path.join(wandb.run.dir, 'checkpoints')
     # print("model_path",model_path)
 
     # send all the arguments as wandb config so they are easily accessible from the web ui.
     args.model_path=model_path
-    wandb.config.update(args)
+    print("logdir",logdir)
+    wandb.config.update(args, allow_val_change=True)
 
 
 
@@ -788,8 +915,8 @@ if args.freeze_pretrained_layers_test: #and args.task_type=='pretraining':
         if param.requires_grad and '_heads' not in name:
             param.requires_grad = False
 
-    for name, param in model.named_parameters():
-        print(name, param.requires_grad)
+    # for name, param in model.named_parameters():
+        # print(name, param.requires_grad)
    
 # For the number of tracks of experiments      
 import random
@@ -797,19 +924,25 @@ from itertools import chain
 
 # For the num tracks experiment
 sample_list=[]
+select_list=[]
 if not args.num_tracks==0:
     concatenated_range = chain(range(0,280), range(281, 1643))
     sample_list = random.sample(list(concatenated_range), args.num_tracks)
-    select_list=[280]+sample_list
     sample_list.sort() 
-    print(sample_list)
-
+    select_list=[280]+sample_list
+    
+    print(select_list)
+print("args.max_train_examples",args.max_train_examples)
 tconf = TrainerConfig(epochs=epochs, 
+                    current_epoch= current_epoch,
+                    it_total=it_total,
+                    ex_total=ex_total,
                     batch_size=batch_size,
                     learning_rate= lr,
                     logdir= logdir,
                     lr_decay = lr_decay,
                     model_name=model_path,
+                    checkpoint_path=args.checkpoint_path,
                     organism=organism_tag,
                     pretrain_tag=br_pretrain_tag,
                     loss_type=loss_type,
@@ -824,6 +957,7 @@ tconf = TrainerConfig(epochs=epochs,
                     weight_decay=args.weight_decay,
                     grad_norm_clip=args.grad_norm_clip,
                     optim_type= args.optim_type,
+                    optimizer=optimizer,
                     pretrain_length=args.pretrain_length,
                     conv_type=args.ro_conv_type,
                     both_middle_100k=args.both_middle_100k,
@@ -849,9 +983,10 @@ tconf = TrainerConfig(epochs=epochs,
                     only_chicken_h3k27ac = args.ro_only_chicken_h3k27ac,
                     only_chicken_h3k27me3 = args.ro_only_chicken_h3k27me3,
                     num_tracks= args.num_tracks,
-                    sample_list=sample_list,
+                    sample_list=select_list,
                     track_distribution= args.track_distribution,
-                    corr_tissue=args.corr_tissue
+                    corr_tissue=args.corr_tissue,
+                    finetune_mouse=args.finetune_mouse
                     )
 
 if args.task_type=='basenji':
