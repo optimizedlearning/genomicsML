@@ -72,6 +72,19 @@ Make sure to check  wandb configs to identify which plot is for which data. The 
 
 
 
+## data Generation 
 
 
+Run this file as an example for generating the dataset. 
+(`/genomicsML/genomics_debug/script/debug_again_cattle.sh`)
+
+The variables to be changed to suit new datasets are:
+- OUTPUT_BASE
+- ORGANISM_ORIGINAL=cattle_nooverlap
+- ORGANISM=${ORGANISM_ORIGINAL}_reassigned
+- GAP_FILE=/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji_data_generation/basenji/tutorials/genome_fasta_cattle/bosTau9.gap.bed
+- FASTA_FILE=/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji_data_generation/basenji/tutorials/genome_fasta_cattle/bosTau9.fa
+- TXT_FILE=/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji_data_generation/basenji/tutorials/data/species_cattle_test_new/targets.txt
+- CHROM_SIZES=/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji_data_generation/basenji/tutorials/genome_fasta_cattle/bosTau9.chrom.sizes
+- ALIGNMENT=/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji_data_generation/basenji/tutorials/genome_fasta_cattle/bosTau9ToHg38.over.chain
 
