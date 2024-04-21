@@ -355,7 +355,7 @@ if args.task_type=='basenji':
         train_dataset = BasenjiDataset('mouse', 'train')  # -> returns a IterableDataset object
         validation_dataset = BasenjiDataset('mouse', 'valid')
         args.max_train_examples = 4164
-    if args.ro_only_mouse_12:
+    if args.ro_only_mouse:
         train_dataset = BasenjiDataset('mouse', 'train')  # -> returns a IterableDataset object
         validation_dataset = BasenjiDataset('mouse', 'valid')
         args.max_train_examples = 8936
