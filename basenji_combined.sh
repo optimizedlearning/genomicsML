@@ -141,10 +141,10 @@ ro_only_chicken_h3k27me3='false'
 
 # WANDB INFO
 # wandb_project='change_enformer_train'
-# wandb_project='test_fangrui'
+wandb_project='test_fangrui'
 # wandb_project='tune_mcp_nooverlap_10'
 # wandb_project='mrc'
-wandb_project='multiple_tracks_9'
+# wandb_project='multiple_tracks_9'
 # wandb_project='multiple_tracks_finetune'
 # wandb_project='mrc_freeze'
 # wandb_project='mrc_freeze_3'
