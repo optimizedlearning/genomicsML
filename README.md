@@ -58,6 +58,24 @@ When the file `submit_basenji_combined.py` is runnning, it will first create acc
 Method1: You can use `qsub basenji_combined.sh`. This will send this job to the SCC job queue. 
 Method2: You can also use `bash genetic_submit.sh basenji_combined.sh`which is the same as the previous one but the only difference is that it can create a copy of the `basenji_combined.sh` that you send so that you can keep it for future reference. 
 
+## Running experiments with different numbers of tracks
+
+To train or fine-tune a model using a specific number of tracks, you can edit a few parameters inside the `basenji_combined.sh` script.
+
+
+Set the `num_tracks` value to control how many tracks are used in the experiment (e.g., 1, 50, 75, etc.).
+
+### Training vs. Fine-Tuning
+
+- **Training from scratch**
+  - Use a learning rate of `3e-5` by setting `lr=3e-5`.
+  - Leave `ro_pretrained_path` empty.
+  - Set `ro_pretrained_pretraining` to `False`.
+
+- **Fine-tuning**
+  - Use a smaller learning rate of `3e-7` by setting `lr=3e-7`.
+  - Set `ro_pretrained_path` to the path of the pretrained checkpoint.
+  - Set `ro_pretrained_pretraining` to `True`.
 
 ## Playbook
 

@@ -1,17 +1,16 @@
 #!/bin/bash -l
 
-# Request 4 CPUs
+# Request 8 CPUs
 #$ -pe omp 1
 
 # Request 4 GPU
 #$ -l gpus=1
 
 # Request at least capability 3.5/6.0/7.0
-#$ -l gpu_c=7.0
+#$ -l gpu_c=8.0
 
 #specify a project
 #$ -P aclab
-# -P adapt
 
 #merge the error and output
 #$ -j y
@@ -19,57 +18,29 @@
 #send email at the end
 #$ -m e
 
-# Set maximum time to 20 days
-#$ -l h_rt=60:00:00
-#  -l h_rt=600:00:00
-
-# -l gpu_memory=32
-
-# model_script=$1
-# submit_model_dir="./model"
-# mkdir -p ${submit_model_dir}
-# timestamp=$(date +%s)
-# submitted_model_script=${submit_dir}/${model_script}.${timestamp}
-# cp $model_script $submitted_model_script
+# Set maximum time to 50 hours
+#$ -l h_rt=20:00:00 
 
 
-# module load python3
-# # module load pytorch
-# module load tensorflow
-# [ ! -d "env_replicate" ] && virtualenv --system-site-packages env_replicate
-# # pip install --upgrade pip
-# # pip install -r requirements.txt
-# source env_replicate/bin/activate
+# -l gpu_memory=48G
 
-# module load python3
-# module load tensorflow/2.3.1
-# module load pytorch
+# Give the job a name (default: script name)
+#$ -N f800_n3_3e-5
 
 
-module load python3/3.10
+
+module load python3/3.10 ucscutils gcc cuda/11.8 torch/2.1
 module load ucscutils
 module load gcc
+module load cuda/11.8
 source env_vance/bin/activate
 
-# module load python3
-# module load pytorch
-# module load tensorflow
-# source env_replicate/bin/activate
-
-# [ ! -d "env_torch2_10" ] && virtualenv --system-site-packages env_torch2_10
-# [ ! -d "env" ] && virtualenv --system-site-packages env
-
-
-
-# pip install --upgrade pip
-# pip install -r requirements.txt
-# pip3 install numpy --pre torch --force-reinstall --extra-index-url https://download.pytorch.org/whl/nightly/cu117
 
 
 # SHARED TRAINING VARIABLE
-lr=3e-5
+lr=3e-5  #3e-5
 weight_decay=1e-4 #1e-4 #0.001 #0 #0.001 #0.01 #0.01 
-ro_pretrained_pretraining='false'
+ro_pretrained_pretraining='true'
 freeze_pretrained_layers_test='false'
 # id_name='pig_td_13_y_freeze_12_20_2023_08_13_19' #'pig_td_1_y_12_03_2023_20_20_09'
 # wandb_resume='true'
@@ -89,13 +60,13 @@ track_distribution=0
 finetune_mouse='false'
 
 # num tracks experiments
-num_tracks=1 #options: 1,100,200,500,800,1000,1500,1643; 0 means not use this one 
+num_tracks=800 #options: 1,100,200,500,800,1000,1500,1643; 0 means not use this one 
 
 # correlation experiments
 corr_tissue="none" #options: adipose, hypothalamus, liver, lung, skeletal muscle, spleen
 
 
-epochs=10
+epochs=10 #10
 batch_size=1  
 numlines=10
 validation_numlines=2213
@@ -119,7 +90,7 @@ metric_type="tf" #"enformer_pytorch" The "tf" version is from enformer people an
 include_mouse='false'
 fine_tune_human='false'
 ro_only_human='false'
-ro_only_mouse='true'
+ro_only_mouse='true'       #'true'
 ro_only_mouse_new='false'
 ro_only_rhesus='false'
 
@@ -139,18 +110,10 @@ ro_only_chicken_h3k27ac='false'
 ro_only_chicken_h3k27me3='false'
 
 
+
 # WANDB INFO
-# wandb_project='change_enformer_train'
-wandb_project='test_fangrui'
-# wandb_project='tune_mcp_nooverlap_10'
-# wandb_project='mrc'
-# wandb_project='multiple_tracks_9'
-# wandb_project='multiple_tracks_finetune'
-# wandb_project='mrc_freeze'
-# wandb_project='mrc_freeze_3'
-# wandb_project='mrc_freeze_test'
-# wandb_project='mrc_freeze_makeup'
-# wandb_project='track_distribution_mcp'
+wandb_project='test_enformer'
+
 
 
 wandb_offline='false'
@@ -158,7 +121,7 @@ no_wandb='false'
 
 
 # MODEL TYPE and model architecture parameters
-task_type='basenji' #'basenji' # 'basenji', 'pretraining' 'rhesus_caudate_nucleus' 'rhesus_12'
+task_type='basenji'    #basenji' #'basenji' # 'basenji', 'pretraining' 'rhesus_caudate_nucleus' 'rhesus_12'
 model_architecture='enformer_pytorch' #'enformer_rewrite' #'enformer_rewrite' # Options: 'enformer_rewrite' 'pretrained_enformer''enformer_pytorch' 'bert'  #
 dataset_type="tf" #"pickle", "tf"
 
@@ -226,10 +189,10 @@ ro_no_cut='false'
 # This is from enformer basenji model on mouse 1642 tracks
 # ro_pretrained_path='/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/run-20230104_020439-35rik9v4/files/model'
 # This is from enformer basenji model with 11 layers 
-ro_pretrained_path='/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/run-20230718_001504-rat2ozcl/files/model'
+# ro_pretrained_path=
 
 # This is mouse 100
-# ro_pretrained_path='/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/checkpoints/numtracks_100_n_01_20_2024_05_11_40/model'
+#ro_pretrained_path='/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/checkpoints/numtracks_100_n_01_20_2024_05_11_40/model'
 
 # This is mouse 200
 # ro_pretrained_path='/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/checkpoints/numtracks_200_n_01_20_2024_06_07_01/model'
@@ -241,7 +204,9 @@ ro_pretrained_path='/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/run
 # ro_pretrained_path='/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/checkpoints/numtracks_1000_n_01_20_2024_04_59_06/model'
 
 # This is mouse 1500
-ro_pretrained_path='/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/checkpoints/numtracks_1500_n_01_20_2024_14_43_51/model'
+#ro_pretrained_path='/projectnb/aclab/ellywang/genomicsML/checkpoints/numtracks_1500_n_01_20_2024_14_43_51/model'
+
+ro_pretrained_path="/projectnb/aclab/ellywang/genomicsML/wandb/checkpoints/numtracks_800_n_04_13_2025_18_25_30/checkpoint*"
 
 no_pretrain_last_layer='false' 
 ro_crop_7='false'
@@ -338,6 +303,121 @@ echo "numlines $numlines"
 mkdir -p $logging_path
 
 
+echo "python submit_basenji_combined.py \
+--model_architecture $model_architecture \
+--id_name $id_name \
+--learning_rate $lr \
+--lr_decay $lr_decay \
+--batch_size $batch_size \
+--numlines $numlines \
+--validation_numlines $validation_numlines \
+--br_seq_len $br_seq_len \
+--epochs $epochs \
+--organism_tag $organism_tag \
+--timestamp $timestamp \
+--loss_type $loss_type \
+--wandb_offline $wandb_offline \
+--weight_decay $weight_decay \
+--lr_type $lr_type \
+--notes $notes \
+--to_train $to_train \
+--task_type $task_type \
+--optim_type $optim_type \
+--grad_norm_clip $grad_norm_clip \
+--max_train_examples $max_train_examples \
+--include_mouse $include_mouse \
+--num_tracks $num_tracks \
+--finetune_mouse $finetune_mouse \
+--dataset_type $dataset_type \
+--track_distribution $track_distribution \
+--ro_only_mouse $ro_only_mouse \
+--ro_only_mouse_new $ro_only_mouse_new \
+--ro_only_rhesus $ro_only_rhesus \
+--ro_only_mouse_12 $ro_only_mouse_12 \
+--ro_only_cattle $ro_only_cattle \
+--ro_only_pig $ro_only_pig \
+--ro_only_chicken $ro_only_chicken \
+--ro_only_mole_rat $ro_only_mole_rat \
+--ro_only_human $ro_only_human \
+--ro_only_dog $ro_only_dog \
+--ro_only_mouse_h3k27ac $ro_only_mouse_h3k27ac \
+--ro_only_mouse_h3k27me3 $ro_only_mouse_h3k27me3 \
+--ro_only_rhesus_h3k27ac $ro_only_rhesus_h3k27ac \
+--ro_only_rhesus_h3k27me3 $ro_only_rhesus_h3k27me3 \
+--ro_only_chicken_h3k27ac $ro_only_chicken_h3k27ac \
+--ro_only_chicken_h3k27me3 $ro_only_chicken_h3k27me3 \
+--wandb_project $wandb_project \
+--logdir $logging_path \
+--pretrain_length $pretrain_length \
+--no_wandb $no_wandb \
+--wandb_resume $wandb_resume \
+--no_pretrain_last_layer $no_pretrain_last_layer \
+--freeze_pretrained_layers_test $freeze_pretrained_layers_test \
+--mlm_dataset_size $mlm_dataset_size \
+--fine_tune_human $fine_tune_human \
+--metric_type $metric_type \
+--br_n_attention_layer $br_n_attention_layer \
+--br_n_head $br_n_head \
+--br_n_embd $br_n_embd \
+--br_pretrain_tag $br_pretrain_tag \
+--br_embd_pdrop $br_embd_pdrop \
+--br_resid_pdrop $br_resid_pdrop \
+--br_attn_pdrop $br_attn_pdrop \
+--br_freeze_pretrained_layers $br_freeze_pretrained_layers \
+--br_unfreeze_pretrained_layers $br_unfreeze_pretrained_layers \
+--zero_last_layer $zero_last_layer \
+--ro_n_attention_layer $ro_n_attention_layer \
+--ro_n_head $ro_n_head \
+--ro_n_embd $ro_n_embd \
+--ro_embd_pdrop $ro_embd_pdrop \
+--ro_resid_pdrop $ro_resid_pdrop \
+--ro_attn_pdrop $ro_attn_pdrop \
+--ro_seq_len $ro_seq_len \
+--ro_token_embd $ro_token_embd \
+--ro_posi_embd $ro_posi_embd \
+--ro_n_encod $ro_n_encod \
+--ro_mid_norm $ro_mid_norm \
+--ro_final_pointwise $ro_final_pointwise \
+--ro_attention_type $ro_attention_type \
+--ro_conv_type $ro_conv_type \
+--ro_softplus $ro_softplus \
+--ro_use_checkpointing $ro_use_checkpointing \
+--ro_crop_7 $ro_crop_7 \
+--both_middle_100k $both_middle_100k \
+--ro_enformer_dim $ro_enformer_dim \
+--ro_enformer_depth $ro_enformer_depth \
+--ro_enformer_heads $ro_enformer_heads \
+--ro_enformer_target_length $ro_enformer_target_length \
+--ro_enformer_attn_dim_key $ro_enformer_attn_dim_key \
+--ro_enformer_dropout_rate $ro_enformer_dropout_rate \
+--ro_enformer_attn_dropout $ro_enformer_attn_dropout \
+--ro_enformer_pos_dropout $ro_enformer_pos_dropout \
+--ro_enformer_use_checkpointing $ro_enformer_use_checkpointing \
+--ro_enformer_use_convnext $ro_enformer_use_convnext \
+--ro_enformer_num_downsamples $ro_enformer_num_downsamples \
+--ro_enformer_dim_divisible_by $ro_enformer_dim_divisible_by \
+--ro_enformer_n_cnn_layer_coefficient $ro_enformer_n_cnn_layer_coefficient \
+--ro_performer_dim $ro_performer_dim \
+--ro_performer_depth $ro_performer_depth \
+--ro_performer_heads $ro_performer_heads \
+--ro_performer_feature_redraw_interval $ro_performer_feature_redraw_interval \
+--ro_performer_nb_features $ro_performer_nb_features \
+--ro_performer_ff_mult $ro_performer_ff_mult \
+--ro_no_cut $ro_no_cut \
+--ro_pretrained_pretraining $ro_pretrained_pretraining \
+--ro_pretrained_path $ro_pretrained_path \
+--ro_pretrain_middle_896 $ro_pretrain_middle_896 \
+--ro_pretrain_middle_1536 $ro_pretrain_middle_1536 \
+--efa_enformer_n_layer $efa_enformer_n_layer \
+--efa_no_batch_norm $efa_no_batch_norm \
+--efa_no_residual $efa_no_residual \
+--efa_change_attention_pool_to_max_pool $efa_change_attention_pool_to_max_pool \
+--efa_change_relative_positional_encod_to_normal $efa_change_relative_positional_encod_to_normal \
+--efa_transformer_with_linear $efa_transformer_with_linear \
+--efa_with_final_pointwise $efa_with_final_pointwise \
+--contribution_score $contribution_score \
+--corr_tissue $corr_tissue \
+"
 
 python submit_basenji_combined.py \
 --model_architecture $model_architecture \

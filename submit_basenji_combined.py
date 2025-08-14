@@ -556,27 +556,8 @@ elif args.model_architecture =='enformer_pytorch':
     if args.ro_pretrained_pretraining :
         model =torch.nn.DataParallel(model)
         load_path = args.ro_pretrained_path
-        loaded_model_dict = torch.load(load_path, map_location=torch.device('cpu')).state_dict()
-        # initial model state
-        model_dict = model.state_dict()
-        unselected_layers = ['module._heads.human.0.weight', 'module._heads.human.0.bias']
-        
-        
-        
-        # if args.zero_last_layer:
-        #     for name, param in model.named_parameters():
-        #         if 'last_layer' in name:
-        #             torch.nn.init.zeros_(param)
-        # update initial with loaded model dict
-        pretrained_dict = {k: v for k, v in loaded_model_dict.items() if (k not in unselected_layers)}
-        # print("model_dict", model_dict.keys())
-        # print("model_dict", model_dict.keys())
-        model_dict.update(pretrained_dict)
-        
-        # print("pretrained_dict", pretrained_dict.keys())
-        # load the updated initial to model
-        
-        model.load_state_dict(model_dict)
+        checkpoint = torch.load(load_path)
+        model.module.load_state_dict(checkpoint['model_state_dict'],strict=False)
 
 elif args.model_architecture == 'enformer_rewrite':
     print("enter enformer rewrite")
@@ -922,7 +903,23 @@ if args.freeze_pretrained_layers_test: #and args.task_type=='pretraining':
 import random
 from itertools import chain
 
-# For the num tracks experiment
+
+SEED_BY_TRACKS = {
+    50: 42,
+    75: 1,
+    100: 2,
+    200: 3,
+    500: 4,
+    800: 5,
+    1000: 6,
+    1500: 7,
+    1: 30,
+}
+
+seed = SEED_BY_TRACKS.get(int(args.num_tracks), 0)
+random.seed(seed)
+
+
 sample_list=[]
 select_list=[]
 if not args.num_tracks==0:
