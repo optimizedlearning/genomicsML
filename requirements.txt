@@ -2,3 +2,6 @@ pyranges
 kipoiseq
 wandb
 dm-sonnet
+einops
+pyfaidx
+enformer_pytorch

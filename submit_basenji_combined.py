@@ -19,7 +19,7 @@ from loader.expanded_basenji import BasenjiDataset
 from enformer_pytorch import Enformer
 from enformer_pytorch.modeling_enformer_adjust import Enformer_adjust
 import model.model_basenji_rewrite as our_model_rewrite
-import model.model_basenji_rewrite_enformer as Enformer_rewrite_enformer
+# import model.model_basenji_rewrite_enformer as Enformer_rewrite_enformer
 ################################################################
 import argparse
 

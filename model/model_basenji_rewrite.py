@@ -22,8 +22,8 @@ from enformer_pytorch.data import str_to_one_hot, seq_indices_to_one_hot
 from enformer_pytorch import Enformer
 
 
-from performer_pytorch.performer_pytorch import PerformerLM, Performer, FastAttention, CrossAttention, ProjectionUpdater
-from performer_pytorch.performer_pytorch import SelfAttention as Performer_SelfAttention
+# from performer_pytorch.performer_pytorch import PerformerLM, Performer, FastAttention, CrossAttention, ProjectionUpdater
+# from performer_pytorch.performer_pytorch import SelfAttention as Performer_SelfAttention
 
 
 
