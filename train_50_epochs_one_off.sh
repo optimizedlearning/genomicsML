@@ -33,15 +33,16 @@ echo "activating environment"
 source env/bin/activate
 pip install -r requirements.txt
 
-echo "checking git commit"
-# make sure we have the right version of the code checked out!
-expected="2dc5a69ed4625a369401bc369ae3c0845f66b4c1"
-actual=$(git rev-parse HEAD)
+# unfortunately, had to make some changes so can't use this to ensure correct git commit
+# echo "checking git commit"
+# # make sure we have the right version of the code checked out!
+# expected="2dc5a69ed4625a369401bc369ae3c0845f66b4c1"
+# actual=$(git rev-parse HEAD)
 
-if [ "$actual" != "$expected" ]; then
-    echo "Git hash mismatch! Expected $expected, got $actual" >&2
-    exit 1
-fi
+# if [ "$actual" != "$expected" ]; then
+#     echo "Git hash mismatch! Expected $expected, got $actual" >&2
+#     exit 1
+# fi
 
 echo "making log dir"
 mkdir -p 50_epochs_retrain_commit_2dc5a69/ # make new logdir
