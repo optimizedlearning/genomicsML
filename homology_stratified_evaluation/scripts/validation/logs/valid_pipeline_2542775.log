@@ -1,0 +1,112 @@
+==========================================
+VALIDATION PIPELINE - Full Run
+==========================================
+Job ID: 2542775
+Job Name: valid_pipeline
+Hostname: scc-a05
+Date: Fri Jan  2 20:42:11 EST 2026
+==========================================
+ERROR: pip's dependency resolver does not currently take into account all the packages that are installed. This behaviour is the source of the following dependency conflicts.
+torchaudio 2.0.2 requires torch==2.0.1, but you have torch 2.9.1 which is incompatible.
+torchvision 0.15.2 requires torch==2.0.1, but you have torch 2.9.1 which is incompatible.
+
+[notice] A new release of pip is available: 23.1.2 -> 25.3
+[notice] To update, run: pip install --upgrade pip
+
+[notice] A new release of pip is available: 23.1.2 -> 25.3
+[notice] To update, run: pip install --upgrade pip
+
+Script directory: /projectnb2/aclab/fangruih/genomicsML_v2/genomicsML/homology_stratified_evaluation/scripts/validation
+Python: /projectnb/aclab/fangruih/genomicsML_v2/genomicsML/env_torch2_10/bin/python
+PyTorch version: 2.9.1+cu128
+CUDA available: True
+
+================================================================================
+HOMOLOGY-STRATIFIED EVALUATION PIPELINE - VALIDATION SET
+================================================================================
+
+Configuration:
+  Script directory: /projectnb2/aclab/fangruih/genomicsML_v2/genomicsML/homology_stratified_evaluation/scripts/validation
+  Work directory: /projectnb2/aclab/fangruih/genomicsML_v2/genomicsML/homology_stratified_evaluation
+  Output directory: /projectnb2/aclab/fangruih/genomicsML_v2/genomicsML/homology_stratified_evaluation/validation_blast_out_20260102_204343_scc-a05
+  Dataset directory: /projectnb/aclab/datasets/basenji/expanded/human/196608
+  Environment: /projectnb2/aclab/fangruih/genomicsML_v2/genomicsML/env_torch2_10
+  BLAST threads: 16
+  E-value threshold: 1e-5
+
+Activating environment...
+
+================================================================================
+STEP 0: Converting VALIDATION pickle files to FASTA
+================================================================================
+train.fa already exists, only creating valid.fa...
+================================================================================
+STEP 0: CONVERTING PICKLE FILES TO FASTA FORMAT
+================================================================================
+
+Dataset directory: /projectnb/aclab/datasets/basenji/expanded/human/196608
+Output directory: /projectnb2/aclab/fangruih/genomicsML_v2/genomicsML/homology_stratified_evaluation
+Splits to convert: ['valid']
+
+================================================================================
+Processing VALID split
+================================================================================
+Loading 6 valid files...
+Loading valid:   0%|          | 0/6 [00:00<?, ?it/s]Loading valid:  33%|███▎      | 2/6 [00:00<00:00, 12.42it/s]Loading valid:  67%|██████▋   | 4/6 [00:00<00:00, 11.11it/s]Loading valid: 100%|██████████| 6/6 [00:00<00:00, 11.56it/s]Loading valid: 100%|██████████| 6/6 [00:00<00:00, 11.56it/s]
+
+Writing 6 sequences to /projectnb2/aclab/fangruih/genomicsML_v2/genomicsML/homology_stratified_evaluation/valid.fa
+Writing FASTA:   0%|          | 0/6 [00:00<?, ?it/s]Writing FASTA: 100%|██████████| 6/6 [00:00<00:00, 57.82it/s]Writing FASTA: 100%|██████████| 6/6 [00:00<00:00, 57.78it/s]
+Saved index mapping to /projectnb2/aclab/fangruih/genomicsML_v2/genomicsML/homology_stratified_evaluation/valid_index.json
+
+✓ VALID conversion complete:
+  - Sequences: 6
+  - FASTA: /projectnb2/aclab/fangruih/genomicsML_v2/genomicsML/homology_stratified_evaluation/valid.fa
+  - Index: /projectnb2/aclab/fangruih/genomicsML_v2/genomicsML/homology_stratified_evaluation/valid_index.json
+
+================================================================================
+CONVERSION COMPLETE
+================================================================================
+
+Summary saved to: /projectnb2/aclab/fangruih/genomicsML_v2/genomicsML/homology_stratified_evaluation/conversion_summary.json
+
+Next steps:
+1. Run hashFrag to measure sequence similarity:
+   hashFrag stratify_test_split \
+     --train-fasta-path /projectnb2/aclab/fangruih/genomicsML_v2/genomicsML/homology_stratified_evaluation/train.fa \
+     --test-fasta-path /projectnb2/aclab/fangruih/genomicsML_v2/genomicsML/homology_stratified_evaluation/test.fa \
+     -o /projectnb2/aclab/fangruih/genomicsML_v2/genomicsML/homology_stratified_evaluation/stratify_out/
+
+Dataset statistics:
+  valid: 6 sequences
+✓ Step 0 complete
+
+================================================================================
+STEP 1: Running BLAST (valid vs train)
+================================================================================
+Creating BLAST database from training sequences...
+
+
+Building a new DB, current time: 01/02/2026 20:43:44
+New DB name:   /projectnb2/aclab/fangruih/genomicsML_v2/genomicsML/homology_stratified_evaluation/validation_blast_out_20260102_204343_scc-a05/blast_db/train_db
+New DB title:  Training sequences
+Sequence type: Nucleotide
+Keep MBits: T
+Maximum file size: 1000000000B
+Adding sequences from FASTA; added 34021 sequences in 16.6219 seconds.
+
+
+Running BLAST search (valid vs train)...
+✓ BLAST complete
+
+Finding union coverage...
+2026-01-02 20:49:34 - INFO - ================================================================================
+2026-01-02 20:49:34 - INFO - FINDING UNION OF ALL HIGH-SIMILARITY REGIONS
+2026-01-02 20:49:34 - INFO - ================================================================================
+2026-01-02 20:49:34 - INFO - BLAST output: /projectnb2/aclab/fangruih/genomicsML_v2/genomicsML/homology_stratified_evaluation/validation_blast_out_20260102_204343_scc-a05/valid_vs_train.blast.tsv
+2026-01-02 20:49:34 - INFO - Output file: /projectnb2/aclab/fangruih/genomicsML_v2/genomicsML/homology_stratified_evaluation/validation_blast_out_20260102_204343_scc-a05/union_coverage.tsv
+2026-01-02 20:49:34 - INFO - E-value threshold: 1e-05
+2026-01-02 20:49:34 - INFO - BED output: /projectnb2/aclab/fangruih/genomicsML_v2/genomicsML/homology_stratified_evaluation/validation_blast_out_20260102_204343_scc-a05/high_similarity_regions.bed
+2026-01-02 20:49:34 - INFO - 
+2026-01-02 20:49:34 - INFO - Detected format: full
+2026-01-02 20:49:34 - INFO - 
+2026-01-02 20:49:45 - INFO - Found 6 unique test sequences with e-value < 1e-05

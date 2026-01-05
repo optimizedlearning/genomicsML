@@ -1,0 +1,222 @@
+==========================================
+Enformer Pretrained Evaluation on VALIDATION bins
+==========================================
+Job ID: 2569153
+Job Name: enformer_valid_eval
+Hostname: scc-a05
+Date: Mon Jan  5 12:21:18 EST 2026
+==========================================
+Using output directory: /projectnb2/aclab/fangruih/genomicsML_v2/genomicsML/homology_stratified_evaluation/validation_blast_out_20260102_205608_scc-a05
+
+[notice] A new release of pip is available: 23.1.2 -> 25.3
+[notice] To update, run: pip install --upgrade pip
+
+[notice] A new release of pip is available: 23.1.2 -> 25.3
+[notice] To update, run: pip install --upgrade pip
+
+Model: EleutherAI/enformer-official-rough (Pretrained)
+Python: /projectnb/aclab/fangruih/genomicsML_v2/genomicsML/env_vance/bin/python
+PyTorch version: 2.5.1+cu121
+CUDA available: True
+GPU: NVIDIA H200 NVL
+
+Starting Enformer Pretrained evaluation on VALIDATION bins...
+================================================================================
+EVALUATING PRETRAINED ENFORMER-PYTORCH (TF-STYLE PEARSONR)
+Model: EleutherAI/enformer-official-rough
+================================================================================
+
+Output directory: /projectnb2/aclab/fangruih/genomicsML_v2/genomicsML/homology_stratified_evaluation/validation_blast_out_20260102_205608_scc-a05
+Bin configuration: 20
+Device: cuda
+Organism: human
+Batch size: 1
+
+Loading pretrained Enformer model...
+Loading Enformer from HuggingFace (EleutherAI/enformer-official-rough)...
+  Device: cuda
+✓ Enformer pretrained model loaded successfully
+  Input: (batch, seq_len) integer-encoded nucleotides
+  Output: dict with 'human' (896, 5313) and 'mouse' (896, 1643)
+
+================================================================================
+Evaluating 20-bin configuration (TF-style PearsonR)
+Using: Enformer-PyTorch Pretrained (EleutherAI/enformer-official-rough)
+================================================================================
+Found 20 bin files
+
+Evaluating: bin_0.pickle
+  Loaded 11 samples
+Running predictions:   0%|          | 0/11 [00:00<?, ?it/s]Running predictions:   9%|▉         | 1/11 [00:03<00:30,  3.00s/it]Running predictions:  27%|██▋       | 3/11 [00:03<00:06,  1.20it/s]Running predictions:  45%|████▌     | 5/11 [00:03<00:02,  2.27it/s]Running predictions:  64%|██████▎   | 7/11 [00:03<00:01,  3.53it/s]Running predictions:  82%|████████▏ | 9/11 [00:03<00:00,  4.92it/s]Running predictions: 100%|██████████| 11/11 [00:03<00:00,  6.37it/s]Running predictions: 100%|██████████| 11/11 [00:03<00:00,  2.97it/s]
+  TF-style PearsonR:        0.5215
+  Per-sample correlation:   0.4694
+
+Evaluating: bin_1.pickle
+  Loaded 11 samples
+Running predictions:   0%|          | 0/11 [00:00<?, ?it/s]Running predictions:  18%|█▊        | 2/11 [00:00<00:00, 13.78it/s]Running predictions:  36%|███▋      | 4/11 [00:00<00:00, 14.13it/s]Running predictions:  55%|█████▍    | 6/11 [00:00<00:00, 14.24it/s]Running predictions:  73%|███████▎  | 8/11 [00:00<00:00, 14.30it/s]Running predictions:  91%|█████████ | 10/11 [00:00<00:00, 14.29it/s]Running predictions: 100%|██████████| 11/11 [00:00<00:00, 14.22it/s]
+  TF-style PearsonR:        0.6739
+  Per-sample correlation:   0.5322
+
+Evaluating: bin_10.pickle
+  Loaded 10 samples
+Running predictions:   0%|          | 0/10 [00:00<?, ?it/s]Running predictions:  20%|██        | 2/10 [00:00<00:00, 14.26it/s]Running predictions:  40%|████      | 4/10 [00:00<00:00, 14.33it/s]Running predictions:  60%|██████    | 6/10 [00:00<00:00, 14.35it/s]Running predictions:  80%|████████  | 8/10 [00:00<00:00, 14.36it/s]Running predictions: 100%|██████████| 10/10 [00:00<00:00, 14.36it/s]Running predictions: 100%|██████████| 10/10 [00:00<00:00, 14.34it/s]
+  TF-style PearsonR:        0.6616
+  Per-sample correlation:   0.5271
+
+Evaluating: bin_11.pickle
+  Loaded 11 samples
+Running predictions:   0%|          | 0/11 [00:00<?, ?it/s]Running predictions:  18%|█▊        | 2/11 [00:00<00:00, 14.18it/s]Running predictions:  36%|███▋      | 4/11 [00:00<00:00, 14.09it/s]Running predictions:  55%|█████▍    | 6/11 [00:00<00:00, 14.21it/s]Running predictions:  73%|███████▎  | 8/11 [00:00<00:00, 14.25it/s]Running predictions:  91%|█████████ | 10/11 [00:00<00:00, 14.30it/s]Running predictions: 100%|██████████| 11/11 [00:00<00:00, 14.26it/s]
+  TF-style PearsonR:        0.5830
+  Per-sample correlation:   0.4909
+
+Evaluating: bin_12.pickle
+  Loaded 11 samples
+Running predictions:   0%|          | 0/11 [00:00<?, ?it/s]Running predictions:  18%|█▊        | 2/11 [00:00<00:00, 14.05it/s]Running predictions:  36%|███▋      | 4/11 [00:00<00:00, 14.23it/s]Running predictions:  55%|█████▍    | 6/11 [00:00<00:00, 14.23it/s]Running predictions:  73%|███████▎  | 8/11 [00:00<00:00, 14.29it/s]Running predictions:  91%|█████████ | 10/11 [00:00<00:00, 14.31it/s]Running predictions: 100%|██████████| 11/11 [00:00<00:00, 14.28it/s]
+  TF-style PearsonR:        0.6459
+  Per-sample correlation:   0.5133
+
+Evaluating: bin_13.pickle
+  Loaded 11 samples
+Running predictions:   0%|          | 0/11 [00:00<?, ?it/s]Running predictions:  18%|█▊        | 2/11 [00:00<00:00, 13.91it/s]Running predictions:  36%|███▋      | 4/11 [00:00<00:00, 14.14it/s]Running predictions:  55%|█████▍    | 6/11 [00:00<00:00, 14.22it/s]Running predictions:  73%|███████▎  | 8/11 [00:00<00:00, 14.22it/s]Running predictions:  91%|█████████ | 10/11 [00:00<00:00, 14.28it/s]Running predictions: 100%|██████████| 11/11 [00:00<00:00, 14.24it/s]
+  TF-style PearsonR:        0.6028
+  Per-sample correlation:   0.4946
+
+Evaluating: bin_14.pickle
+  Loaded 11 samples
+Running predictions:   0%|          | 0/11 [00:00<?, ?it/s]Running predictions:  18%|█▊        | 2/11 [00:00<00:00, 14.07it/s]Running predictions:  36%|███▋      | 4/11 [00:00<00:00, 14.23it/s]Running predictions:  55%|█████▍    | 6/11 [00:00<00:00, 14.27it/s]Running predictions:  73%|███████▎  | 8/11 [00:00<00:00, 14.21it/s]Running predictions:  91%|█████████ | 10/11 [00:00<00:00, 14.26it/s]Running predictions: 100%|██████████| 11/11 [00:00<00:00, 14.23it/s]
+  TF-style PearsonR:        0.6577
+  Per-sample correlation:   0.4931
+
+Evaluating: bin_15.pickle
+  Loaded 10 samples
+Running predictions:   0%|          | 0/10 [00:00<?, ?it/s]Running predictions:  20%|██        | 2/10 [00:00<00:00, 14.36it/s]Running predictions:  40%|████      | 4/10 [00:00<00:00, 14.30it/s]Running predictions:  60%|██████    | 6/10 [00:00<00:00, 14.32it/s]Running predictions:  80%|████████  | 8/10 [00:00<00:00, 14.32it/s]Running predictions: 100%|██████████| 10/10 [00:00<00:00, 14.30it/s]Running predictions: 100%|██████████| 10/10 [00:00<00:00, 14.31it/s]
+  TF-style PearsonR:        0.6570
+  Per-sample correlation:   0.4920
+
+Evaluating: bin_16.pickle
+  Loaded 11 samples
+Running predictions:   0%|          | 0/11 [00:00<?, ?it/s]Running predictions:  18%|█▊        | 2/11 [00:00<00:00, 14.36it/s]Running predictions:  36%|███▋      | 4/11 [00:00<00:00, 14.38it/s]Running predictions:  55%|█████▍    | 6/11 [00:00<00:00, 14.38it/s]Running predictions:  73%|███████▎  | 8/11 [00:00<00:00, 14.36it/s]Running predictions:  91%|█████████ | 10/11 [00:00<00:00, 14.38it/s]Running predictions: 100%|██████████| 11/11 [00:00<00:00, 14.35it/s]
+  TF-style PearsonR:        0.5884
+  Per-sample correlation:   0.5080
+
+Evaluating: bin_17.pickle
+  Loaded 11 samples
+Running predictions:   0%|          | 0/11 [00:00<?, ?it/s]Running predictions:  18%|█▊        | 2/11 [00:00<00:00, 14.41it/s]Running predictions:  36%|███▋      | 4/11 [00:00<00:00, 14.35it/s]Running predictions:  55%|█████▍    | 6/11 [00:00<00:00, 14.29it/s]Running predictions:  73%|███████▎  | 8/11 [00:00<00:00, 14.27it/s]Running predictions:  91%|█████████ | 10/11 [00:00<00:00, 14.31it/s]Running predictions: 100%|██████████| 11/11 [00:00<00:00, 14.32it/s]
+  TF-style PearsonR:        0.7083
+  Per-sample correlation:   0.5713
+
+Evaluating: bin_18.pickle
+  Loaded 11 samples
+Running predictions:   0%|          | 0/11 [00:00<?, ?it/s]Running predictions:  18%|█▊        | 2/11 [00:00<00:00, 14.11it/s]Running predictions:  36%|███▋      | 4/11 [00:00<00:00, 14.27it/s]Running predictions:  55%|█████▍    | 6/11 [00:00<00:00, 14.31it/s]Running predictions:  73%|███████▎  | 8/11 [00:00<00:00, 14.34it/s]Running predictions:  91%|█████████ | 10/11 [00:00<00:00, 14.37it/s]Running predictions: 100%|██████████| 11/11 [00:00<00:00, 14.34it/s]
+  TF-style PearsonR:        0.6715
+  Per-sample correlation:   0.5633
+
+Evaluating: bin_19.pickle
+  Loaded 11 samples
+Running predictions:   0%|          | 0/11 [00:00<?, ?it/s]Running predictions:  18%|█▊        | 2/11 [00:00<00:00, 14.44it/s]Running predictions:  36%|███▋      | 4/11 [00:00<00:00, 14.33it/s]Running predictions:  55%|█████▍    | 6/11 [00:00<00:00, 14.35it/s]Running predictions:  73%|███████▎  | 8/11 [00:00<00:00, 14.36it/s]Running predictions:  91%|█████████ | 10/11 [00:00<00:00, 14.36it/s]Running predictions: 100%|██████████| 11/11 [00:00<00:00, 14.35it/s]
+  TF-style PearsonR:        0.6742
+  Per-sample correlation:   0.4781
+
+Evaluating: bin_2.pickle
+  Loaded 11 samples
+Running predictions:   0%|          | 0/11 [00:00<?, ?it/s]Running predictions:  18%|█▊        | 2/11 [00:00<00:00, 14.07it/s]Running predictions:  36%|███▋      | 4/11 [00:00<00:00, 14.23it/s]Running predictions:  55%|█████▍    | 6/11 [00:00<00:00, 14.26it/s]Running predictions:  73%|███████▎  | 8/11 [00:00<00:00, 14.30it/s]Running predictions:  91%|█████████ | 10/11 [00:00<00:00, 14.28it/s]Running predictions: 100%|██████████| 11/11 [00:00<00:00, 14.27it/s]
+  TF-style PearsonR:        0.5099
+  Per-sample correlation:   0.4597
+
+Evaluating: bin_3.pickle
+  Loaded 11 samples
+Running predictions:   0%|          | 0/11 [00:00<?, ?it/s]Running predictions:  18%|█▊        | 2/11 [00:00<00:00, 14.18it/s]Running predictions:  36%|███▋      | 4/11 [00:00<00:00, 14.16it/s]Running predictions:  55%|█████▍    | 6/11 [00:00<00:00, 14.22it/s]Running predictions:  73%|███████▎  | 8/11 [00:00<00:00, 14.24it/s]Running predictions:  91%|█████████ | 10/11 [00:00<00:00, 14.28it/s]Running predictions: 100%|██████████| 11/11 [00:00<00:00, 14.24it/s]
+  TF-style PearsonR:        0.5875
+  Per-sample correlation:   0.4956
+
+Evaluating: bin_4.pickle
+  Loaded 11 samples
+Running predictions:   0%|          | 0/11 [00:00<?, ?it/s]Running predictions:  18%|█▊        | 2/11 [00:00<00:00, 14.36it/s]Running predictions:  36%|███▋      | 4/11 [00:00<00:00, 14.29it/s]Running predictions:  55%|█████▍    | 6/11 [00:00<00:00, 14.32it/s]Running predictions:  73%|███████▎  | 8/11 [00:00<00:00, 14.34it/s]Running predictions:  91%|█████████ | 10/11 [00:00<00:00, 14.31it/s]Running predictions: 100%|██████████| 11/11 [00:00<00:00, 14.32it/s]
+  TF-style PearsonR:        0.6867
+  Per-sample correlation:   0.5275
+
+Evaluating: bin_5.pickle
+  Loaded 10 samples
+Running predictions:   0%|          | 0/10 [00:00<?, ?it/s]Running predictions:  20%|██        | 2/10 [00:00<00:00, 13.61it/s]Running predictions:  40%|████      | 4/10 [00:00<00:00, 13.82it/s]Running predictions:  60%|██████    | 6/10 [00:00<00:00, 14.00it/s]Running predictions:  80%|████████  | 8/10 [00:00<00:00, 14.12it/s]Running predictions: 100%|██████████| 10/10 [00:00<00:00, 14.20it/s]Running predictions: 100%|██████████| 10/10 [00:00<00:00, 14.08it/s]
+  TF-style PearsonR:        0.5820
+  Per-sample correlation:   0.5174
+
+Evaluating: bin_6.pickle
+  Loaded 11 samples
+Running predictions:   0%|          | 0/11 [00:00<?, ?it/s]Running predictions:  18%|█▊        | 2/11 [00:00<00:00, 14.38it/s]Running predictions:  36%|███▋      | 4/11 [00:00<00:00, 14.33it/s]Running predictions:  55%|█████▍    | 6/11 [00:00<00:00, 14.31it/s]Running predictions:  73%|███████▎  | 8/11 [00:00<00:00, 14.28it/s]Running predictions:  91%|█████████ | 10/11 [00:00<00:00, 14.26it/s]Running predictions: 100%|██████████| 11/11 [00:00<00:00, 14.28it/s]
+  TF-style PearsonR:        0.6064
+  Per-sample correlation:   0.5113
+
+Evaluating: bin_7.pickle
+  Loaded 11 samples
+Running predictions:   0%|          | 0/11 [00:00<?, ?it/s]Running predictions:  18%|█▊        | 2/11 [00:00<00:00, 14.11it/s]Running predictions:  36%|███▋      | 4/11 [00:00<00:00, 14.30it/s]Running predictions:  55%|█████▍    | 6/11 [00:00<00:00, 14.37it/s]Running predictions:  73%|███████▎  | 8/11 [00:00<00:00, 14.35it/s]Running predictions:  91%|█████████ | 10/11 [00:00<00:00, 14.37it/s]Running predictions: 100%|██████████| 11/11 [00:00<00:00, 14.35it/s]
+  TF-style PearsonR:        0.5835
+  Per-sample correlation:   0.5014
+
+Evaluating: bin_8.pickle
+  Loaded 11 samples
+Running predictions:   0%|          | 0/11 [00:00<?, ?it/s]Running predictions:  18%|█▊        | 2/11 [00:00<00:00, 14.04it/s]Running predictions:  36%|███▋      | 4/11 [00:00<00:00, 14.19it/s]Running predictions:  55%|█████▍    | 6/11 [00:00<00:00, 14.24it/s]Running predictions:  73%|███████▎  | 8/11 [00:00<00:00, 14.27it/s]Running predictions:  91%|█████████ | 10/11 [00:00<00:00, 14.31it/s]Running predictions: 100%|██████████| 11/11 [00:00<00:00, 14.28it/s]
+  TF-style PearsonR:        0.6953
+  Per-sample correlation:   0.4926
+
+Evaluating: bin_9.pickle
+  Loaded 11 samples
+Running predictions:   0%|          | 0/11 [00:00<?, ?it/s]Running predictions:  18%|█▊        | 2/11 [00:00<00:00, 14.44it/s]Running predictions:  36%|███▋      | 4/11 [00:00<00:00, 14.35it/s]Running predictions:  55%|█████▍    | 6/11 [00:00<00:00, 14.36it/s]Running predictions:  73%|███████▎  | 8/11 [00:00<00:00, 14.35it/s]Running predictions:  91%|█████████ | 10/11 [00:00<00:00, 14.36it/s]Running predictions: 100%|██████████| 11/11 [00:00<00:00, 14.37it/s]
+  TF-style PearsonR:        0.6583
+  Per-sample correlation:   0.5204
+
+================================================================================
+Computing TOTAL VALIDATION (all 20-bin samples pooled)
+Using: Enformer-PyTorch Pretrained (EleutherAI/enformer-official-rough)
+================================================================================
+Found 20 bin files
+Total samples for validation: 217
+Total validation predictions:   0%|          | 0/217 [00:00<?, ?it/s]Total validation predictions:   0%|          | 1/217 [00:00<01:00,  3.58it/s]Total validation predictions:   1%|▏         | 3/217 [00:00<00:27,  7.90it/s]Total validation predictions:   2%|▏         | 5/217 [00:00<00:20, 10.41it/s]Total validation predictions:   3%|▎         | 7/217 [00:00<00:17, 11.94it/s]Total validation predictions:   4%|▍         | 9/217 [00:00<00:16, 12.77it/s]Total validation predictions:   5%|▌         | 11/217 [00:00<00:15, 13.19it/s]Total validation predictions:   6%|▌         | 13/217 [00:01<00:14, 13.71it/s]Total validation predictions:   7%|▋         | 15/217 [00:01<00:14, 14.07it/s]Total validation predictions:   8%|▊         | 17/217 [00:01<00:13, 14.33it/s]Total validation predictions:   9%|▉         | 19/217 [00:01<00:13, 14.52it/s]Total validation predictions:  10%|▉         | 21/217 [00:01<00:13, 14.66it/s]Total validation predictions:  11%|█         | 23/217 [00:01<00:13, 14.71it/s]Total validation predictions:  12%|█▏        | 25/217 [00:01<00:12, 14.79it/s]Total validation predictions:  12%|█▏        | 27/217 [00:02<00:12, 14.82it/s]Total validation predictions:  13%|█▎        | 29/217 [00:02<00:12, 14.83it/s]Total validation predictions:  14%|█▍        | 31/217 [00:02<00:12, 14.84it/s]Total validation predictions:  15%|█▌        | 33/217 [00:02<00:12, 14.84it/s]Total validation predictions:  16%|█▌        | 35/217 [00:02<00:12, 14.79it/s]Total validation predictions:  17%|█▋        | 37/217 [00:02<00:12, 14.84it/s]Total validation predictions:  18%|█▊        | 39/217 [00:02<00:11, 14.85it/s]Total validation predictions:  19%|█▉        | 41/217 [00:02<00:11, 14.85it/s]Total validation predictions:  20%|█▉        | 43/217 [00:03<00:11, 14.89it/s]Total validation predictions:  21%|██        | 45/217 [00:03<00:11, 14.72it/s]Total validation predictions:  22%|██▏       | 47/217 [00:03<00:11, 14.74it/s]Total validation predictions:  23%|██▎       | 49/217 [00:03<00:11, 14.79it/s]Total validation predictions:  24%|██▎       | 51/217 [00:03<00:11, 14.70it/s]Total validation predictions:  24%|██▍       | 53/217 [00:03<00:11, 14.73it/s]Total validation predictions:  25%|██▌       | 55/217 [00:03<00:10, 14.79it/s]Total validation predictions:  26%|██▋       | 57/217 [00:04<00:10, 14.66it/s]Total validation predictions:  27%|██▋       | 59/217 [00:04<00:10, 14.70it/s]Total validation predictions:  28%|██▊       | 61/217 [00:04<00:10, 14.78it/s]Total validation predictions:  29%|██▉       | 63/217 [00:04<00:10, 14.80it/s]Total validation predictions:  30%|██▉       | 65/217 [00:04<00:10, 14.82it/s]Total validation predictions:  31%|███       | 67/217 [00:04<00:10, 14.82it/s]Total validation predictions:  32%|███▏      | 69/217 [00:04<00:09, 14.83it/s]Total validation predictions:  33%|███▎      | 71/217 [00:05<00:09, 14.85it/s]Total validation predictions:  34%|███▎      | 73/217 [00:05<00:09, 14.87it/s]Total validation predictions:  35%|███▍      | 75/217 [00:05<00:09, 14.74it/s]Total validation predictions:  35%|███▌      | 77/217 [00:05<00:09, 14.79it/s]Total validation predictions:  36%|███▋      | 79/217 [00:05<00:09, 14.84it/s]Total validation predictions:  37%|███▋      | 81/217 [00:05<00:09, 14.40it/s]Total validation predictions:  38%|███▊      | 83/217 [00:05<00:09, 14.55it/s]Total validation predictions:  39%|███▉      | 85/217 [00:05<00:08, 14.72it/s]Total validation predictions:  40%|████      | 87/217 [00:06<00:09, 14.10it/s]Total validation predictions:  41%|████      | 89/217 [00:06<00:09, 14.19it/s]Total validation predictions:  42%|████▏     | 91/217 [00:06<00:08, 14.56it/s]Total validation predictions:  43%|████▎     | 93/217 [00:06<00:08, 14.84it/s]Total validation predictions:  44%|████▍     | 95/217 [00:06<00:08, 15.04it/s]Total validation predictions:  45%|████▍     | 97/217 [00:06<00:07, 15.20it/s]Total validation predictions:  46%|████▌     | 99/217 [00:06<00:07, 15.28it/s]Total validation predictions:  47%|████▋     | 101/217 [00:07<00:07, 15.36it/s]Total validation predictions:  47%|████▋     | 103/217 [00:07<00:07, 15.42it/s]Total validation predictions:  48%|████▊     | 105/217 [00:07<00:07, 15.41it/s]Total validation predictions:  49%|████▉     | 107/217 [00:07<00:07, 15.43it/s]Total validation predictions:  50%|█████     | 109/217 [00:07<00:07, 15.32it/s]Total validation predictions:  51%|█████     | 111/217 [00:07<00:06, 15.19it/s]Total validation predictions:  52%|█████▏    | 113/217 [00:07<00:07, 14.79it/s]Total validation predictions:  53%|█████▎    | 115/217 [00:07<00:07, 14.45it/s]Total validation predictions:  54%|█████▍    | 117/217 [00:08<00:06, 14.72it/s]Total validation predictions:  55%|█████▍    | 119/217 [00:08<00:06, 14.83it/s]Total validation predictions:  56%|█████▌    | 121/217 [00:08<00:06, 14.92it/s]Total validation predictions:  57%|█████▋    | 123/217 [00:08<00:06, 14.61it/s]Total validation predictions:  58%|█████▊    | 125/217 [00:08<00:06, 14.27it/s]Total validation predictions:  59%|█████▊    | 127/217 [00:08<00:06, 14.05it/s]Total validation predictions:  59%|█████▉    | 129/217 [00:08<00:06, 13.96it/s]Total validation predictions:  60%|██████    | 131/217 [00:09<00:06, 13.80it/s]Total validation predictions:  61%|██████▏   | 133/217 [00:09<00:06, 13.69it/s]Total validation predictions:  62%|██████▏   | 135/217 [00:09<00:06, 13.62it/s]Total validation predictions:  63%|██████▎   | 137/217 [00:09<00:05, 13.43it/s]Total validation predictions:  64%|██████▍   | 139/217 [00:09<00:05, 13.62it/s]Total validation predictions:  65%|██████▍   | 141/217 [00:09<00:05, 13.54it/s]Total validation predictions:  66%|██████▌   | 143/217 [00:10<00:05, 13.64it/s]Total validation predictions:  67%|██████▋   | 145/217 [00:10<00:05, 13.92it/s]Total validation predictions:  68%|██████▊   | 147/217 [00:10<00:04, 14.18it/s]Total validation predictions:  69%|██████▊   | 149/217 [00:10<00:04, 14.34it/s]Total validation predictions:  70%|██████▉   | 151/217 [00:10<00:04, 14.45it/s]Total validation predictions:  71%|███████   | 153/217 [00:10<00:04, 14.56it/s]Total validation predictions:  71%|███████▏  | 155/217 [00:10<00:04, 14.59it/s]Total validation predictions:  72%|███████▏  | 157/217 [00:10<00:04, 14.69it/s]Total validation predictions:  73%|███████▎  | 159/217 [00:11<00:03, 14.67it/s]Total validation predictions:  74%|███████▍  | 161/217 [00:11<00:03, 14.69it/s]Total validation predictions:  75%|███████▌  | 163/217 [00:11<00:03, 14.71it/s]Total validation predictions:  76%|███████▌  | 165/217 [00:11<00:03, 14.72it/s]Total validation predictions:  77%|███████▋  | 167/217 [00:11<00:03, 14.73it/s]Total validation predictions:  78%|███████▊  | 169/217 [00:11<00:03, 14.73it/s]Total validation predictions:  79%|███████▉  | 171/217 [00:11<00:03, 14.74it/s]Total validation predictions:  80%|███████▉  | 173/217 [00:12<00:02, 14.74it/s]Total validation predictions:  81%|████████  | 175/217 [00:12<00:02, 14.71it/s]Total validation predictions:  82%|████████▏ | 177/217 [00:12<00:02, 14.78it/s]Total validation predictions:  82%|████████▏ | 179/217 [00:12<00:02, 14.74it/s]Total validation predictions:  83%|████████▎ | 181/217 [00:12<00:02, 14.76it/s]Total validation predictions:  84%|████████▍ | 183/217 [00:12<00:02, 14.77it/s]Total validation predictions:  85%|████████▌ | 185/217 [00:12<00:02, 14.76it/s]Total validation predictions:  86%|████████▌ | 187/217 [00:12<00:02, 14.78it/s]Total validation predictions:  87%|████████▋ | 189/217 [00:13<00:01, 14.80it/s]Total validation predictions:  88%|████████▊ | 191/217 [00:13<00:01, 14.81it/s]Total validation predictions:  89%|████████▉ | 193/217 [00:13<00:01, 14.83it/s]Total validation predictions:  90%|████████▉ | 195/217 [00:13<00:01, 14.83it/s]Total validation predictions:  91%|█████████ | 197/217 [00:13<00:01, 14.81it/s]Total validation predictions:  92%|█████████▏| 199/217 [00:13<00:01, 14.81it/s]Total validation predictions:  93%|█████████▎| 201/217 [00:13<00:01, 14.80it/s]Total validation predictions:  94%|█████████▎| 203/217 [00:14<00:00, 14.82it/s]Total validation predictions:  94%|█████████▍| 205/217 [00:14<00:00, 14.82it/s]Total validation predictions:  95%|█████████▌| 207/217 [00:14<00:00, 14.82it/s]Total validation predictions:  96%|█████████▋| 209/217 [00:14<00:00, 14.79it/s]Total validation predictions:  97%|█████████▋| 211/217 [00:14<00:00, 14.78it/s]Total validation predictions:  98%|█████████▊| 213/217 [00:14<00:00, 14.79it/s]Total validation predictions:  99%|█████████▉| 215/217 [00:14<00:00, 14.81it/s]Total validation predictions: 100%|██████████| 217/217 [00:15<00:00, 14.81it/s]Total validation predictions: 100%|██████████| 217/217 [00:15<00:00, 14.46it/s]
+
+  TF-style PearsonR:              0.6386
+  Training-style correlation:     0.5079
+
+✓ Saved results to: /projectnb2/aclab/fangruih/genomicsML_v2/genomicsML/homology_stratified_evaluation/validation_blast_out_20260102_205608_scc-a05/results_20bins_enformer_pretrained_tfmetric_validation.json
+  Saved plot: /projectnb2/aclab/fangruih/genomicsML_v2/genomicsML/homology_stratified_evaluation/validation_blast_out_20260102_205608_scc-a05/performance_20bins_enformer_pretrained_tfmetric_validation.png
+
+================================================================================
+PERFORMANCE SUMMARY - ENFORMER PRETRAINED (TF-STYLE PEARSONR)
+================================================================================
+
+Bin ID   Samples    TF-style     Per-sample  
+---------------------------------------------
+0        11         0.5215       0.4694      
+1        11         0.6739       0.5322      
+2        11         0.5099       0.4597      
+3        11         0.5875       0.4956      
+4        11         0.6867       0.5275      
+5        10         0.5820       0.5174      
+6        11         0.6064       0.5113      
+7        11         0.5835       0.5014      
+8        11         0.6953       0.4926      
+9        11         0.6583       0.5204      
+10       10         0.6616       0.5271      
+11       11         0.5830       0.4909      
+12       11         0.6459       0.5133      
+13       11         0.6028       0.4946      
+14       11         0.6577       0.4931      
+15       10         0.6570       0.4920      
+16       11         0.5884       0.5080      
+17       11         0.7083       0.5713      
+18       11         0.6715       0.5633      
+19       11         0.6742       0.4781      
+---------------------------------------------
+MEAN     217        0.6278       0.5080      
+
+TOTAL    217        0.6386       0.5079      
+
+✓ Evaluation complete!
+
+==========================================
+Enformer Pretrained Evaluation COMPLETED
+Date: Mon Jan  5 12:22:35 EST 2026
+==========================================
+
+Results saved to:
+  - results_20bins_enformer_pretrained_tfmetric_validation.json
+  - performance_20bins_enformer_pretrained_tfmetric_validation.png

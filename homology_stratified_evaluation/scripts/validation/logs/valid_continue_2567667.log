@@ -1,0 +1,245 @@
+Starting from Step 1c: Union Coverage
+BLAST file size: 19G
+2026-01-05 10:48:28 - INFO - ================================================================================
+2026-01-05 10:48:28 - INFO - FINDING UNION OF ALL HIGH-SIMILARITY REGIONS
+2026-01-05 10:48:28 - INFO - ================================================================================
+2026-01-05 10:48:28 - INFO - BLAST output: valid_vs_train.blast.tsv
+2026-01-05 10:48:28 - INFO - Output file: union_coverage.tsv
+2026-01-05 10:48:28 - INFO - E-value threshold: 1e-05
+2026-01-05 10:48:28 - INFO - BED output: high_similarity_regions.bed
+2026-01-05 10:48:28 - INFO - 
+2026-01-05 10:48:28 - INFO - Detected format: full
+2026-01-05 10:48:28 - INFO - 
+2026-01-05 11:04:31 - INFO - Found 217 unique test sequences with e-value < 1e-05
+2026-01-05 11:16:10 - INFO - Writing BED format to: high_similarity_regions.bed
+2026-01-05 11:44:40 - INFO - BED file written with 19217 merged regions
+2026-01-05 11:44:51 - INFO - Results written to: union_coverage.tsv
+2026-01-05 11:44:51 - INFO - 
+2026-01-05 11:44:51 - INFO - ================================================================================
+2026-01-05 11:44:51 - INFO - SUMMARY
+2026-01-05 11:44:51 - INFO - ================================================================================
+2026-01-05 11:44:51 - INFO - Total test sequences with e-value < 1e-05: 217
+2026-01-05 11:44:51 - INFO - Average total coverage: 29.80%
+2026-01-05 11:44:51 - INFO - Average number of merged regions per sequence: 88.85
+2026-01-05 11:44:51 - INFO - 
+2026-01-05 11:44:51 - INFO - COMPLETE
+2026-01-05 11:44:51 - INFO - 
+Step 1c complete. Starting Step 2: Create bins
+Reading data from union_coverage.tsv...
+Total sequences: 217
+Union length range: 12645 - 136778 bp
+Mean union length: 58582.10 bp
+Median union length: 54231.00 bp
+
+Creating 20 bins...
+  Bin edges: 21 edges
+  Saved bin edges to: bin_edges_20.txt
+  Saved bin statistics to: bin_stats_20.txt
+  Saved visualization: bins_20_visualization.png
+
+Saved dataframe with all bin assignments to: union_coverage_with_bins.tsv
+Saved comparison visualization: bins_comparison.png
+
+Binning complete!
+Step 2 complete. Starting Step 3: Create bin pickles
+================================================================================
+STEP 3: CREATE BIN-STRATIFIED PICKLE FILES (VALIDATION SET)
+================================================================================
+
+Configuration:
+  Output directory: .
+  Work directory: /projectnb2/aclab/fangruih/genomicsML_v2/genomicsML/homology_stratified_evaluation
+  Dataset directory: /projectnb/aclab/datasets/basenji/expanded/human/196608
+  Bin configurations: [20]
+
+Reading bin assignments from: union_coverage_with_bins.tsv
+  Loaded 217 sequences with bin assignments
+  Columns: ['qseqid', 'qlen', 'num_alignments', 'num_merged_regions', 'total_coverage_bp', 'coverage_pct', 'best_evalue', 'best_bitscore', 'best_pident', 'avg_pident', 'bin_20']
+Parsing FASTA file: /projectnb2/aclab/fangruih/genomicsML_v2/genomicsML/homology_stratified_evaluation/valid.fa
+  Found 2213 sequences
+Loading validation index: /projectnb2/aclab/fangruih/genomicsML_v2/genomicsML/homology_stratified_evaluation/valid_index.json
+  Found 2213 entries
+Loading original VALIDATION pickle files from: /projectnb/aclab/datasets/basenji/expanded/human/196608
+  Found 6 validation files
+Loading valid pickles:   0%|          | 0/6 [00:00<?, ?it/s]Loading valid pickles:  17%|█▋        | 1/6 [00:12<01:02, 12.56s/it]Loading valid pickles:  33%|███▎      | 2/6 [00:25<00:50, 12.55s/it]Loading valid pickles:  50%|█████     | 3/6 [00:37<00:37, 12.56s/it]Loading valid pickles:  67%|██████▋   | 4/6 [00:50<00:25, 12.56s/it]Loading valid pickles:  83%|████████▎ | 5/6 [01:02<00:12, 12.57s/it]Loading valid pickles: 100%|██████████| 6/6 [01:06<00:00,  9.61s/it]Loading valid pickles: 100%|██████████| 6/6 [01:06<00:00, 11.11s/it]
+  Loaded 2213 total samples from 6 files
+Loaded 2213 original validation files
+
+================================================================================
+Creating pickle files for 20 bins (VALIDATION SET)
+================================================================================
+
+Processing bin 0...
+  Sequences in bin: 11
+Bin 0:   0%|          | 0/11 [00:00<?, ?it/s]Bin 0: 100%|██████████| 11/11 [00:00<00:00, 67157.71it/s]
+  ✓ Saved 11 samples to stratified_pickles_20bins/bin_0.pickle
+  Sample 0 keys: ['sequence', 'start_offset', 'start', 'end', 'chr', 'target', 'seq_id', 'bin_id']
+  Sample 0 sequence shape: (196608,)
+  Sample 0 target shape: (896, 5313)
+
+Processing bin 1...
+  Sequences in bin: 11
+Bin 1:   0%|          | 0/11 [00:00<?, ?it/s]Bin 1: 100%|██████████| 11/11 [00:00<00:00, 85439.53it/s]
+  ✓ Saved 11 samples to stratified_pickles_20bins/bin_1.pickle
+  Sample 0 keys: ['sequence', 'start_offset', 'start', 'end', 'chr', 'target', 'seq_id', 'bin_id']
+  Sample 0 sequence shape: (196608,)
+  Sample 0 target shape: (896, 5313)
+
+Processing bin 2...
+  Sequences in bin: 11
+Bin 2:   0%|          | 0/11 [00:00<?, ?it/s]Bin 2: 100%|██████████| 11/11 [00:00<00:00, 86238.03it/s]
+  ✓ Saved 11 samples to stratified_pickles_20bins/bin_2.pickle
+  Sample 0 keys: ['sequence', 'start_offset', 'start', 'end', 'chr', 'target', 'seq_id', 'bin_id']
+  Sample 0 sequence shape: (196608,)
+  Sample 0 target shape: (896, 5313)
+
+Processing bin 3...
+  Sequences in bin: 11
+Bin 3:   0%|          | 0/11 [00:00<?, ?it/s]Bin 3: 100%|██████████| 11/11 [00:00<00:00, 102073.77it/s]
+  ✓ Saved 11 samples to stratified_pickles_20bins/bin_3.pickle
+  Sample 0 keys: ['sequence', 'start_offset', 'start', 'end', 'chr', 'target', 'seq_id', 'bin_id']
+  Sample 0 sequence shape: (196608,)
+  Sample 0 target shape: (896, 5313)
+
+Processing bin 4...
+  Sequences in bin: 11
+Bin 4:   0%|          | 0/11 [00:00<?, ?it/s]Bin 4: 100%|██████████| 11/11 [00:00<00:00, 94737.87it/s]
+  ✓ Saved 11 samples to stratified_pickles_20bins/bin_4.pickle
+  Sample 0 keys: ['sequence', 'start_offset', 'start', 'end', 'chr', 'target', 'seq_id', 'bin_id']
+  Sample 0 sequence shape: (196608,)
+  Sample 0 target shape: (896, 5313)
+
+Processing bin 5...
+  Sequences in bin: 10
+Bin 5:   0%|          | 0/10 [00:00<?, ?it/s]Bin 5: 100%|██████████| 10/10 [00:00<00:00, 107546.26it/s]
+  ✓ Saved 10 samples to stratified_pickles_20bins/bin_5.pickle
+  Sample 0 keys: ['sequence', 'start_offset', 'start', 'end', 'chr', 'target', 'seq_id', 'bin_id']
+  Sample 0 sequence shape: (196608,)
+  Sample 0 target shape: (896, 5313)
+
+Processing bin 6...
+  Sequences in bin: 11
+Bin 6:   0%|          | 0/11 [00:00<?, ?it/s]Bin 6: 100%|██████████| 11/11 [00:00<00:00, 115055.72it/s]
+  ✓ Saved 11 samples to stratified_pickles_20bins/bin_6.pickle
+  Sample 0 keys: ['sequence', 'start_offset', 'start', 'end', 'chr', 'target', 'seq_id', 'bin_id']
+  Sample 0 sequence shape: (196608,)
+  Sample 0 target shape: (896, 5313)
+
+Processing bin 7...
+  Sequences in bin: 11
+Bin 7:   0%|          | 0/11 [00:00<?, ?it/s]Bin 7: 100%|██████████| 11/11 [00:00<00:00, 117998.32it/s]
+  ✓ Saved 11 samples to stratified_pickles_20bins/bin_7.pickle
+  Sample 0 keys: ['sequence', 'start_offset', 'start', 'end', 'chr', 'target', 'seq_id', 'bin_id']
+  Sample 0 sequence shape: (196608,)
+  Sample 0 target shape: (896, 5313)
+
+Processing bin 8...
+  Sequences in bin: 11
+Bin 8:   0%|          | 0/11 [00:00<?, ?it/s]Bin 8: 100%|██████████| 11/11 [00:00<00:00, 111712.70it/s]
+  ✓ Saved 11 samples to stratified_pickles_20bins/bin_8.pickle
+  Sample 0 keys: ['sequence', 'start_offset', 'start', 'end', 'chr', 'target', 'seq_id', 'bin_id']
+  Sample 0 sequence shape: (196608,)
+  Sample 0 target shape: (896, 5313)
+
+Processing bin 9...
+  Sequences in bin: 11
+Bin 9:   0%|          | 0/11 [00:00<?, ?it/s]Bin 9: 100%|██████████| 11/11 [00:00<00:00, 110641.11it/s]
+  ✓ Saved 11 samples to stratified_pickles_20bins/bin_9.pickle
+  Sample 0 keys: ['sequence', 'start_offset', 'start', 'end', 'chr', 'target', 'seq_id', 'bin_id']
+  Sample 0 sequence shape: (196608,)
+  Sample 0 target shape: (896, 5313)
+
+Processing bin 10...
+  Sequences in bin: 10
+Bin 10:   0%|          | 0/10 [00:00<?, ?it/s]Bin 10: 100%|██████████| 10/10 [00:00<00:00, 96199.63it/s]
+  ✓ Saved 10 samples to stratified_pickles_20bins/bin_10.pickle
+  Sample 0 keys: ['sequence', 'start_offset', 'start', 'end', 'chr', 'target', 'seq_id', 'bin_id']
+  Sample 0 sequence shape: (196608,)
+  Sample 0 target shape: (896, 5313)
+
+Processing bin 11...
+  Sequences in bin: 11
+Bin 11:   0%|          | 0/11 [00:00<?, ?it/s]Bin 11: 100%|██████████| 11/11 [00:00<00:00, 112256.31it/s]
+  ✓ Saved 11 samples to stratified_pickles_20bins/bin_11.pickle
+  Sample 0 keys: ['sequence', 'start_offset', 'start', 'end', 'chr', 'target', 'seq_id', 'bin_id']
+  Sample 0 sequence shape: (196608,)
+  Sample 0 target shape: (896, 5313)
+
+Processing bin 12...
+  Sequences in bin: 11
+Bin 12:   0%|          | 0/11 [00:00<?, ?it/s]Bin 12: 100%|██████████| 11/11 [00:00<00:00, 110112.99it/s]
+  ✓ Saved 11 samples to stratified_pickles_20bins/bin_12.pickle
+  Sample 0 keys: ['sequence', 'start_offset', 'start', 'end', 'chr', 'target', 'seq_id', 'bin_id']
+  Sample 0 sequence shape: (196608,)
+  Sample 0 target shape: (896, 5313)
+
+Processing bin 13...
+  Sequences in bin: 11
+Bin 13:   0%|          | 0/11 [00:00<?, ?it/s]Bin 13: 100%|██████████| 11/11 [00:00<00:00, 98795.17it/s]
+  ✓ Saved 11 samples to stratified_pickles_20bins/bin_13.pickle
+  Sample 0 keys: ['sequence', 'start_offset', 'start', 'end', 'chr', 'target', 'seq_id', 'bin_id']
+  Sample 0 sequence shape: (196608,)
+  Sample 0 target shape: (896, 5313)
+
+Processing bin 14...
+  Sequences in bin: 11
+Bin 14:   0%|          | 0/11 [00:00<?, ?it/s]Bin 14: 100%|██████████| 11/11 [00:00<00:00, 111983.84it/s]
+  ✓ Saved 11 samples to stratified_pickles_20bins/bin_14.pickle
+  Sample 0 keys: ['sequence', 'start_offset', 'start', 'end', 'chr', 'target', 'seq_id', 'bin_id']
+  Sample 0 sequence shape: (196608,)
+  Sample 0 target shape: (896, 5313)
+
+Processing bin 15...
+  Sequences in bin: 10
+Bin 15:   0%|          | 0/10 [00:00<?, ?it/s]Bin 15: 100%|██████████| 10/10 [00:00<00:00, 105916.77it/s]
+  ✓ Saved 10 samples to stratified_pickles_20bins/bin_15.pickle
+  Sample 0 keys: ['sequence', 'start_offset', 'start', 'end', 'chr', 'target', 'seq_id', 'bin_id']
+  Sample 0 sequence shape: (196608,)
+  Sample 0 target shape: (896, 5313)
+
+Processing bin 16...
+  Sequences in bin: 11
+Bin 16:   0%|          | 0/11 [00:00<?, ?it/s]Bin 16: 100%|██████████| 11/11 [00:00<00:00, 97541.95it/s]
+  ✓ Saved 11 samples to stratified_pickles_20bins/bin_16.pickle
+  Sample 0 keys: ['sequence', 'start_offset', 'start', 'end', 'chr', 'target', 'seq_id', 'bin_id']
+  Sample 0 sequence shape: (196608,)
+  Sample 0 target shape: (896, 5313)
+
+Processing bin 17...
+  Sequences in bin: 11
+Bin 17:   0%|          | 0/11 [00:00<?, ?it/s]Bin 17: 100%|██████████| 11/11 [00:00<00:00, 99433.93it/s]
+  ✓ Saved 11 samples to stratified_pickles_20bins/bin_17.pickle
+  Sample 0 keys: ['sequence', 'start_offset', 'start', 'end', 'chr', 'target', 'seq_id', 'bin_id']
+  Sample 0 sequence shape: (196608,)
+  Sample 0 target shape: (896, 5313)
+
+Processing bin 18...
+  Sequences in bin: 11
+Bin 18:   0%|          | 0/11 [00:00<?, ?it/s]Bin 18: 100%|██████████| 11/11 [00:00<00:00, 101624.11it/s]
+  ✓ Saved 11 samples to stratified_pickles_20bins/bin_18.pickle
+  Sample 0 keys: ['sequence', 'start_offset', 'start', 'end', 'chr', 'target', 'seq_id', 'bin_id']
+  Sample 0 sequence shape: (196608,)
+  Sample 0 target shape: (896, 5313)
+
+Processing bin 19...
+  Sequences in bin: 11
+Bin 19:   0%|          | 0/11 [00:00<?, ?it/s]Bin 19: 100%|██████████| 11/11 [00:00<00:00, 112805.24it/s]
+  ✓ Saved 11 samples to stratified_pickles_20bins/bin_19.pickle
+  Sample 0 keys: ['sequence', 'start_offset', 'start', 'end', 'chr', 'target', 'seq_id', 'bin_id']
+  Sample 0 sequence shape: (196608,)
+  Sample 0 target shape: (896, 5313)
+
+✓ Summary saved to: stratified_pickles_20bins/bin_summary.json
+
+================================================================================
+VALIDATION PICKLE FILE CREATION COMPLETE
+================================================================================
+
+Overall summary saved to: all_bins_summary.json
+
+Generated directories:
+  - stratified_pickles_20bins/
+
+Next step:
+  Run model evaluation on validation bins
+Steps 1c-3 complete!

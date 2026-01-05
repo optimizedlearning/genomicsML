@@ -1,0 +1,8 @@
+==========================================
+BERT_rewrite Evaluation on VALIDATION bins
+==========================================
+Job ID: 2569592
+Date: Mon Jan  5 12:32:30 EST 2026
+==========================================
+Using output directory: /projectnb2/aclab/fangruih/genomicsML_v2/genomicsML/homology_stratified_evaluation/validation_blast_out_20260102_205608_scc-a05
+/var/spool/sge/scc-a06/job_scripts/2569592: line 44: PYTHONPATH: unbound variable
