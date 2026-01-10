@@ -1,8 +1,11 @@
 # GenomicsML
 
+This repository contains code for training and fine-tuning Enformer-based models for genomic track prediction.
 
-Commands to get started:
-```
+## Getting Started
+
+Commands to set up the environment:
+```bash
 module load python3
 module load pytorch
 module load tensorflow
@@ -11,116 +14,197 @@ source env/bin/activate
 pip install -r requirements.txt
 ```
 
-to use scc interactive sessions:
-```
+To use SCC interactive sessions:
+```bash
 qrsh -P aclab -l gpus=1 -l gpu_c=3.5 -pe omp 1
 ```
 
-## job submission
-You can submit bash files on the scc using `generic_submit.sh` with the following syntax: `bash genetic_submit.sh job_script.sh arg1 arg2 arg3`. This is roughly equivalent to `qsub job_script.sh arg1 arg2 arg3`, but will first copy `job_script` into the `submitted_jobs` directory with a unique name `job_script.sh.TIMESTAMP` and then submit that script instead. This means you can repeatedly modify and resubmit `job_script` even while jobs are queued without having to worry that you will not know which job id corresponds to which submission.
+## Job Submission
 
-
-todo document: [https://docs.google.com/document/d/13_bqoY-QVdy0iWQ_1Lw2UZjNDIb-9Z1oajCBCx8evQ8/edit](https://docs.google.com/document/d/13_bqoY-QVdy0iWQ_1Lw2UZjNDIb-9Z1oajCBCx8evQ8/edit)
-
-Google drive: https://drive.google.com/drive/folders/10kwWuQHEYhnYeMMBia5B8IEM5EkgIWqm?ths=true
-
-## WandB setup
-[https://docs.wandb.ai/](WandB) is essentially a extra-fancy version of tensorboard. It stores the data online so it's easy to access from anywhere, and provides lots of nice ways to slice the runs up by their parameters so that we don't need to resort to annoyingly complicated directory structures.
-
-You need to make an account on their website, and then ask to be added to the optimizedlearning team.
-
-Next, make sure it is installed: `pip install wandb` (or just `pip install -r requirements.txt` to get everything).
-
-Then, while sitting in the directory you want to run experiments from, run `wandb init` from the command line, and choose the optimized learning team. This will also prompt you for an API key, follow the instructions to retrieve your key. It will save the key locally so you should hopefully not have to run this command again.
-You should then run `wandb login` (maybe, not completely sure if this is necessary...)
-One of these commands will make you choose a project name (although we can and probably should set this programatically with a `wandb.init` call). This default project can be reset with another `wandb init` call.
-
-That's it! now in the code we will replace `writer.add_scalar` calls with `wandb.log` calls.
-WandB will provide some default name for each run that is some nonsense combination of words like `graceful-mango-3` or whatever. You can change these programmatically, or in the web ui if you want. However, this  may not be necessary, because in the start of the code we can provide all the hyperparameters to wandb with `wandb.config`, and then sort and group runs by hyperparameter values when plotting so that the name is just a convenience to make sure runs have different names.
-
-
-## Basenji_combined.sh usage
-
-The parameter "model_architecture" will switch the model file it uses. There are 2 main options: "enformer_pytorch", and "enformer_rewrite". "enformer_pytorch" is pure enformer and its related parameters start with "efa" prefix. "enformer_rewrite" is the one that I am constantly using and I am trying to merge every options into it. This option will use the model file "enformer_rewrite.py". The parameters related to this starts with "ro_" prefix. The parameters start with "ro_enformer_" are only for the enformer blocks in the enformer_rewrite.py. The parameters start with "ro_performer_" are only for the performer block in the enformer_rewrite.py. The parameters that start with only "ro_" are either for plain bert or custom model class.
-
-The main options I editing are type of attention layer with the parameter "ro_attention_type"line90, type of conv layer with the parameter "ro_conv_type" line91. I put the options for each in comment in the same line. Each of those options correspond to one layer class in the enformer_rewrite.py. 
-
-## Files orgainization 
-
-There are 5 groups of file that are used in each training jobs. 1. model files(e.g. `model/model_basenji_rewrite.py`) 2. training loop file.(e.g. `model/training_loop_reg.py`) 3. dataset loop file.(`loader/expanded_basenji.py`) 4. a python file that combines all factors together(`submit_basenji_combined.py`) 5. bash command file that runs the python combine file.(`basenji_combined.sh`) 
-
-## To train a model what you need to do
-1. to train a model in the interactive session
-The command `bash basenji_combined.sh` can help you launch a training job after you enter the parameters you want inside `basenji_combined.sh`. When you do `bash basenji_combined.sh`what will happen is that it will collect the parameters you enter and then run the `submit_basenji_combined.py` with the parameter you give e.g. learning_rate=1e-4.  
-When the file `submit_basenji_combined.py` is runnning, it will first create according to the parameters a dataset for training(e.g. `train_dataset = BasenjiDataset('human', 'train')`), a model(e.g. `mconf = our_model_rewrite.BERTConfig(task_type=args.task_type,...); model = our_model_rewrite.BERT_rewrite(mconf)`), and a trainer which is a python file that manage how model weights are updated every iteration(e.g. `Trainer = trainer_regression.Trainer; TrainerConfig = trainer_regression.TrainerConfig`). Then it will use the dataset, model, and training to train with the code at the very end `trainer.train()`. 
-
-2. to submit a job to the SCC gpu queue
-Method1: You can use `qsub basenji_combined.sh`. This will send this job to the SCC job queue. 
-Method2: You can also use `bash genetic_submit.sh basenji_combined.sh`which is the same as the previous one but the only difference is that it can create a copy of the `basenji_combined.sh` that you send so that you can keep it for future reference. 
-
-## Running experiments with different numbers of tracks
-
-To train or fine-tune a model using a specific number of tracks, you can edit a few parameters inside the `basenji_combined.sh` script.
-
-
-Set the `num_tracks` value to control how many tracks are used in the experiment (e.g., 1, 50, 75, etc.).
-
-### Training vs. Fine-Tuning
-
-- **Training from scratch**
-  - Use a learning rate of `3e-5` by setting `lr=3e-5`.
-  - Leave `ro_pretrained_path` empty.
-  - Set `ro_pretrained_pretraining` to `False`.
-
-- **Fine-tuning**
-  - Use a smaller learning rate of `3e-7` by setting `lr=3e-7`.
-  - Set `ro_pretrained_path` to the path of the pretrained checkpoint.
-  - Set `ro_pretrained_pretraining` to `True`.
-
-## Playbook
-
-(example, to be deleted probably)
-# Figure 1:
-to generate data a species/track pair, edit the variable $species nd $track `launch.sh` to be e.g. mouse/adipose_1 and then run:
+You can submit bash files on the SCC using `generic_submit.sh` with the following syntax:
+```bash
+bash generic_submit.sh job_script.sh arg1 arg2 arg3
 ```
-qsub launch.sh
+
+This is roughly equivalent to `qsub job_script.sh arg1 arg2 arg3`, but will first copy `job_script` into the `submitted_jobs` directory with a unique name `job_script.sh.TIMESTAMP` and then submit that script instead. This means you can repeatedly modify and resubmit `job_script` even while jobs are queued without having to worry about which job id corresponds to which submission.
+
+## Running Experiments
+
+The main entry point for training is `submit_basenji_combined.py`. You can either run it directly with Python or use `basenji_combined.sh` which sets up the environment and passes parameters to the Python script.
+
+There are three main experiment types:
+
+### 1. Pretraining (Training from Scratch)
+
+Train an Enformer model from scratch on human genomic data.
+
+**Key flags:**
+- `model_architecture=enformer_pytorch` - use the Enformer architecture
+- `task_type=basenji` - genomic track prediction task
+- `ro_only_human=true` - train on human data
+- `ro_pretrained_pretraining=false` - train from scratch (not fine-tuning)
+- `efa_enformer_n_layer=11` - number of transformer layers
+- `learning_rate=5e-5` - learning rate for training from scratch
+- `epochs=40` - number of training epochs
+
+**Example command:**
+```bash
+python submit_basenji_combined.py \
+    --model_architecture enformer_pytorch \
+    --task_type basenji \
+    --ro_only_human true \
+    --ro_pretrained_pretraining false \
+    --efa_enformer_n_layer 11 \
+    --learning_rate 5e-5 \
+    --epochs 40 \
+    --batch_size 1 \
+    --loss_type manual_poisson \
+    --lr_type cosine \
+    --weight_decay 1e-4 \
+    --grad_norm_clip 0.2 \
+    --wandb_project my_pretraining_project
 ```
-Do this for all pairs to make all the data.
-Make sure to check  wandb configs to identify which plot is for which data. The relevant config keys are  "speciesv3" and "tackv434".
 
+### 2. Fine-tuning on Different Species/Tracks
 
+Fine-tune a pretrained model on data from a different species or specific histone modification tracks.
 
-## data Generation 
+**Key flags:**
+- `ro_pretrained_pretraining=true` - enable fine-tuning from checkpoint
+- `ro_pretrained_path=<path>` - path to the pretrained model checkpoint
+- Species/track flag set to `true` (see list below)
+- `learning_rate=3e-5` - learning rate for fine-tuning
+- `epochs=10` - fewer epochs needed for fine-tuning
 
+**Available species flags:**
+- `ro_only_human`, `ro_only_mouse`, `ro_only_cattle`, `ro_only_pig`, `ro_only_chicken`, `ro_only_dog`, `ro_only_mole_rat`, `ro_only_rhesus`, `ro_only_mouse_12`
 
-Run this file as an example for generating the dataset. 
-(`/genomicsML/genomics_debug/script/debug_again_cattle.sh`)
+**Available histone track flags:**
+- `ro_only_mouse_h3k27ac`, `ro_only_mouse_h3k27me3`
+- `ro_only_rhesus_h3k27ac`, `ro_only_rhesus_h3k27me3`
+- `ro_only_chicken_h3k27ac`, `ro_only_chicken_h3k27me3`
 
-The variables to be changed to suit new datasets are:
-- OUTPUT_BASE
-- ORGANISM_ORIGINAL=cattle_nooverlap
-- ORGANISM=${ORGANISM_ORIGINAL}_reassigned
-- GAP_FILE=/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji_data_generation/basenji/tutorials/genome_fasta_cattle/bosTau9.gap.bed
-- FASTA_FILE=/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji_data_generation/basenji/tutorials/genome_fasta_cattle/bosTau9.fa
-- TXT_FILE=/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji_data_generation/basenji/tutorials/data/species_cattle_test_new/targets.txt
-- CHROM_SIZES=/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji_data_generation/basenji/tutorials/genome_fasta_cattle/bosTau9.chrom.sizes
-- ALIGNMENT=/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/basenji_data_generation/basenji/tutorials/genome_fasta_cattle/bosTau9ToHg38.over.chain
+**Example: Fine-tuning on cattle data:**
+```bash
+python submit_basenji_combined.py \
+    --model_architecture enformer_pytorch \
+    --task_type basenji \
+    --ro_only_cattle true \
+    --ro_pretrained_pretraining true \
+    --ro_pretrained_path /path/to/pretrained/model \
+    --efa_enformer_n_layer 11 \
+    --learning_rate 3e-5 \
+    --epochs 10 \
+    --batch_size 1 \
+    --loss_type manual_poisson \
+    --wandb_project cattle_finetuning
+```
 
-## To submit a training job 
+**Example: Fine-tuning on chicken H3K27me3 track:**
+```bash
+python submit_basenji_combined.py \
+    --model_architecture enformer_pytorch \
+    --task_type basenji \
+    --ro_only_chicken_h3k27me3 true \
+    --ro_pretrained_pretraining true \
+    --ro_pretrained_path /path/to/pretrained/model \
+    --efa_enformer_n_layer 11 \
+    --learning_rate 3e-5 \
+    --epochs 10 \
+    --batch_size 1 \
+    --wandb_project chicken_h3k27me3_finetuning
+```
 
-To test a training, use the `bash basenji_combined.sh`. This bash file takes some argument to pass it to `submit_basenji_combined.py`. 
+### 3. Number of Tracks Experiments
 
+Study the effect of varying the number of training tracks on individual track performance.
 
-## To add a new species 
-There are 3 steps:
-1. Adjust the bash script`bash basenji_combined.sh`: Add a new variable in the 'SPECIE TYPE' section. The current ones has some species including species like "ro_only_mouse_12"(line 126). When `ro_only_mouse_12=True` this means using mouse_12 dataset. 
-If we want a a new species `cat`, we can add `ro_only_cat=True` in the same section. And also add `--ro_only_cat $ro_only_cat`(around line 372)
+**Key flags:**
+- `num_tracks=<N>` - number of tracks to use (e.g., 50, 100, 200, 500, 800, 1000, 1500, 1642)
+- `track_of_interest=<track_id>` - specific track to evaluate
+- `seed=<seed>` - random seed for reproducibility
+- `ro_only_mouse=true` - typically run on mouse data
+- `learning_rate=3e-7` - lower learning rate when fine-tuning with specific tracks
 
-2. Adjust the training script: Add in the `submit_basenji_combined.py` the file location of the new dataset. For example for the mouse_12 it is indicated in (line 359)`train_dataset = BasenjiDataset('mouse_12_nooverlap_reassigned', 'train', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/genomics_debug/data/")` and `validation_dataset = BasenjiDataset('mouse_12_nooverlap_reassigned', 'valid', data_dir="/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/genomics_debug/data/")`. 
+**Example:**
+```bash
+python submit_basenji_combined.py \
+    --model_architecture enformer_pytorch \
+    --task_type basenji \
+    --ro_only_mouse true \
+    --num_tracks 800 \
+    --track_of_interest 280 \
+    --seed 800280 \
+    --ro_pretrained_pretraining true \
+    --ro_pretrained_path /path/to/checkpoint \
+    --efa_enformer_n_layer 11 \
+    --learning_rate 3e-7 \
+    --epochs 10 \
+    --batch_size 1 \
+    --wandb_project num_tracks_experiment
+```
 
-There are some trivial steps like line 72, 230, 526. 
+## Files Organization
 
-I think it would be good to search all places where `mouse_12` appears in the file and do the same for cat. (for line 526 probably not the same cuz the new species might have a different number of output features)
+There are 5 groups of files used in each training job:
 
+1. **Model files** - e.g., `model/model_basenji_rewrite.py`
+2. **Training loop file** - e.g., `model/training_loop_reg.py`
+3. **Dataset loader file** - `loader/expanded_basenji.py`
+4. **Main script** - `submit_basenji_combined.py` (combines all components)
+5. **Bash wrapper** - `basenji_combined.sh` (sets up environment and parameters)
 
+## Model Architecture Options
 
+The `model_architecture` parameter controls which model is used:
+
+- **`enformer_pytorch`** - Pure Enformer implementation. Parameters use the `efa_` prefix (e.g., `efa_enformer_n_layer`).
+- **`enformer_rewrite`** - Custom model with more options. Parameters use the `ro_` prefix. Sub-prefixes include:
+  - `ro_enformer_*` - Enformer block parameters
+  - `ro_performer_*` - Performer block parameters
+
+## WandB Setup
+
+[WandB](https://docs.wandb.ai/) is used for experiment tracking. It stores data online for easy access and provides ways to organize runs by parameters.
+
+1. Create an account on the WandB website and ask to be added to the optimizedlearning team.
+2. Install: `pip install wandb` (or `pip install -r requirements.txt`)
+3. Initialize: run `wandb init` from the project directory and choose the optimizedlearning team
+4. Login: run `wandb login` and follow the prompts for your API key
+
+In the code, experiments are logged with `wandb.log` calls, and hyperparameters are tracked via `wandb.config`.
+
+## Data Generation
+
+To generate a new dataset, use the scripts in `genomics_debug/script/`. Example:
+```bash
+/genomicsML/genomics_debug/script/debug_again_cattle.sh
+```
+
+Variables to configure for new datasets:
+- `OUTPUT_BASE`
+- `ORGANISM_ORIGINAL` (e.g., `cattle_nooverlap`)
+- `ORGANISM` (e.g., `${ORGANISM_ORIGINAL}_reassigned`)
+- `GAP_FILE` - path to gap BED file
+- `FASTA_FILE` - path to genome FASTA
+- `TXT_FILE` - path to targets file
+- `CHROM_SIZES` - path to chromosome sizes file
+- `ALIGNMENT` - path to chain file for liftover
+
+## Adding a New Species
+
+1. **Update `basenji_combined.sh`:** Add a new variable in the 'SPECIE TYPE' section (e.g., `ro_only_cat=true`) and add the corresponding argument (e.g., `--ro_only_cat $ro_only_cat`).
+
+2. **Update `submit_basenji_combined.py`:** Add the dataset path for the new species. Search for an existing species like `mouse_12` and replicate the pattern:
+   ```python
+   if args.ro_only_cat:
+       train_dataset = BasenjiDataset('cat_nooverlap_reassigned', 'train', data_dir="/path/to/data/")
+       validation_dataset = BasenjiDataset('cat_nooverlap_reassigned', 'valid', data_dir="/path/to/data/")
+   ```
+
+3. **Update output features:** Adjust the number of output features for the new species in the model configuration.
+
+## External Links
+
+- Todo document: [Google Doc](https://docs.google.com/document/d/13_bqoY-QVdy0iWQ_1Lw2UZjNDIb-9Z1oajCBCx8evQ8/edit)
+- Google Drive: [Shared Folder](https://drive.google.com/drive/folders/10kwWuQHEYhnYeMMBia5B8IEM5EkgIWqm?ths=true)
