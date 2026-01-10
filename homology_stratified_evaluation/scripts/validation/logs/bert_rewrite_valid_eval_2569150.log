@@ -1,0 +1,46 @@
+==========================================
+BERT_rewrite Evaluation on VALIDATION bins
+==========================================
+Job ID: 2569150
+Job Name: bert_rewrite_valid_eval
+Hostname: scc-a06
+Date: Mon Jan  5 12:20:25 EST 2026
+==========================================
+Using output directory: /projectnb2/aclab/fangruih/genomicsML_v2/genomicsML/homology_stratified_evaluation/validation_blast_out_20260102_205608_scc-a05
+
+Checkpoint: /projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/run-20221023_194124-2uududie/files/model
+Python: /projectnb/aclab/fangruih/genomicsML_v2/genomicsML/env_vance/bin/python
+PyTorch version: 2.5.1+cu121
+CUDA available: True
+GPU: NVIDIA H200 NVL
+
+Starting BERT_rewrite evaluation on VALIDATION bins...
+/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/homology_stratified_evaluation/validation_blast_out_20260102_205608_scc-a05/step4_evaluate_bins_tfmetric.py:166: FutureWarning: You are using `torch.load` with `weights_only=False` (the current default value), which uses the default pickle module implicitly. It is possible to construct malicious pickle data which will execute arbitrary code during unpickling (See https://github.com/pytorch/pytorch/blob/main/SECURITY.md#untrusted-models for more details). In a future release, the default value for `weights_only` will be flipped to `True`. This limits the functions that could be executed during unpickling. Arbitrary objects will no longer be allowed to be loaded via this mode unless they are explicitly allowlisted by the user via `torch.serialization.add_safe_globals`. We recommend you start setting `weights_only=True` for any use case where you don't have full control of the loaded file. Please open an issue on GitHub for any issues related to this experimental feature.
+  loaded_model = torch.load(checkpoint_path, map_location='cpu')
+================================================================================
+EVALUATING MODEL ON BIN-STRATIFIED TEST SETS (TF-STYLE PEARSONR)
+================================================================================
+
+Output directory: /projectnb2/aclab/fangruih/genomicsML_v2/genomicsML/homology_stratified_evaluation/validation_blast_out_20260102_205608_scc-a05
+Model checkpoint: /projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/run-20221023_194124-2uududie/files/model
+Bin configuration: 20
+Device: cuda
+Organism: human
+Batch size: 1
+
+Loading model...
+Loading model from: /projectnb/aclab/fangruih/genomicsML_v2/genomicsML/wandb/run-20221023_194124-2uududie/files/model
+Traceback (most recent call last):
+  File "/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/homology_stratified_evaluation/validation_blast_out_20260102_205608_scc-a05/step4_evaluate_bins_tfmetric.py", line 778, in <module>
+    main()
+  File "/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/homology_stratified_evaluation/validation_blast_out_20260102_205608_scc-a05/step4_evaluate_bins_tfmetric.py", line 668, in main
+    model = load_model(args.checkpoint, args.device)
+  File "/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/homology_stratified_evaluation/validation_blast_out_20260102_205608_scc-a05/step4_evaluate_bins_tfmetric.py", line 166, in load_model
+    loaded_model = torch.load(checkpoint_path, map_location='cpu')
+  File "/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/env_vance/lib/python3.10/site-packages/torch/serialization.py", line 1360, in load
+    return _load(
+  File "/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/env_vance/lib/python3.10/site-packages/torch/serialization.py", line 1848, in _load
+    result = unpickler.load()
+  File "/projectnb/aclab/fangruih/genomicsML_v2/genomicsML/env_vance/lib/python3.10/site-packages/torch/serialization.py", line 1837, in find_class
+    return super().find_class(mod_name, name)
+ModuleNotFoundError: No module named 'model'

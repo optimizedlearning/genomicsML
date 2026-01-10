@@ -1,0 +1,95 @@
+==========================================
+VALIDATION PIPELINE - Full Run
+==========================================
+Job ID: 2542805
+Job Name: valid_pipeline
+Hostname: scc-a05
+Date: Fri Jan  2 20:55:57 EST 2026
+==========================================
+
+[notice] A new release of pip is available: 23.1.2 -> 25.3
+[notice] To update, run: pip install --upgrade pip
+
+[notice] A new release of pip is available: 23.1.2 -> 25.3
+[notice] To update, run: pip install --upgrade pip
+
+Script directory: /projectnb2/aclab/fangruih/genomicsML_v2/genomicsML/homology_stratified_evaluation/scripts/validation
+Python: /projectnb/aclab/fangruih/genomicsML_v2/genomicsML/env_torch2_10/bin/python
+PyTorch version: 2.9.1+cu128
+CUDA available: True
+
+================================================================================
+HOMOLOGY-STRATIFIED EVALUATION PIPELINE - VALIDATION SET
+================================================================================
+
+Configuration:
+  Script directory: /projectnb2/aclab/fangruih/genomicsML_v2/genomicsML/homology_stratified_evaluation/scripts/validation
+  Work directory: /projectnb2/aclab/fangruih/genomicsML_v2/genomicsML/homology_stratified_evaluation
+  Output directory: /projectnb2/aclab/fangruih/genomicsML_v2/genomicsML/homology_stratified_evaluation/validation_blast_out_20260102_205608_scc-a05
+  Dataset directory: /projectnb/aclab/datasets/basenji/expanded/human/196608
+  Environment: /projectnb2/aclab/fangruih/genomicsML_v2/genomicsML/env_torch2_10
+  BLAST threads: 16
+  E-value threshold: 1e-5
+
+Activating environment...
+
+================================================================================
+STEP 0: Converting VALIDATION pickle files to FASTA
+================================================================================
+train.fa already exists, only creating valid.fa...
+================================================================================
+STEP 0: CONVERTING PICKLE FILES TO FASTA FORMAT
+================================================================================
+
+Dataset directory: /projectnb/aclab/datasets/basenji/expanded/human/196608
+Output directory: /projectnb2/aclab/fangruih/genomicsML_v2/genomicsML/homology_stratified_evaluation
+Splits to convert: ['valid']
+
+================================================================================
+Processing VALID split
+================================================================================
+Processing 6 valid files from /projectnb/aclab/datasets/basenji/expanded/human/196608
+Counting samples...
+  417 samples per file
+  2502 total samples
+
+Writing to /projectnb2/aclab/fangruih/genomicsML_v2/genomicsML/homology_stratified_evaluation/valid.fa...
+Processing valid:   0%|          | 0/6 [00:00<?, ?it/s]Processing valid:  17%|█▋        | 1/6 [00:08<00:41,  8.35s/it]Processing valid:  33%|███▎      | 2/6 [00:19<00:40, 10.08s/it]Processing valid:  50%|█████     | 3/6 [00:29<00:30, 10.16s/it]Processing valid:  67%|██████▋   | 4/6 [00:39<00:20, 10.12s/it]Processing valid:  83%|████████▎ | 5/6 [00:49<00:10, 10.07s/it]Processing valid: 100%|██████████| 6/6 [00:53<00:00,  7.70s/it]Processing valid: 100%|██████████| 6/6 [00:53<00:00,  8.84s/it]
+Saved index mapping to /projectnb2/aclab/fangruih/genomicsML_v2/genomicsML/homology_stratified_evaluation/valid_index.json
+
+✓ VALID conversion complete:
+  - Files processed: 6
+  - Total samples: 2,502
+  - Samples per file: 417
+  - FASTA: /projectnb2/aclab/fangruih/genomicsML_v2/genomicsML/homology_stratified_evaluation/valid.fa
+  - Index: /projectnb2/aclab/fangruih/genomicsML_v2/genomicsML/homology_stratified_evaluation/valid_index.json
+
+================================================================================
+CONVERSION COMPLETE
+================================================================================
+
+Summary saved to: /projectnb2/aclab/fangruih/genomicsML_v2/genomicsML/homology_stratified_evaluation/conversion_summary.json
+
+Dataset statistics:
+  valid: 2502 samples from 6 files
+
+Next step:
+  Run: bash step1_run_hashfrag.sh
+✓ Step 0 complete
+
+================================================================================
+STEP 1: Running BLAST (valid vs train)
+================================================================================
+Creating BLAST database from training sequences...
+
+
+Building a new DB, current time: 01/02/2026 20:57:06
+New DB name:   /projectnb2/aclab/fangruih/genomicsML_v2/genomicsML/homology_stratified_evaluation/validation_blast_out_20260102_205608_scc-a05/blast_db/train_db
+New DB title:  Training sequences
+Sequence type: Nucleotide
+Keep MBits: T
+Maximum file size: 1000000000B
+Adding sequences from FASTA; added 34021 sequences in 15.8527 seconds.
+
+
+Running BLAST search (valid vs train)...
